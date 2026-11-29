@@ -47,7 +47,7 @@ class Run:
 
     def _req(self, r):
         if r.url.startswith("http://") or r.url.startswith("https://"):
-            self.leaks.append(r.url)
+            self.leaks.append((r.url, r.resource_type, (r.frame.url if r.frame else "?")[:60]))
 
     def boot(self, wait=12000):
         # new_page(), not reload(): a fresh tab is the only way the storage-identity
@@ -85,14 +85,20 @@ class Run:
         self.page.wait_for_timeout(2500)
         return time.time() - t0
 
+    def content_frame(self):
+        for f in self.page.frames:
+            if f is not self.page.main_frame and (f.url.startswith("blob:") or f.url.startswith("data:")):
+                return f
+        return None
+
     def frame_text(self, n=400):
+        f = self.content_frame()
+        if not f:
+            return "<no content frame>"
         try:
-            f = [f for f in self.page.frames if f != self.page.main_frame]
-            if not f:
-                return ""
-            return f[-1].evaluate("() => (document.body && document.body.innerText || '').slice(0, %d)" % n)
+            return f.evaluate("() => (document.body && document.body.innerText || '').replace(/\\s+/g,' ').slice(0, %d)" % n)
         except Exception as e:
-            return "<frame unreadable: %s>" % str(e)[:80]
+            return "<unreadable: %s>" % str(e)[:60]
 
     def shot(self, name):
         SHOTS.mkdir(exist_ok=True)
@@ -105,12 +111,11 @@ class Run:
         self.pw.stop()
 
 
-def summarise(leaks):
-    hosts = {}
-    for u in leaks:
-        h = re.sub(r"^https?://([^/]+).*", r"\1", u)
-        hosts[h] = hosts.get(h, 0) + 1
-    return hosts
+def report_leaks(leaks):
+    print(f"\nLEAKS: {len(leaks)}")
+    for url, kind, frame in leaks:
+        print(f"  [{kind}] {url[:110]}")
+        print(f"        from {frame}")
 
 
 def main():
@@ -139,9 +144,16 @@ def main():
         elif a.all:
             for name, url in SITES:
                 before = len(r.leaks)
-                d = r.nav(url)
-                print(f"{name:10s} {d:5.1f}s  leaks+{len(r.leaks)-before:3d}  {r.frame_text(120)!r:.130}")
-                r.shot("site-" + name)
+                try:
+                    d = r.nav(url)
+                    txt = r.frame_text(120)
+                    r.shot("site-" + name)
+                except Exception as e:
+                    print(f"{name:10s} CRASHED: {str(e)[:70]}")
+                    r.page.close()
+                    r.boot()
+                    continue
+                print(f"{name:10s} {d:5.1f}s  leaks+{len(r.leaks)-before:3d}  {txt!r:.130}")
         elif a.url:
             if a.mask:
                 r.page.evaluate("m => window.__gustSkin(m)", a.mask)
@@ -158,9 +170,7 @@ def main():
         else:
             print("shot:", r.shot(a.shot))
 
-        print(f"\nLEAKS: {len(r.leaks)}")
-        for h, n in sorted(summarise(r.leaks).items(), key=lambda x: -x[1]):
-            print(f"  {n:4d}  {h}")
+        report_leaks(r.leaks)
         rc = 1 if r.leaks else 0
     finally:
         r.close()
