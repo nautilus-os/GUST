@@ -13,6 +13,8 @@
 
 ## Links
 
+*PLEASE USE THE INDEX.HTML FILE IN THIS REPO INSTEAD OF A LINK. THE SVG IS MANY UPDATED BEHIND AND MUCH SLOWER
+
 - https://cdn.jsdelivr.net/gh/nautilus-os/GUST@latest/svg/site.svg
 - https://gust-browser.vercel.app
 
