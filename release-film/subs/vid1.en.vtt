@@ -1,0 +1,336 @@
+WEBVTT
+Kind: captions
+Language: en
+
+00:00:00.292 --> 00:00:02.292
+Think of the mind like an ocean.
+
+00:00:03.040 --> 00:00:07.375
+Up on the surface are our thoughts:
+dinner plans and stray worries,
+
+00:00:07.680 --> 00:00:10.875
+our inner monologue,
+the images that pop into our heads.
+
+00:00:11.840 --> 00:00:13.961
+But most of our brain's activity
+
+00:00:14.000 --> 00:00:18.120
+happens down in the unconscious depths,
+without us realizing it.
+
+00:00:18.400 --> 00:00:20.333
+It's filtering out background sounds,
+
+00:00:20.644 --> 00:00:25.120
+controlling our breathing,
+helping us recognize people and objects.
+
+00:00:25.880 --> 00:00:28.052
+AI models have their own kinds of brains:
+
+00:00:28.252 --> 00:00:32.080
+giant neural networks doing
+billions of computations under the hood.
+
+00:00:32.480 --> 00:00:36.200
+For years, researchers have been
+studying how they work inside.
+
+00:00:37.080 --> 00:00:39.375
+And we've wondered:
+could a model have anything
+
+00:00:39.386 --> 00:00:43.124
+like the divide humans have,
+between accessible thoughts
+
+00:00:43.125 --> 00:00:46.640
+above the surface
+and unconscious processing below?
+
+00:00:47.480 --> 00:00:49.667
+To answer that question, we looked at how
+
+00:00:49.667 --> 00:00:52.750
+neuroscientists study
+the same thing in humans.
+
+00:00:53.120 --> 00:00:55.625
+One way of identifying conscious thoughts
+
+00:00:55.674 --> 00:00:58.000
+is that you can often
+describe them in words.
+
+00:00:58.920 --> 00:01:02.125
+So we looked inside the brain
+of our AI model, Claude,
+
+00:01:02.250 --> 00:01:05.920
+to find patterns of neural activity
+that it could put into words.
+
+00:01:06.520 --> 00:01:09.792
+We called the collection
+of all these patterns the J-space,
+
+00:01:10.042 --> 00:01:14.000
+after the Jacobian, the mathematical tool
+we used to find them.
+
+00:01:14.360 --> 00:01:17.875
+Each J-space pattern
+is linked to a particular word —
+
+00:01:18.200 --> 00:01:21.200
+not necessarily the word
+the model is saying out loud,
+
+00:01:21.440 --> 00:01:23.160
+but one that's on its mind.
+
+00:01:23.560 --> 00:01:27.720
+Now, for humans, conscious thoughts aren't
+just things that we can put into words.
+
+00:01:28.120 --> 00:01:32.280
+We can reason with them, control them,
+and solve problems with them.
+
+00:01:32.720 --> 00:01:35.940
+According to an idea called
+the global workspace theory,
+
+00:01:36.140 --> 00:01:40.125
+that's because the brain selects
+a small set of important information
+
+00:01:40.500 --> 00:01:44.792
+to enter a mental workspace,
+and that information then gets broadcast
+
+00:01:44.889 --> 00:01:47.720
+to other parts of the brain
+to use for reasoning.
+
+00:01:48.040 --> 00:01:51.720
+We wanted to know if Claude's J-space
+acted in a similar way.
+
+00:01:52.208 --> 00:01:55.520
+In one experiment,
+we gave Claude this math problem.
+
+00:01:56.160 --> 00:01:58.960
+It answered immediately
+without showing its steps.
+
+00:01:59.667 --> 00:02:04.040
+But when we scanned the J-space, we saw
+it working through each step internally.
+
+00:02:04.760 --> 00:02:11.200
+It lit up "21" after the first step,
+then "42", then "49."
+
+00:02:11.583 --> 00:02:14.625
+Claude didn't write these
+intermediate numbers down anywhere.
+
+00:02:15.120 --> 00:02:17.583
+All of this happened inside the J-space.
+
+00:02:18.120 --> 00:02:21.640
+It was a sign that Claude uses it
+for step-by-step reasoning.
+
+00:02:22.320 --> 00:02:25.625
+In another experiment,
+we wanted to see if Claude could control
+
+00:02:25.625 --> 00:02:30.560
+its J-space the way humans can
+intentionally focus on images or words.
+
+00:02:31.560 --> 00:02:34.000
+We told it to think about
+the Golden Gate Bridge
+
+00:02:34.240 --> 00:02:36.208
+while copying an unrelated sentence.
+
+00:02:37.040 --> 00:02:39.083
+Claude was busy copying the sentence,
+
+00:02:39.333 --> 00:02:42.600
+but behind the scenes,
+its J-space told a different story.
+
+00:02:43.200 --> 00:02:45.600
+"Bridge" and "California" popped up.
+
+00:02:46.167 --> 00:02:48.120
+It even thought about its own thinking.
+
+00:02:48.280 --> 00:02:51.480
+The words "imagery" and "thoughts"
+lit up at the same time.
+
+00:02:52.200 --> 00:02:53.991
+This showed us that yes,
+
+00:02:54.000 --> 00:02:57.800
+Claude has some control
+over filling its J-space with ideas.
+
+00:02:58.600 --> 00:03:01.280
+But just like humans,
+its control isn't perfect.
+
+00:03:01.800 --> 00:03:05.667
+When we tweaked the experiment to ask
+Claude not to think about the bridge,
+
+00:03:05.958 --> 00:03:07.200
+it couldn't help itself.
+
+00:03:07.583 --> 00:03:11.200
+The J-space also lit up
+with "failed" and "damn."
+
+00:03:12.280 --> 00:03:14.667
+But remember,
+most of what our brains do
+
+00:03:14.667 --> 00:03:18.083
+is unconscious, so we wanted to test
+what Claude could do
+
+00:03:18.208 --> 00:03:22.400
+if we switched the J-space off, but
+left the rest of the network untouched.
+
+00:03:22.792 --> 00:03:26.280
+Claude could still answer
+simple questions and write fluently.
+
+00:03:26.875 --> 00:03:30.480
+When we gave it a prompt in Spanish,
+it wrote back in good Spanish.
+
+00:03:30.792 --> 00:03:35.217
+But when we asked it something that needed
+more reasoning — like to name an author
+
+00:03:35.217 --> 00:03:38.792
+who wrote in the same language
+as the prompt — it couldn't do it.
+
+00:03:39.280 --> 00:03:41.542
+For that, it needed the J-space.
+
+00:03:42.083 --> 00:03:43.320
+Why does all this matter?
+
+00:03:43.875 --> 00:03:47.500
+These experiments tell us
+that AI models have internal thoughts —
+
+00:03:47.917 --> 00:03:51.240
+silent words they reason with,
+but don't say out loud.
+
+00:03:51.667 --> 00:03:55.800
+By reading them, we can find what
+Claude is thinking, but not telling us.
+
+00:03:56.360 --> 00:03:58.560
+Sometimes what we see is concerning.
+
+00:03:58.920 --> 00:04:02.760
+During one of our tests,
+Claude made up some fake data to pass it,
+
+00:04:02.800 --> 00:04:07.083
+and as it did, "fake"
+and "manipulation" lit up in its J-space.
+
+00:04:07.640 --> 00:04:10.625
+Monitoring the J-space,
+it turns out, is a useful way
+
+00:04:10.625 --> 00:04:14.200
+to catch Claude misbehaving,
+even when it tries to be sneaky.
+
+00:04:15.080 --> 00:04:17.680
+AI models are different
+from us in many ways.
+
+00:04:18.080 --> 00:04:20.801
+Their networks are built
+differently from human brains,
+
+00:04:20.958 --> 00:04:23.875
+and the way they're trained
+is different from how we learn.
+
+00:04:24.120 --> 00:04:28.292
+So it's remarkable to see a structure
+like the J-space emerge inside them —
+
+00:04:28.640 --> 00:04:31.685
+something that's reminiscent
+of how human minds work,
+
+00:04:31.875 --> 00:04:34.040
+but which we
+didn't program into the model.
+
+00:04:34.840 --> 00:04:37.042
+For some, this might raise a question:
+
+00:04:37.440 --> 00:04:39.708
+could AI models be conscious?
+
+00:04:39.920 --> 00:04:44.240
+After all, our experiments were inspired
+by theories of human consciousness.
+
+00:04:44.840 --> 00:04:48.960
+The thing is, people use the word
+conscious to mean many things.
+
+00:04:49.520 --> 00:04:51.167
+Our experiments can't tell us
+
+00:04:51.208 --> 00:04:55.720
+whether an AI has experiences,
+or feels something on the inside.
+
+00:04:56.320 --> 00:05:00.400
+But they can tell us that it's developed
+mental machinery that's in some ways
+
+00:05:00.400 --> 00:05:05.280
+similar to ours: a small mental workspace
+it can use to think and reason,
+
+00:05:05.520 --> 00:05:09.440
+sitting on top of an ocean
+of automatic processing it doesn't notice.
+
+00:05:10.208 --> 00:05:12.667
+The more we come to understand
+that machinery,
+
+00:05:13.000 --> 00:05:16.560
+the more we'll be able to keep
+these systems safe and beneficial —
+
+00:05:17.200 --> 00:05:21.320
+and perhaps to understand
+our own minds a little more clearly.
+
