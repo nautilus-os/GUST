@@ -1,0 +1,10 @@
+Most browsers are a room you can't leave.
+The walls are decided by someone else — a network, a filter, a policy — and they don't move, no matter what you do inside.
+We wanted to build one that could. GUST is a browser that runs inside another browser, out of a single file.
+When you open a page, GUST doesn't reach for it directly. It wraps the request and sends it through a tunnel of relays, out to the open web and back.
+Because GUST controls everything you see, it can wear another browser's face. The same engine underneath, dressed as Chrome. Or Firefox. Or Opera GX.
+Or you can take the pieces apart, and build a browser that belongs to no one but you.
+It runs real extensions — the same ones, from the same store.
+And when a relay falls quiet, GUST notices, and finds another way through.
+Search, Discord, the whole open web — all of it arrives the same way. Through the tunnel, from one file.
+This is GUST. Version four.
