@@ -7711,12 +7711,12 @@
                                         </div>
                                         <div class="settings-switch-row" style="align-items:center; margin-top:12px;">
                                             <div>
-                                                <div class="settings-switch-label">Images prefetched per page</div>
-                                                <div class="settings-hint">Maximum number of images fetched and inlined before the page is displayed. Lower values speed up initial load on image-heavy sites; higher values improve visual completeness. Default: 300.</div>
+                                                <div class="settings-switch-label">Images warmed during navigation</div>
+                                                <div class="settings-hint">Maximum number of images prefetched in the background while a page loads. These requests do not delay display. Default: 16.</div>
                                             </div>
                                             <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
                                                 <button class="settings-btn-icon" id="imgLimitMinus" title="Decrease"><i class="fas fa-minus"></i></button>
-                                                <span id="imgLimitVal" style="font-family:var(--mono); font-size:14px; min-width:36px; text-align:center; color:var(--tx);">300</span>
+                                                <span id="imgLimitVal" style="font-family:var(--mono); font-size:14px; min-width:36px; text-align:center; color:var(--tx);">16</span>
                                                 <button class="settings-btn-icon" id="imgLimitPlus" title="Increase"><i class="fas fa-plus"></i></button>
                                             </div>
                                         </div>
@@ -13091,6 +13091,24 @@ window._libcurlReady = true;
                     .map(c => c.n + "=" + c.v).join("; ");
             }
 
+            const _TWO_PART_SUFFIXES = new Set(['co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'co.jp', 'ne.jp', 'or.jp', 'com.au', 'net.au', 'org.au', 'co.nz', 'com.br', 'com.mx', 'com.tr', 'co.in', 'co.kr', 'com.cn', 'com.tw', 'com.hk', 'co.za', 'github.io', 'gitlab.io', 'pages.dev', 'vercel.app', 'netlify.app', 'herokuapp.com', 'web.app', 'firebaseapp.com', 'blogspot.com', 'appspot.com']);
+            function siteOf(url) {
+                let host;
+                try { host = new URL(url).hostname.toLowerCase(); } catch { return ''; }
+                if (/^[\d.]+$/.test(host) || host.includes(':')) return host;
+                const parts = host.split('.');
+                if (parts.length <= 2) return host;
+                return _TWO_PART_SUFFIXES.has(parts.slice(-2).join('.')) ? parts.slice(-3).join('.') : parts.slice(-2).join('.');
+            }
+            function isCrossSiteRequest(url, opts) {
+                if (opts && (('sourceURL' in opts) || opts.internal)) return false;
+                const sourceURL = opts && typeof opts.frameUrl === 'string' ? opts.frameUrl : pageUrl;
+                if (!sourceURL || !/^https?:/i.test(sourceURL)) return false;
+                const sourceSite = siteOf(sourceURL);
+                const requestSite = siteOf(url);
+                return !!sourceSite && !!requestSite && sourceSite !== requestSite;
+            }
+
             function syncCookiesToFrame(origin) {
                 if (!frame.contentWindow) return;
                 const cookie = getCookieHeader(origin, { forDocument: true });
@@ -13106,6 +13124,12 @@ window._libcurlReady = true;
 
             let MAX_CONCURRENT = (function () { try { return parseInt(ls.getItem('gust:idlethreads:v1'), 10) || 10; } catch { return 10; } })();
             let MAX_CONCURRENT_ACTIVE = (function () { try { return parseInt(ls.getItem('gust:activethreads:v1'), 10) || 10; } catch { return 10; } })();
+            function _queueSlots() {
+                try {
+                    if (parseInt(ls.getItem('gust:idlethreads:v1'), 10)) return MAX_CONCURRENT;
+                } catch {}
+                return Math.max(MAX_CONCURRENT, 16);
+            }
             let _isPageLoading = false;
             let syncState = 1;
             let layoutChecksum = 0;
@@ -13123,6 +13147,83 @@ window._libcurlReady = true;
                 image: 4,
                 other: 5
             };
+            const gustJsWorkerPool = (() => {
+                let workers = null;
+                let disabled = false;
+                let failureReported = false;
+                let sequence = 0;
+                const jobs = new Map();
+                const body = [
+                    'function _b64(b){if(typeof b.toBase64==="function")return b.toBase64();let s="";for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(s);}',
+                    'onmessage=function(e){var d=e.data;try{var t=typeof d.text==="string"?d.text:new TextDecoder("utf-8").decode(new Uint8Array(d.buf));t=rewriteLocationRefs(t);if(d.mode==="text"){postMessage({id:d.id,text:t});return;}t+="\\n//# sourceURL="+d.url;postMessage({id:d.id,text:"data:text/javascript;charset=utf-8;base64,"+_b64(new TextEncoder().encode(t))});}catch(err){postMessage({id:d.id,err:String(err&&err.message||err)});}};'
+                ].join('\n');
+
+                function fail(err) {
+                    disabled = true;
+                    if (workers) workers.forEach(worker => { try { worker.terminate(); } catch {} });
+                    workers = null;
+                    for (const job of jobs.values()) job.reject(err);
+                    jobs.clear();
+                    if (!failureReported) {
+                        failureReported = true;
+                        log('JS worker pool unavailable: ' + err.message, 'warn');
+                    }
+                }
+
+                function init(rewriteFn) {
+                    if (workers || disabled) return !!workers;
+                    try {
+                        const vendor = [...document.querySelectorAll('head script')]
+                            .map(script => script.textContent)
+                            .filter(source => source.includes('/npm/acorn@') || source.includes('/npm/acorn-walk@'))
+                            .join('\n');
+                        if (!vendor || typeof Worker === 'undefined') throw new Error('JavaScript workers or Acorn unavailable');
+                        const source = vendor + '\nvar rewriteLocationRefs = ' + rewriteFn.toString() + ';\n' + body;
+                        const workerUrl = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+                        const hardware = navigator.hardwareConcurrency || 2;
+                        const count = Math.max(1, Math.min(hardware >= 8 ? 6 : 4, hardware - 1));
+                        workers = [];
+                        for (let i = 0; i < count; i++) {
+                            const worker = new Worker(workerUrl);
+                            worker.load = 0;
+                            worker.onmessage = event => {
+                                const result = event.data;
+                                const job = jobs.get(result.id);
+                                if (!job) return;
+                                jobs.delete(result.id);
+                                job.worker.load -= job.cost;
+                                result.err ? job.reject(new Error(result.err)) : job.resolve(result.text);
+                            };
+                            worker.onerror = () => fail(new Error('JavaScript worker failed'));
+                            workers.push(worker);
+                        }
+                        return true;
+                    } catch (err) {
+                        fail(err);
+                        return false;
+                    }
+                }
+
+                function run(message, cost) {
+                    if (!workers) return Promise.reject(new Error('JavaScript worker pool unavailable'));
+                    let worker = workers[0];
+                    for (const candidate of workers) if (candidate.load < worker.load) worker = candidate;
+                    const id = ++sequence;
+                    return new Promise((resolve, reject) => {
+                        jobs.set(id, { resolve, reject, worker, cost });
+                        worker.load += cost;
+                        const transfer = message.buf ? [message.buf] : [];
+                        try { worker.postMessage({ ...message, id }, transfer); }
+                        catch (err) {
+                            jobs.delete(id);
+                            worker.load -= cost;
+                            reject(err);
+                        }
+                    });
+                }
+
+                return { init, run, get ready() { return !!workers; } };
+            })();
 
             const SKIP_DOMAINS = [
                 // Google
@@ -13474,7 +13575,7 @@ window._libcurlReady = true;
                 });
             }
 
-            async function setCache(url, data, mime, headers) {
+            async function setCache(url, data, mime, headers, cookieBearing = false) {
                 if (!cacheDB) return;
                 const size = data.byteLength || 0;
                 if (size > MAX_CACHE_SIZE * 0.25) return;
@@ -13490,6 +13591,7 @@ window._libcurlReady = true;
                         data,
                         mime,
                         headers,
+                        cookieBearing,
                         time: Date.now(),
                         lastAccessed: Date.now(),
                         size,
@@ -14973,10 +15075,11 @@ window._libcurlReady = true;
             // server's current byte size: a HEAD (Content-Length), falling back to a
             // 1-byte Range GET (Content-Range: …/TOTAL) for servers that don't answer
             // HEAD. Size match → serve cache, skip the full download. Mismatch → drop
-            // the stale entry and refetch (which overwrites). Default on.
+            // the stale entry and refetch (which overwrites). Opt-in because each
+            // probe adds a network round trip to a cached resource.
             // ponytail: size ≠ content hash — a same-size edit slips through until the
             //   24h TTL expires; upgrade to ETag/If-None-Match if that ever bites.
-            function sizeValidateEnabled() { try { return ls.getItem('gust:cache:sizevalidate:v1') !== '0'; } catch { return true; } }
+            function sizeValidateEnabled() { try { return ls.getItem('gust:cache:sizevalidate:v1') === '1'; } catch { return false; } }
             function shouldSizeValidate(url, opts, cached) {
                 if (opts.method && opts.method !== 'GET') return false;
                 if (opts.__sizeProbe || opts.internal) return false;
@@ -15003,6 +15106,9 @@ window._libcurlReady = true;
                 if (_netStall) { return Promise.reject(new TypeError('Failed to fetch')); }
                 const acceptHeader = opts.headers?.Accept || opts.headers?.accept || '';
                 const cacheKey = /^(?:image|video|audio)\//i.test(acceptHeader) ? `${url}\naccept:${acceptHeader}` : url;
+                const rangeRequest = !!(opts.headers && (opts.headers.Range || opts.headers.range));
+                const crossSiteRequest = isCrossSiteRequest(url, opts);
+                const cookieBearingRequest = !!(opts.headers && (opts.headers.Cookie || opts.headers.cookie)) || !!getCookieHeader(url);
                 // Guard: if libcurl hasn't initialized yet (or failed), fail cleanly
                 // instead of throwing a cryptic TypeError that leaves the iframe white.
                 if (typeof curl === 'undefined' || curl === null) {
@@ -15043,20 +15149,24 @@ window._libcurlReady = true;
                     }
                 } catch (e) {}
 
-                if (memCache.has(cacheKey) && opts.method !== "POST") {
-                    cachedHits++;
-                    updateStats();
+                if (!rangeRequest && memCache.has(cacheKey) && opts.method !== "POST") {
                     const _mc = memCache.get(cacheKey);
-                    memCache.delete(cacheKey);
-                    memCache.set(cacheKey, _mc);
-                    return {
-                        ..._mc,
-                        fromCache: true
-                    };
+                    if (crossSiteRequest && _mc.cookieBearing !== false) {
+                        memCache.delete(cacheKey);
+                    } else {
+                        cachedHits++;
+                        updateStats();
+                        memCache.delete(cacheKey);
+                        memCache.set(cacheKey, _mc);
+                        return {
+                            ..._mc,
+                            fromCache: true
+                        };
+                    }
                 }
 
-                const cached = await getCached(cacheKey);
-                if (cached && opts.method !== "POST") {
+                const cached = rangeRequest ? null : await getCached(cacheKey);
+                if (cached && opts.method !== "POST" && !(crossSiteRequest && cached.cookieBearing !== false)) {
                     let serve = true;
                     if (shouldSizeValidate(url, opts, cached)) {
                         const remoteSize = await probeRemoteSize(url, opts);
@@ -15075,7 +15185,8 @@ window._libcurlReady = true;
                             status: 200,
                             mime: cached.mime,
                             buf: cached.data,
-                            headers: cached.headers
+                            headers: cached.headers,
+                            cookieBearing: !!cached.cookieBearing
                         });
                         updateStats();
                         return {
@@ -15092,9 +15203,9 @@ window._libcurlReady = true;
                     return Promise.reject(new Error('Offline'));
                 }
 
-                if (inFlight.has(cacheKey) && opts.method !== "POST") {
+                if (!rangeRequest && inFlight.has(cacheKey) && opts.method !== "POST") {
                     const entry = inFlight.get(cacheKey);
-                    if (entry) {
+                    if (entry && !(crossSiteRequest && entry.sensitiveContext)) {
                         entry.watchers++;
                         let aborted = false;
                         const cleanup = () => {
@@ -15170,12 +15281,13 @@ window._libcurlReady = true;
                     runQueue();
                 });
 
-                if (opts.method !== "POST") {
+                if (!rangeRequest && opts.method !== "POST") {
                     promise._tabId = activeTabId;
                     inFlight.set(cacheKey, {
                         promise,
                         controller: sharedController,
                         watchers: 1,
+                        sensitiveContext: cookieBearingRequest || !crossSiteRequest,
                         _tabId: activeTabId
                     });
                     promise.finally(() => inFlight.delete(cacheKey)).catch(() => {});
@@ -15190,7 +15302,7 @@ window._libcurlReady = true;
             // touching shared state. Jobs already dispatched keep running/draining.
             let _queueDispatchPaused = false;
             async function runQueue() {
-                while (!_queueDispatchPaused && fetching < MAX_CONCURRENT && fetchQueue.length) {
+                while (!_queueDispatchPaused && fetching < _queueSlots() && fetchQueue.length) {
                     let jobIdx = -1;
                     for (let i = 0; i < fetchQueue.length; i++) {
                         const j = fetchQueue[i];
@@ -15213,17 +15325,20 @@ window._libcurlReady = true;
                     try {
                         const r = await doFetchWithPoolRetry(job.url, job.opts);
 
-                        if (job.opts.method !== "POST" && r.status >= 200 && r.status < 400 && r.buf && r.buf.byteLength > 0) {
+                        const _rangeRequest = !!(job.opts.headers && (job.opts.headers.Range || job.opts.headers.range));
+                        if (!_rangeRequest && job.opts.method !== "POST" && r.status >= 200 && r.status < 400 && r.buf && r.buf.byteLength > 0) {
                             const _cc = (r.headers?.['cache-control'] || '').toLowerCase();
                             const _noStore = _cc.includes('no-store') || _cc.includes('private');
                             if (!_noStore) {
+                                const _cookieBearing = !!r.usedCookies;
                                 memCache.set(job.cacheKey || job.url, {
                                     status: r.status,
                                     mime: r.mime,
                                     buf: r.buf,
-                                    headers: r.headers
+                                    headers: r.headers,
+                                    cookieBearing: _cookieBearing
                                 });
-                                setCache(job.cacheKey || job.url, r.buf, r.mime, r.headers);
+                                setCache(job.cacheKey || job.url, r.buf, r.mime, r.headers, _cookieBearing);
                             }
 
                             if (memCache.size > 600) {
@@ -15250,14 +15365,16 @@ window._libcurlReady = true;
                 const headers = {
                     ...(opts.headers || {})
                 };
-                const srcURL = ('sourceURL' in opts) ? opts.sourceURL : pageUrl;
+                const srcURL = ('sourceURL' in opts) ? opts.sourceURL : (opts.frameUrl || pageUrl);
                 const isNavFetch = ('sourceURL' in opts);
                 let origin = new URL(url).origin;
                 const cookieHeader = getCookieHeader(url);
                 let usedJarCookie = false;
+                let usedCookies = !!(headers.Cookie || headers.cookie);
                 if (cookieHeader && !headers.Cookie && !headers.cookie) {
                     headers.Cookie = cookieHeader;
                     usedJarCookie = true;
+                    usedCookies = true;
                 }
                 if (!headers.Origin && !headers.origin) {
                     const isGetOrHead = /^(GET|HEAD)$/i.test(method);
@@ -15272,15 +15389,19 @@ window._libcurlReady = true;
                         headers.Origin = new URL(srcURL).origin;
                     }
                 }
+                if (isNavFetch && !headers.Accept && !headers.accept) {
+                    headers.Accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8';
+                }
                 if (!headers.Referer && !headers.referer && srcURL) {
-                    const pageOrigin = new URL(srcURL).origin;
-                    let ref = pageOrigin;
                     try {
-                        const reqOrigin = new URL(url).origin;
-                        if (reqOrigin === pageOrigin) ref = srcURL;
-                        else if (isNavFetch) ref = pageOrigin + '/';
+                        const source = new URL(srcURL);
+                        const target = new URL(url);
+                        if (source.origin !== 'null' && !(source.protocol === 'https:' && target.protocol !== 'https:')) {
+                            headers.Referer = target.origin === source.origin
+                                ? source.href.split('#')[0]
+                                : source.origin + '/';
+                        }
                     } catch {}
-                    headers.Referer = ref;
                 }
                 // ── Browser fingerprint normalisation ──────────────────────────
                 // Enforces a consistent, organic-looking header set so requests
@@ -15302,13 +15423,7 @@ window._libcurlReady = true;
                     const reqOrigin  = (() => { try { return new URL(url).origin; } catch { return ''; } })();
                     const pageOrigin = (() => { try { return srcURL ? new URL(srcURL).origin : ''; } catch { return ''; } })();
                     const isSameOrigin = reqOrigin && pageOrigin && reqOrigin === pageOrigin;
-                    const isSameSite   = (() => {
-                        try {
-                            const etld1 = h => h.split('.').slice(-2).join('.');
-                            return reqOrigin && pageOrigin &&
-                                   etld1(new URL(reqOrigin).hostname) === etld1(new URL(pageOrigin).hostname);
-                        } catch { return false; }
-                    })();
+                    const isSameSite = !!srcURL && siteOf(url) === siteOf(srcURL);
 
                     const isNavigation = isNavFetch || !srcURL || url === srcURL;
                     if (isNavigation) {
@@ -15458,10 +15573,14 @@ window._libcurlReady = true;
                     url = nextUrl;
                     origin = new URL(url).origin;
                     const nextCookie = getCookieHeader(url);
-                    if (usedJarCookie) headers.Cookie = nextCookie;
+                    if (usedJarCookie) {
+                        headers.Cookie = nextCookie;
+                        if (nextCookie) usedCookies = true;
+                    }
                     else if (nextCookie && !headers.Cookie && !headers.cookie) {
                         headers.Cookie = nextCookie;
                         usedJarCookie = true;
+                        usedCookies = true;
                     }
                     const rdFetch = curl.fetch(url, {
                         method: _preserve ? method : (method === "POST" ? "GET" : method),
@@ -15479,17 +15598,23 @@ window._libcurlReady = true;
                 const mime = ct.split(";")[0].trim() || "application/octet-stream";
                 // Handle partial content (206) for range requests - return only the requested slice
                 let buf;
-                const rangeReq = mediaPref('gust:media:range:v1') && (headers['Range'] || headers['range']);
+                const rangeHeader = headers['Range'] || headers['range'];
+                const rangeReq = mediaPref('gust:media:range:v1') && rangeHeader;
                 const isPartial = resp.status === 206;
+                let rangeSliced = '';
                 if (isPartial || rangeReq) {
                     buf = await resp.arrayBuffer();
                     // If server didn't honour range (returned 200 with full body), slice manually
                     if (resp.status === 200 && rangeReq) {
                         const m = rangeReq.match(/bytes=(\d+)-(\d*)/);
                         if (m) {
+                            const total = buf.byteLength;
                             const start = parseInt(m[1], 10);
-                            const end   = m[2] ? parseInt(m[2], 10) : buf.byteLength - 1;
-                            buf = buf.slice(start, end + 1);
+                            const end = Math.min(m[2] ? parseInt(m[2], 10) : total - 1, total - 1);
+                            if (start < total && end >= start) {
+                                buf = buf.slice(start, end + 1);
+                                rangeSliced = 'bytes ' + start + '-' + end + '/' + total;
+                            }
                         }
                     }
                 } else {
@@ -15502,7 +15627,11 @@ window._libcurlReady = true;
                     const cr = resp.headers?.get?.('content-range');
                     if (cr) hdrs['content-range'] = cr;
                 }
-                const finalStatus = isPartial ? 206 : resp.status;
+                if (rangeSliced) {
+                    hdrs['content-range'] = rangeSliced;
+                    hdrs['content-length'] = String(buf.byteLength);
+                }
+                const finalStatus = (isPartial || rangeSliced) ? 206 : resp.status;
                 if (captureSetCookies(origin, resp)) {
                     syncCookiesToFrame(origin);
                 }
@@ -15515,7 +15644,8 @@ window._libcurlReady = true;
                     mime,
                     buf,
                     headers: hdrs,
-                    finalUrl: url   // url may have mutated through the redirect chain above
+                    finalUrl: url,   // url may have mutated through the redirect chain above
+                    usedCookies
                 };
             }
 
@@ -15707,18 +15837,34 @@ window._libcurlReady = true;
                 } catch { }
             }
 
-            async function handleSSE(id, url, headers, tabSignal) {
+            async function handleSSE(id, url, headers, frameUrl, tabSignal) {
                 streamCount++;
                 updateStats();
                 log(`<i class="fas fa-bolt" style="color: #c084fc;"></i> SSE: ${url.slice(0, 50)}`, "stream");
                 try {
+                    const _sseHeaders = { ...(headers || {}), "Accept": "text/event-stream" };
+                    const _srcURL = frameUrl || pageUrl;
+                    if (_srcURL) {
+                        try {
+                            const _source = new URL(_srcURL);
+                            const _target = new URL(url);
+                            if (_source.origin !== _target.origin && !_sseHeaders.Origin && !_sseHeaders.origin) {
+                                _sseHeaders.Origin = _source.origin;
+                            }
+                            if (_source.origin !== 'null' && !_sseHeaders.Referer && !_sseHeaders.referer &&
+                                !(_source.protocol === 'https:' && _target.protocol !== 'https:')) {
+                                _sseHeaders.Referer = _source.origin === _target.origin
+                                    ? _source.href.split('#')[0]
+                                    : _source.origin + '/';
+                            }
+                        } catch {}
+                    }
                     const _sseCookie = getCookieHeader(url);
                     const resp = await curl.fetch(url, {
                         method: "GET",
                         headers: {
-                            ...headers,
+                            ..._sseHeaders,
                             ...(_sseCookie && !headers?.Cookie && !headers?.cookie ? { Cookie: _sseCookie } : {}),
-                            "Accept": "text/event-stream"
                         },
                         signal: tabSignal || abortCtrl?.signal
                     });
@@ -15782,10 +15928,28 @@ window._libcurlReady = true;
                 log(`<i class="fas fa-bolt" style="color: #c084fc;"></i> Stream: ${url.slice(0, 50)}`, "stream");
                 try {
                     const _stHeaders = { ...(opts.headers || {}) };
+                    const _srcURL = opts.frameUrl || pageUrl;
+                    const _method = opts.method || "GET";
+                    if (_srcURL) {
+                        try {
+                            const _source = new URL(_srcURL);
+                            const _target = new URL(url);
+                            if (!_stHeaders.Origin && !_stHeaders.origin &&
+                                (!/^(GET|HEAD)$/i.test(_method) || (opts.mode === 'cors' && _source.origin !== _target.origin))) {
+                                _stHeaders.Origin = _source.origin;
+                            }
+                            if (_source.origin !== 'null' && !_stHeaders.Referer && !_stHeaders.referer &&
+                                !(_source.protocol === 'https:' && _target.protocol !== 'https:')) {
+                                _stHeaders.Referer = _source.origin === _target.origin
+                                    ? _source.href.split('#')[0]
+                                    : _source.origin + '/';
+                            }
+                        } catch {}
+                    }
                     const _stCookie = getCookieHeader(url);
                     if (_stCookie && !_stHeaders.Cookie && !_stHeaders.cookie) _stHeaders.Cookie = _stCookie;
                     const resp = await curl.fetch(url, {
-                        method: opts.method || "GET",
+                        method: _method,
                         headers: _stHeaders,
                         body: opts.body,
                         signal: tabSignal || abortCtrl?.signal
@@ -16240,35 +16404,57 @@ window.addEventListener('message', e => {
   // (this whole runtime is a template literal — backslashes would need doubling).
   if (d.type === 'gust:find') {
     try {
-      var GF = window.__gfind || (window.__gfind = { marks: [], idx: -1, q: '' });
+      var GF = window.__gfind || (window.__gfind = { marks: [], ranges: [], highlight: null, idx: -1, q: '', token: 0, busy: false, useHighlights: false });
+      var gfCount = function () { return GF.useHighlights ? GF.ranges.length : GF.marks.length; };
       var gfClear = function () {
+        GF.token++; GF.busy = false;
+        if (window.CSS && CSS.highlights) {
+          CSS.highlights.delete('gust-find-hl');
+          CSS.highlights.delete('gust-find-cur');
+        }
+        var parents = new Set();
         GF.marks.forEach(function (m) {
-          try { var p = m.parentNode; if (p) { p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); } } catch (e) {}
+          try { var p = m.parentNode; if (p) { p.replaceChild(document.createTextNode(m.textContent), m); parents.add(p); } } catch (e) {}
         });
-        GF.marks = []; GF.idx = -1; GF.q = '';
+        parents.forEach(function (p) { try { p.normalize(); } catch (e) {} });
+        GF.marks = []; GF.ranges = []; GF.highlight = null; GF.idx = -1; GF.q = ''; GF.useHighlights = false;
       };
       var gfShow = function () {
+        if (GF.useHighlights) {
+          CSS.highlights.delete('gust-find-cur');
+          var range = GF.ranges[GF.idx];
+          if (range) {
+            var current = new Highlight(range); current.priority = 1;
+            CSS.highlights.set('gust-find-cur', current);
+            var el = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+            if (el) { try { el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {} }
+          }
+          return;
+        }
         GF.marks.forEach(function (x) { x.className = 'gust-find-hl'; });
         var m = GF.marks[GF.idx];
         if (m) { m.className = 'gust-find-hl gust-find-cur'; try { m.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {} }
       };
       var gfReport = function () {
-        parent.postMessage({ type: 'gust:findResult', count: GF.marks.length, index: GF.marks.length ? GF.idx + 1 : 0 }, '*');
+        var count = gfCount();
+        parent.postMessage({ type: 'gust:findResult', count: count, index: count ? GF.idx + 1 : 0 }, '*');
       };
       if (d.action === 'clear') { gfClear(); gfReport(); }
       else if (d.action === 'next' || d.action === 'prev') {
-        if (GF.marks.length) { GF.idx = (GF.idx + (d.action === 'next' ? 1 : -1) + GF.marks.length) % GF.marks.length; gfShow(); }
+        var count = gfCount();
+        if (count) { GF.idx = (GF.idx + (d.action === 'next' ? 1 : -1) + count) % count; gfShow(); }
         gfReport();
       }
       else if (d.action === 'search') {
         var q = String(d.q || '');
-        if (q && q === GF.q && GF.marks.length) { gfReport(); }
+        if (q && q === GF.q && GF.busy) {}
+        else if (q && q === GF.q && gfCount()) { gfReport(); }
         else {
           gfClear(); GF.q = q;
           if (q) {
             if (!document.getElementById('gust-find-style')) {
               var st = document.createElement('style'); st.id = 'gust-find-style';
-              st.textContent = 'mark.gust-find-hl{background:rgba(255,200,70,.55);color:inherit;border-radius:2px}mark.gust-find-hl.gust-find-cur{background:rgba(255,150,30,.98);color:#111}';
+              st.textContent = 'mark.gust-find-hl{background:rgba(255,200,70,.55);color:inherit;border-radius:2px}mark.gust-find-hl.gust-find-cur{background:rgba(255,150,30,.98);color:#111}::highlight(gust-find-hl){background:rgba(255,200,70,.55);color:inherit}::highlight(gust-find-cur){background:rgba(255,150,30,.98);color:#111}';
               (document.head || document.documentElement).appendChild(st);
             }
             var lq = q.toLowerCase();
@@ -16279,29 +16465,66 @@ window.addEventListener('message', e => {
                 var p = n.parentElement; if (!p) return NodeFilter.FILTER_REJECT;
                 var t = p.tagName;
                 if (t === 'SCRIPT' || t === 'STYLE' || t === 'NOSCRIPT' || t === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
-                if (p.closest && p.closest('input,select,button')) return NodeFilter.FILTER_REJECT;
-                var cs; try { cs = getComputedStyle(p); } catch (e) { cs = null; }
-                if (cs && (cs.visibility === 'hidden' || cs.display === 'none')) return NodeFilter.FILTER_REJECT;
+                if (p.closest && p.closest('input,select,button,[hidden],[aria-hidden="true"]')) return NodeFilter.FILTER_REJECT;
                 return NodeFilter.FILTER_ACCEPT;
               }
             });
-            var nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
-            for (var ni = 0; ni < nodes.length && GF.marks.length < 5000; ni++) {
-              var node = nodes[ni], text = node.nodeValue, lower = text.toLowerCase();
-              var pos = lower.indexOf(lq); if (pos < 0) continue;
-              var frag = document.createDocumentFragment(), last = 0;
-              while (pos >= 0) {
-                if (pos > last) frag.appendChild(document.createTextNode(text.slice(last, pos)));
-                var mk = document.createElement('mark'); mk.className = 'gust-find-hl'; mk.textContent = text.slice(pos, pos + q.length);
-                frag.appendChild(mk); GF.marks.push(mk);
-                last = pos + q.length; pos = lower.indexOf(lq, last);
-              }
-              if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
-              try { node.parentNode.replaceChild(frag, node); } catch (e) {}
+            GF.useHighlights = !!(window.CSS && CSS.highlights && typeof Highlight === 'function');
+            GF.highlight = GF.useHighlights ? new Highlight() : null;
+            GF.busy = true;
+            var token = GF.token;
+            var finish = function () {
+              if (token !== GF.token) return;
+              if (GF.useHighlights && GF.highlight) CSS.highlights.set('gust-find-hl', GF.highlight);
+              GF.busy = false; GF.idx = gfCount() ? 0 : -1; gfShow(); gfReport();
+            };
+            if (GF.useHighlights) {
+              var scan = function () {
+                if (token !== GF.token) return;
+                var processed = 0;
+                while (processed < 250 && GF.ranges.length < 5000) {
+                  var node = walker.nextNode();
+                  if (!node) { finish(); return; }
+                  processed++;
+                  var text = node.nodeValue || '', lower = text.toLowerCase(), pos = lower.indexOf(lq);
+                  while (pos >= 0 && GF.ranges.length < 5000) {
+                    var range = document.createRange();
+                    range.setStart(node, pos); range.setEnd(node, pos + q.length);
+                    GF.ranges.push(range);
+                    GF.highlight.add(range);
+                    pos = lower.indexOf(lq, pos + q.length);
+                  }
+                }
+                if (GF.ranges.length >= 5000) finish();
+                else setTimeout(scan, 0);
+              };
+              scan();
+            } else {
+              var nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+              var ni = 0;
+              var scanFallback = function () {
+                if (token !== GF.token) return;
+                var end = Math.min(ni + 100, nodes.length);
+                for (; ni < end && GF.marks.length < 5000; ni++) {
+                  var node = nodes[ni], text = node.nodeValue || '', lower = text.toLowerCase();
+                  var pos = lower.indexOf(lq); if (pos < 0) continue;
+                  var frag = document.createDocumentFragment(), last = 0;
+                  while (pos >= 0 && GF.marks.length < 5000) {
+                    if (pos > last) frag.appendChild(document.createTextNode(text.slice(last, pos)));
+                    var mk = document.createElement('mark'); mk.className = 'gust-find-hl'; mk.textContent = text.slice(pos, pos + q.length);
+                    frag.appendChild(mk); GF.marks.push(mk);
+                    last = pos + q.length; pos = lower.indexOf(lq, last);
+                  }
+                  if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+                  try { node.parentNode.replaceChild(frag, node); } catch (e) {}
+                }
+                if (ni >= nodes.length || GF.marks.length >= 5000) finish();
+                else setTimeout(scanFallback, 0);
+              };
+              scanFallback();
             }
-            GF.idx = GF.marks.length ? 0 : -1; gfShow();
           }
-          gfReport();
+          else { GF.busy = false; gfReport(); }
         }
       }
     } catch (e) {}
@@ -16431,6 +16654,8 @@ window.fetch = async function(input, init = {}) {
   // that call fetch(new Request(url, {method:'POST', headers:{...}, body:...})).
   const isRequest = typeof Request !== 'undefined' && input instanceof Request;
   const method = init.method || (isRequest ? input.method : null) || 'GET';
+  const mode = init.mode || (isRequest ? input.mode : 'cors');
+  const frameUrl = fakeLoc.href;
   let body = init.body !== undefined ? init.body : (isRequest && !input.bodyUsed ? input.body : undefined);
   const headers = {};
   if (isRequest) { try { input.headers.forEach((v, k) => { headers[k] = v; }); } catch(e) {} }
@@ -16444,7 +16669,7 @@ window.fetch = async function(input, init = {}) {
       const i = ++rid; let responseHeaders = {}; let status = 200; let controller;
       const stream = new ReadableStream({ start(c) { controller = c; }, cancel() { streamHandlers.delete(i); } });
       streamHandlers.set(i, { onstart: (s, h) => { status = s; responseHeaders = h; }, ondata: (arr) => { controller?.enqueue(arr); }, onend: () => { controller?.close(); }, onerror: (e) => { controller?.error(e); reject(e); } });
-      parent.postMessage({ t: 'stream', i, url, opts: { method, headers, body } }, '*');
+      parent.postMessage({ t: 'stream', i, url, opts: { method, headers, body, mode, frameUrl } }, '*');
       setTimeout(() => { resolve(new Response(stream, { status, headers: new Headers(responseHeaders) })); }, 50);
     });
   }
@@ -16452,7 +16677,7 @@ window.fetch = async function(input, init = {}) {
   // fetches don't hang on a promise that only settles after the 45s req() timeout.
   const signal = init.signal || (isRequest ? input.signal : null);
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-  const reqPromise = req(url, { method, headers, body });
+  const reqPromise = req(url, { method, headers, body, mode, frameUrl });
   const r = await (signal
     ? Promise.race([reqPromise, new Promise((_, rj) => signal.addEventListener('abort', () => rj(new DOMException('Aborted', 'AbortError')), { once: true }))])
     : reqPromise);
@@ -16467,7 +16692,7 @@ window.EventSource = class extends EventTarget {
     const i = ++rid; this._id = i; let buffer = ''; let lastEventId = ''; let eventType = 'message'; let data = '';
     const processLine = (line) => { if (line === '') { if (data) { const evt = new MessageEvent(eventType, { data: data.slice(0, -1), lastEventId }); this.dispatchEvent(evt); if (eventType === 'message' && this.onmessage) this.onmessage(evt); } data = ''; eventType = 'message'; } else if (line.startsWith('data:')) { data += line.slice(5).trim() + '\\n'; } else if (line.startsWith('event:')) { eventType = line.slice(6).trim(); } else if (line.startsWith('id:')) { lastEventId = line.slice(3).trim(); } };
     sseHandlers.set(i, { onchunk: (chunk) => { buffer += chunk; const lines = buffer.split('\\n'); buffer = lines.pop() || ''; lines.forEach(processLine); }, onerror: (e) => { this.readyState = 2; this.dispatchEvent(new Event('error')); if (this.onerror) this.onerror(e); } });
-    parent.postMessage({ t: 'sse', i, url: this.url, headers: {} }, '*');
+    parent.postMessage({ t: 'sse', i, url: this.url, headers: {}, frameUrl: fakeLoc.href }, '*');
     setTimeout(() => { this.readyState = 1; this.dispatchEvent(new Event('open')); if (this.onopen) this.onopen(new Event('open')); }, 100);
   }
   close() { this.readyState = 2; sseHandlers.delete(this._id); }
@@ -16543,7 +16768,7 @@ window.XMLHttpRequest = function() {
     if (body instanceof FormData) body = new URLSearchParams(body).toString();
     setReady(1);
     try {
-      const r = await req(url, { method, headers: reqH, body }); status = r.s || 200; respH = r.h || {};
+      const r = await req(url, { method, headers: reqH, body, mode: 'cors', frameUrl: fakeLoc.href }); status = r.s || 200; respH = r.h || {};
       setReady(2); setReady(3);
       const arr = Base64.decode(r.d || '');
       fire('progress', { lengthComputable: true, loaded: arr.length, total: arr.length });
@@ -16626,6 +16851,29 @@ async function loadMedia() {
     // pre-parse and restored here async never actually starts loading.
     if (el.tagName === 'SOURCE' && el.parentElement && typeof el.parentElement.load === 'function') {
         try { el.parentElement.load(); } catch (e) {}
+    }
+    if ((el.tagName === 'SOURCE' || el.tagName === 'VIDEO') && attr === 'src' && window.videojs) {
+        try {
+            const vjsEl = el.closest('.video-js');
+            const player = vjsEl && (window.videojs.getPlayer ? window.videojs.getPlayer(vjsEl) : null);
+            if (player) {
+                try { if (player.error()) player.error(null); } catch (e) {}
+                const errorDisplay = player.errorDisplay;
+                if (errorDisplay) {
+                    try { errorDisplay.close(); } catch (e) {}
+                    try { errorDisplay.hide(); } catch (e) {}
+                    try {
+                        const errorEl = errorDisplay.el();
+                        errorEl.style.display = 'none';
+                        player.one('canplay', () => player.one('error', () => { errorEl.style.display = ''; }));
+                    } catch (e) {}
+                }
+                player.removeClass('vjs-error');
+                if (player.currentSrc() !== burl) {
+                    player.src({ src: burl, type: (el.getAttribute('type') || 'video/mp4').split(';')[0] });
+                }
+            }
+        } catch (e) {}
     }
     el.dispatchEvent(new Event('load'));
   } catch (e) {
@@ -16752,7 +17000,8 @@ function orderedScriptSwap(node, abs) {
   })();
 }
 const _scriptSrcDesc = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'src');
-// Runtime module graphs are fetched by the parent and added to an import map before import().
+// Runtime module graphs are fetched by the parent, turned into local blobs, and added
+// to an import map before import().
 const _gustEsmMap = window.__gustEsmMap || (window.__gustEsmMap = {});
 try {
   for (const im of document.querySelectorAll('script[type="importmap"]')) {
@@ -16771,8 +17020,10 @@ function _gustEsmEnsure(abs) {
       const graph = r && r.d, add = {};
       if (graph && graph.k) for (let j = 0; j < graph.k.length; j++) {
         if (_gustEsmMap[graph.k[j]]) continue;
-        _gustEsmMap[graph.k[j]] = graph.s[j];
-        add[graph.k[j]] = graph.s[j];
+        try {
+          _gustEsmMap[graph.k[j]] = URL.createObjectURL(new Blob([graph.s[j]], { type: 'text/javascript' }));
+          add[graph.k[j]] = _gustEsmMap[graph.k[j]];
+        } catch (e) {}
       }
       if (Object.keys(add).length) {
         try {
@@ -17668,8 +17919,41 @@ const origReplace = history.replaceState;
 history.pushState = function(s, t, u) { if (u) { try { Object.assign(fakeLoc, new URL(resolve(u))); } catch {} parent.postMessage({ t: 'uc', u: fakeLoc.href }, '*'); } return origPush.call(this, s, t, null); };
 history.replaceState = function(s, t, u) { if (u) { try { Object.assign(fakeLoc, new URL(resolve(u))); } catch {} parent.postMessage({ t: 'uc', u: fakeLoc.href }, '*'); } return origReplace.call(this, s, t, null); };
 
+try {
+  if (window.MediaSource && MediaSource.canConstructInDedicatedWorker) {
+    Object.defineProperty(MediaSource, 'canConstructInDedicatedWorker', { get: function () { return false; }, configurable: true });
+  }
+} catch (e) {}
+const _mseWorkerShim = 'try{if(self.MediaSource&&self.MediaSource.canConstructInDedicatedWorker)Object.defineProperty(self.MediaSource,"canConstructInDedicatedWorker",{get:function(){return false;},configurable:true});}catch(e){}' + String.fromCharCode(10);
 const OrigWorker = window.Worker;
-if (OrigWorker) { window.Worker = function(url, opts) { const absUrl = resolve(url); const w = { onmessage: null, onerror: null, postMessage: () => {}, terminate: () => {}, addEventListener: () => {}, removeEventListener: () => {} }; const p = /^(data:|blob:)/i.test(absUrl) ? _fetch.call(window, absUrl).then(r => r.arrayBuffer()).then(buf => { const arr = new Uint8Array(buf); return { d: Base64.encode(arr) }; }) : req(absUrl); p.then(r => { const arr = Base64.decode(r.d || ''); const blob = new Blob([arr], { type: 'application/javascript' }); const real = new OrigWorker(URL.createObjectURL(blob), opts); w.postMessage = m => real.postMessage(m); w.terminate = () => real.terminate(); w.addEventListener = (t, fn) => real.addEventListener(t, fn); w.removeEventListener = (t, fn) => real.removeEventListener(t, fn); real.onmessage = e => w.onmessage?.(e); real.onerror = e => w.onerror?.(e); }).catch(e => w.onerror?.(new ErrorEvent('error', { message: e.message }))); return w; }; }
+if (OrigWorker) {
+  window.Worker = function(url, opts) {
+    const absUrl = resolve(url);
+    const w = { onmessage: null, onerror: null, postMessage: () => {}, terminate: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    const p = /^(data:|blob:)/i.test(absUrl)
+      ? _fetch.call(window, absUrl).then(r => r.arrayBuffer()).then(buf => { const arr = new Uint8Array(buf); return { d: Base64.encode(arr) }; })
+      : req(absUrl);
+    p.then(r => {
+      const arr = Base64.decode(r.d || '');
+      const source = new TextDecoder().decode(arr);
+      const lineEnd = source.startsWith('#!') ? source.indexOf(String.fromCharCode(10)) : -1;
+      const workerSource = lineEnd >= 0
+        ? [source.slice(0, lineEnd + 1), _mseWorkerShim, source.slice(lineEnd + 1)]
+        : source.startsWith('#!')
+          ? [source + String.fromCharCode(10), _mseWorkerShim]
+          : [_mseWorkerShim, source];
+      const blob = new Blob(workerSource, { type: 'application/javascript' });
+      const real = new OrigWorker(URL.createObjectURL(blob), opts);
+      w.postMessage = m => real.postMessage(m);
+      w.terminate = () => real.terminate();
+      w.addEventListener = (t, fn) => real.addEventListener(t, fn);
+      w.removeEventListener = (t, fn) => real.removeEventListener(t, fn);
+      real.onmessage = e => w.onmessage?.(e);
+      real.onerror = e => w.onerror?.(e);
+    }).catch(e => w.onerror?.(new ErrorEvent('error', { message: e.message })));
+    return w;
+  };
+}
 
 // SharedWorker shim — proxy the script through Gust then run as a plain Worker
 // (SharedWorkers can't share state across tabs in a single-iframe proxy, but at least
@@ -18259,6 +18543,8 @@ parent.postMessage({ t: 'ready' }, '*');
                             method: opts?.method,
                             headers: opts?.headers,
                             body: opts?.body,
+                            mode: opts?.mode,
+                            frameUrl: opts?.frameUrl,
                             signal: msgSignal
                         }, priority);
                         if (r.skipped) {
@@ -18354,7 +18640,7 @@ parent.postMessage({ t: 'ready' }, '*');
                     return;
                 }
                 if (d.t === "sse") {
-                    handleSSE(d.i, d.url, d.headers, tabAbortControllers.get(activeTabId)?.signal || abortCtrl?.signal);
+                    handleSSE(d.i, d.url, d.headers, d.frameUrl, tabAbortControllers.get(activeTabId)?.signal || abortCtrl?.signal);
                     return;
                 }
                 if (d.t === "stream") {
@@ -19749,11 +20035,13 @@ _VIEWER_DL_JS +
                         } catch (e) { }
                     }
 
-                    const cssLinks = [...doc.querySelectorAll('link[rel="stylesheet"]')];
+                    const cssLinks = [...doc.querySelectorAll('link[rel~="stylesheet" i]:not([rel~="alternate" i])')];
 
                     async function rewriteCssUrls(cssText, baseUrl) {
                         const seen = new Set();
-                        const urlMatches = [...cssText.matchAll(/url\(\s*(['"]?)([^'")\s]+)\1\s*\)/gi)];
+                        const urlPattern = /url\(\s*(['"]?)([^'")\s]+)\1\s*\)/gi;
+                        const urlMatches = [...cssText.matchAll(urlPattern)];
+                        const replacements = new Map();
                         await Promise.all(urlMatches.map(async m => {
                             if (/^(data:|blob:|#)/i.test(m[2]) || seen.has(m[0])) return;
                             seen.add(m[0]);
@@ -19781,28 +20069,33 @@ _VIEWER_DL_JS +
                                             const chunk = 32768;
                                             for (let j = 0; j < arr.length; j += chunk) bin += String.fromCharCode.apply(null, arr.subarray(j, j + chunk));
                                             const dataUri = `data:${mime};base64,${Base64.encode(bin)}`;
-                                            cssText = cssText.split(m[0]).join(`url("${dataUri}")`);
+                                            replacements.set(m[0], `url("${dataUri}")`);
                                         } else {
-                                            cssText = cssText.split(m[0]).join(`url("${absUrl}")`);
+                                            replacements.set(m[0], `url("${absUrl}")`);
                                         }
                                     } catch (_fe) {
-                                        cssText = cssText.split(m[0]).join(`url("${absUrl}")`);
+                                        replacements.set(m[0], `url("${absUrl}")`);
                                     }
                                 } else {
-                                    cssText = cssText.split(m[0]).join(`url("${absUrl}")`);
+                                    replacements.set(m[0], `url("${absUrl}")`);
                                 }
                             } catch { }
                         }));
-                        return cssText;
+                        return replacements.size
+                            ? cssText.replace(urlPattern, full => replacements.get(full) || full)
+                            : cssText;
                     }
 
-                    const BATCH_SIZE = 15;
-                    for (let i = 0; i < cssLinks.length; i += BATCH_SIZE) {
-                        if (activeTabId !== initiatorTabId) { return; }
-                        const batch = cssLinks.slice(i, i + BATCH_SIZE);
-                        const batchPromises = batch.map(async link => {
+                    const inlineStyles = [...doc.querySelectorAll('style')];
+                    const _cssPhase = (async () => {
+                    if (activeTabId !== initiatorTabId) return;
+                    let nextCssLink = 0;
+                    const processCssLinks = async () => {
+                        while (nextCssLink < cssLinks.length) {
+                            if (tabCtrl.signal.aborted || activeTabId !== initiatorTabId) return;
+                            const link = cssLinks[nextCssLink++];
                             const href = link.getAttribute("href");
-                            if (!href || /^(data:|blob:)/i.test(href) || shouldSkip(href)) return;
+                            if (!href || /^(data:|blob:)/i.test(href) || shouldSkip(href)) continue;
                             try {
                                 const cssUrl = new URL(href, url).href;
                                 const cssR = await queueFetch(cssUrl, {
@@ -19811,37 +20104,47 @@ _VIEWER_DL_JS +
                                 if (activeTabId !== initiatorTabId) return;
                                 const _cssKb = (cssR.buf.byteLength / 1024).toFixed(1);
                                 if (!cssR.fromCache) log(`<i class="fas fa-palette" style="color:${cssR.status >= 400 ? 'var(--err)' : 'var(--tx2)'}"></i>CSS ${cssR.status || 200} · ${_cssKb}KB · ${cssUrl.replace(/^https?:\/\//, '').slice(0, 45)}`, cssR.status >= 400 ? "err" : "");
-                                let css = new TextDecoder().decode(cssR.buf);
+                                let css = /html/i.test(cssR.mime || '') ? '' : new TextDecoder().decode(cssR.buf);
 
                                 const importMatches = [...css.matchAll(/@import\s+(?:url\()?['"]?([^'")\s;]+)['"]?\)?/gi)];
-                                for (const im of importMatches) {
+                                const importedStyles = await Promise.all(importMatches.map(async im => {
                                     try {
                                         const importUrl = new URL(im[1], cssUrl).href;
                                         const importR = await queueFetch(importUrl, { signal: tabCtrl.signal }, PRIORITY.css);
+                                        if (importR.status >= 400 || /html/i.test(importR.mime || '')) {
+                                            return { match: im[0], css: '' };
+                                        }
                                         if (importR.buf.byteLength > 0) {
                                             let importCss = new TextDecoder().decode(importR.buf);
                                             importCss = await rewriteCssUrls(importCss, importUrl);
-                                            css = css.replace(im[0], importCss);
+                                            return { match: im[0], css: importCss };
                                         }
                                     } catch { }
+                                    return null;
+                                }));
+                                for (const imported of importedStyles) {
+                                    if (imported) css = css.replace(imported.match, imported.css);
                                 }
 
-                                css = await rewriteCssUrls(css, cssUrl);
+                                css = (await rewriteCssUrls(css, cssUrl)).replace(/<[/](style)/gi, '<\\/$1');
                                 const style = doc.createElement("style");
                                 style.textContent = css;
-                                link.replaceWith(style);
+                                const media = link.getAttribute('media');
+                                if (media && !/^\s*all\s*$/i.test(media) && !link.hasAttribute('onload')) style.setAttribute('media', media);
+                                link.before(style);
+                                link.setAttribute('data-original-href', cssUrl);
+                                link.removeAttribute('integrity');
+                                link.removeAttribute('crossorigin');
+                                link.setAttribute('href', 'data:text/css,');
                             } catch (e) {
                                 if (e.name !== 'AbortError') log("CSS err: " + e.message, "warn");
                             }
-                        });
+                        }
+                    };
+                    await Promise.all(Array.from({ length: Math.min(15, cssLinks.length) }, processCssLinks));
+                    })();
 
-                        await Promise.all(batchPromises);
-
-                        if (tabCtrl.signal.aborted || !tabs.find(t => t.id === initiatorTabId)) return;
-                    }
-
-                    const inlineStyles = [...doc.querySelectorAll('style')];
-                    await Promise.all(inlineStyles.map(async styleEl => {
+                    const _inlineCssPhase = Promise.all(inlineStyles.map(async styleEl => {
                         const css = styleEl.textContent;
                         if (!css || !css.includes('url(')) return;
                         try {
@@ -19876,21 +20179,56 @@ _VIEWER_DL_JS +
                         } catch { }
                     }));
 
-                    if (tabCtrl.signal.aborted || activeTabId !== initiatorTabId) return;
-
 
                     // ── ES module graph proxy loader ───────────────────────────────
-                    // Module scripts and their static imports are fetched through WISP and
-                    // rewritten to data URLs. Computed runtime imports are handed back to the
-                    // parent for graph proxying before native import() runs.
+                    // Module scripts and their static imports are fetched through WISP, then
+                    // shipped as source for the iframe to turn into blob URLs. Computed runtime
+                    // imports are handed back to the parent for graph proxying before import().
                     // ponytail: regex specifier rewrite + DAG-only. A cross-chunk cycle
                     // leaves one back-edge on its real URL (logged); a bare bundler-external
                     // specifier is left as-is. Full correctness (string-literal false matches,
                     // cycles, bare specifiers) needs an AST bundler — the module-rewriter ceiling.
-                    const _esmBlobCache = new Map();   // absUrl -> dataUrl (null = resolving/cycle marker)
-                    const _esmInflight = new Map();    // absUrl -> Promise<dataUrl>
-                    const _esmShipped = new Set();
+                    const _esmBlobCache = new Map();   // absUrl -> 'src' when proxied (null = resolving/cycle marker)
+                    const _esmSrc = new Map();         // absUrl -> transformed module source
+                    const _esmInflight = new Map();    // absUrl -> Promise<source>
                     const _esmMax = Math.max(1, parseInt((() => { try { return ls.getItem('gust:render:modulelimit'); } catch(e) { return null; } })() || '600', 10));
+                    const _pageImports = (() => {
+                        const out = { exact: new Map(), prefix: [] };
+                        doc.querySelectorAll('script[type="importmap"]').forEach(script => {
+                            let json;
+                            try { json = JSON.parse(script.textContent || '{}'); } catch { return; }
+                            const imports = json && json.imports;
+                            if (!imports || typeof imports !== 'object') return;
+                            for (const key of Object.keys(imports)) {
+                                if (typeof imports[key] !== 'string') continue;
+                                let abs, resolvedKey = key;
+                                try { abs = new URL(imports[key], url).href; } catch { continue; }
+                                if (/^(\/|\.\.?\/)/.test(key)) {
+                                    try { resolvedKey = new URL(key, url).href; } catch { continue; }
+                                }
+                                if (resolvedKey.endsWith('/')) {
+                                    if (abs.endsWith('/')) out.prefix.push([resolvedKey, abs]);
+                                } else if (!out.exact.has(resolvedKey)) {
+                                    out.exact.set(resolvedKey, abs);
+                                }
+                            }
+                        });
+                        out.prefix.sort((a, b) => b[0].length - a[0].length);
+                        return out;
+                    })();
+                    function _resolveViaPageMap(spec) {
+                        let key = spec;
+                        if (/^(\/|\.\.?\/)/.test(spec)) {
+                            try { key = new URL(spec, url).href; } catch { return null; }
+                        }
+                        if (_pageImports.exact.has(key)) return _pageImports.exact.get(key);
+                        for (const [prefix, value] of _pageImports.prefix) {
+                            if (key.startsWith(prefix)) {
+                                try { return new URL(key.slice(prefix.length), value).href; } catch { return null; }
+                            }
+                        }
+                        return null;
+                    }
                     // ── location rewrite (AST) ──────────────────────────────────────
                     // window.location is unforgeable inside the blob iframe, so SPAs
                     // reading location.search/pathname see blob garbage (DDG re-renders
@@ -19910,8 +20248,8 @@ _VIEWER_DL_JS +
                     // missed a bare `location` passed as a value (new URL(x, location)).
                     // The AST only ever touches real MemberExpression properties and real
                     // global Identifier references, so both classes of bug are gone.
-                    // Unparseable source is returned untouched (never corrupted); big
-                    // bundles just parse slowly (~26ms per 130KB chunk).
+                    // Unparseable source is returned untouched (never corrupted);
+                    // large rewrites run in the worker pool.
                     // ponytail: if the file binds `location` anywhere it shadows the
                     // global, so we bail on the whole file rather than rewrite a local —
                     // a file that both shadows AND reads the global keeps the global read
@@ -19983,9 +20321,16 @@ _VIEWER_DL_JS +
                             }
                         });
                         edits.sort((a, b) => b.start - a.start || (b.end - b.start) - (a.end - a.start));   // same-start tie: replacement before insertion, else the insert lands inside the replaced span
-                        let out = src;
-                        for (const e of edits) out = out.slice(0, e.start) + e.text + out.slice(e.end);
-                        return out;
+                        const parts = [];
+                        let cursor = 0;
+                        for (let i = edits.length - 1; i >= 0; i--) {
+                            const edit = edits[i];
+                            if (edit.start > cursor) parts.push(src.slice(cursor, edit.start));
+                            parts.push(edit.text);
+                            if (edit.end > cursor) cursor = edit.end;
+                        }
+                        parts.push(src.slice(cursor));
+                        return parts.join('');
                     }
                     // Expose the AST rewriter to the parent-scope message handler so
                     // dynamically-injected <script src> (fetched at runtime, not in the
@@ -20017,37 +20362,46 @@ _VIEWER_DL_JS +
                         } catch (e) {}
                         return src;
                     }
-                    // UTF-8 JS source -> data: URL. base64 (not percent-encoding) keeps the URL
-                    // compact; charset=utf-8 avoids the Latin-1 mis-decode that turns non-ASCII
-                    // bytes in minified bundles into SyntaxErrors.
-                    function _toDataModule(text) {
-                        const bytes = new TextEncoder().encode(text);
-                        let bin = ''; const chunk = 32768;
-                        for (let j = 0; j < bytes.length; j += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(j, j + chunk));
-                        return 'data:text/javascript;charset=utf-8;base64,' + Base64.encode(bin);
+                    async function rewriteJsTextAsync(text) {
+                        if (!text || text.length < 16384 || text.indexOf('location') === -1) return rewriteLocationRefs(text);
+                        gustJsWorkerPool.init(rewriteLocationRefs);
+                        if (gustJsWorkerPool.ready) {
+                            try { return await gustJsWorkerPool.run({ text, mode: 'text' }, text.length); } catch (e) {}
+                        }
+                        return rewriteLocationRefs(text);
+                    }
+                    async function jsBufToDataUrl(buf, scriptUrl) {
+                        if (buf.byteLength >= 16384) {
+                            gustJsWorkerPool.init(rewriteLocationRefs);
+                            if (gustJsWorkerPool.ready) {
+                                try { return await gustJsWorkerPool.run({ buf: buf.slice(0), url: scriptUrl }, buf.byteLength); } catch (e) {}
+                            }
+                        }
+                        const text = rewriteLocationRefs(new TextDecoder('utf-8').decode(new Uint8Array(buf))) + '\n//# sourceURL=' + scriptUrl;
+                        return 'data:text/javascript;charset=utf-8;base64,' + Base64.encode(new TextEncoder().encode(text));
                     }
                     async function transformModuleSource(src, moduleUrl) {
                         const specs = new Set();
                         for (const re of _esmPatterns) { re.lastIndex = 0; let m; while ((m = re.exec(src))) specs.add(m[3]); }
                         const specMap = new Map();
                         await Promise.all([...specs].map(async spec => {
-                            // Only proxy relative or http(s) specifiers; leave data:/blob:/bare (bundler externals).
+                            // Leave data:/blob: specifiers and unresolved bare externals alone.
                             if (/^(data:|blob:|about:|node:)/i.test(spec)) return;
-                            if (!/^(https?:\/\/|\/|\.)/i.test(spec)) return;
-                            let dep;
-                            try { dep = new URL(spec, moduleUrl).href; } catch { return; }
-                            if (new URL(dep).pathname.endsWith('/')) return;
-                            await proxyEsmModule(dep);   // fetch+transform+cache as a data: URL (for the import map)
-                            // Rewrite the specifier to the ABSOLUTE REAL URL, not the module's
-                            // data: URL: the import map injected after the graph walk maps real
-                            // URL -> data: URL. Name-based resolution keeps every module a single
-                            // instance (cycle back-edges resolve to the same data: URL once cached)
-                            // and avoids inlining each dep's full data: URL into its importers —
-                            // which would nest exponentially on a deep graph. Only if the fetch
-                            // failed does the real URL survive with no map entry (direct load).
+                            let dep = _resolveViaPageMap(spec);
+                            if (!dep) {
+                                if (!/^(https?:\/\/|\/|\.)/i.test(spec)) return;
+                                try { dep = new URL(spec, moduleUrl).href; } catch { return; }
+                            }
+                            if (!/^https?:/i.test(dep)) return;
+                            try { if (new URL(dep).pathname.endsWith('/')) return; } catch { return; }
+                            specMap.set(spec, dep);
+                            await proxyEsmModule(dep);
+                            // Rewrite the specifier to the absolute URL; the import map resolves
+                            // it to an iframe-minted blob and preserves shared module instances.
+                            // Failed dependencies remain unmapped for the existing fallback.
                             specMap.set(spec, dep);
                         }));
-                        let out = rewriteLocationRefs(src).replace(/\bimport\.meta\.url\b/g, JSON.stringify(moduleUrl));
+                        let out = (await rewriteJsTextAsync(src)).replace(/\bimport\.meta\.url\b/g, JSON.stringify(moduleUrl));
                         for (const re of _esmPatterns) {
                             out = out.replace(re, (full, pre, q, spec, q2) => {
                                 const rep = specMap.get(spec);
@@ -20076,18 +20430,9 @@ _VIEWER_DL_JS +
                                 return absUrl;
                             }
                             const out = await transformModuleSource(src, absUrl);
-                            // data: URL, NOT blob:. On a file:// host the proxied page runs in an
-                            // opaque-origin (blob:null) iframe; Chrome blocks it from loading any
-                            // blob: URL the parent minted ("Not allowed to load local resource"),
-                            // so every ES-module <script src=blob:> silently failed and React apps
-                            // never booted (infinite spinner on github user pages, etc.). data:
-                            // URLs carry no origin and load fine from an opaque document — the same
-                            // reason classic proxied scripts already use data:. Import specifiers
-                            // stay as real URLs (see transformModuleSource) so data: URLs never
-                            // nest; the injected import map maps each real URL -> its data: URL.
-                            const dataUrl = _toDataModule(out);
-                            _esmBlobCache.set(absUrl, dataUrl);
-                            return dataUrl;
+                            _esmSrc.set(absUrl, out);
+                            _esmBlobCache.set(absUrl, 'src');
+                            return absUrl;
                         })();
                         _esmInflight.set(absUrl, promise);
                         promise.finally(() => _esmInflight.delete(absUrl));
@@ -20099,10 +20444,10 @@ _VIEWER_DL_JS +
                             while (_esmInflight.size) await Promise.allSettled([..._esmInflight.values()]);
                             const k = [], s = [];
                             const knownSet = new Set(known);
-                            for (const [abs, data] of _esmBlobCache) {
-                                if (data && data !== abs && /^data:/.test(data) && !knownSet.has(abs)) {
+                            for (const [abs, source] of _esmSrc) {
+                                if (!knownSet.has(abs)) {
                                     k.push(abs);
-                                    s.push(data);
+                                    s.push(source);
                                 }
                             }
                             return { k, s };
@@ -20111,7 +20456,7 @@ _VIEWER_DL_JS +
 
                     // Inline module scripts (script type="module" with inline import code): rewrite
                     // their imports against the page URL so their graph also routes through WISP.
-                    await Promise.all([...doc.querySelectorAll('script[type="module"]:not([src])')].map(async scr => {
+                    const _inlineModPhase = Promise.all([...doc.querySelectorAll('script[type="module"]:not([src])')].map(async scr => {
                         const code = scr.textContent;
                         if (!code || !/\bimport\b|\bexport\b/.test(code)) return;
                         try { scr.textContent = await transformModuleSource(code, url); } catch {}
@@ -20134,8 +20479,7 @@ _VIEWER_DL_JS +
                     // the same pass so their relative load order is preserved.
                     const _scriptLimit = Math.max(1, parseInt((() => { try { return ls.getItem('gust:render:scriptlimit'); } catch(e) { return null; } })() || '250', 10));
                     const allScripts = [...doc.querySelectorAll("script[src]")].slice(0, _scriptLimit);
-                    // External scripts are fetched through the proxy and re-pointed at data: URLs;
-                    // module import maps keep real module URLs mapped to their proxied data URLs.
+                    // External scripts and module graphs are fetched through the proxy.
                     const _toProxy = [];
                     const _modulesToProxy = [];
                     allScripts.forEach(scr => {
@@ -20155,76 +20499,91 @@ _VIEWER_DL_JS +
                         }
                         log("JS: " + jsUrl.slice(0, 40));
                     });
-                    // Load each module entry's graph through the proxy → data: URL. On any
-                    // failure the entry keeps its real URL (browser attempts a direct load).
+                    const _scriptFetches = new Map();
+                    _toProxy.forEach(({ jsUrl }) => {
+                        let timer;
+                        const timeout = new Promise((_, reject) => {
+                            timer = setTimeout(() => reject(new Error('script fetch timeout')), 12000);
+                        });
+                        const fetchPromise = Promise.race([
+                            queueFetch(jsUrl, { signal: tabCtrl.signal }, PRIORITY.js),
+                            timeout
+                        ]).finally(() => clearTimeout(timer));
+                        fetchPromise.catch(() => {});
+                        _scriptFetches.set(jsUrl, fetchPromise);
+                    });
+                    // Build module blobs and the import map before the iframe evaluates modules.
+                    const _modPhase = (async () => {
                     await Promise.all(_modulesToProxy.map(async ({ scr, jsUrl }) => {
                         try {
-                            const dataUrl = await proxyEsmModule(jsUrl);
+                            await proxyEsmModule(jsUrl);
                             if (activeTabId !== initiatorTabId) return;
+                            if (_esmBlobCache.get(jsUrl) !== 'src') { scr.setAttribute('src', jsUrl); return; }
+                            scr.removeAttribute('src');
                             scr.removeAttribute('integrity');
                             scr.removeAttribute('crossorigin');
-                            scr.setAttribute('src', dataUrl);
+                            scr.setAttribute('data-gust-esm-entry', '1');
+                            scr.textContent = 'import ' + JSON.stringify(jsUrl) + ';';
                         } catch (e) {
                             try { scr.setAttribute('src', jsUrl); } catch (_) {}
                         }
                     }));
-                    // Emit ONE import map: real module URL -> its proxied data: URL. Module
-                    // sources keep absolute REAL URLs as import specifiers (see
-                    // transformModuleSource); the browser resolves them here by name. This is
-                    // what lets the whole graph load off data: URLs from the opaque iframe with
-                    // a single instance per module (cycles included), and it reroutes any
-                    // runtime import(realUrl) — webpack lazy chunks, dynamic imports — through
-                    // the already-proxied data: URLs instead of an unproxied network fetch.
-                    // A <script type=importmap> must precede every module <script>.
-                    if (_esmBlobCache.size) {
-                        const _imports = {};
-                        for (const [abs, data] of _esmBlobCache) {
-                            if (data && data !== abs && /^data:/.test(data)) {
-                                _imports[abs] = data;
-                                _esmShipped.add(abs);
-                            }
+                    await _inlineModPhase;
+                    while (_esmInflight.size) await Promise.allSettled([..._esmInflight.values()]);
+                    if (_esmSrc.size && activeTabId === initiatorTabId) {
+                        const keys = [], sources = [], moduleIndexes = new Map();
+                        for (const [abs, source] of _esmSrc) {
+                            moduleIndexes.set(abs, keys.length);
+                            keys.push(abs);
+                            sources.push(source);
                         }
-                        if (Object.keys(_imports).length) {
-                            // Only one import map is allowed per document — if the page ships its
-                            // own, merge our real->data: entries into it (page entries win on
-                            // conflict) instead of adding a second, which would break both.
-                            const existing = doc.querySelector('script[type="importmap"]');
-                            if (existing) {
-                                let map = { imports: {} };
-                                try { map = JSON.parse(existing.textContent || '{}'); } catch {}
-                                map.imports = Object.assign({}, _imports, map.imports || {});
-                                existing.textContent = JSON.stringify(map);
-                            } else {
-                                const im = doc.createElement('script');
-                                im.type = 'importmap';
-                                im.setAttribute('data-gust-injected', '1');
-                                im.textContent = JSON.stringify({ imports: _imports });
-                                if (doc.head) doc.head.insertBefore(im, doc.head.firstChild);
-                                else doc.documentElement.insertBefore(im, doc.documentElement.firstChild);
-                            }
-                        }
+                        const pageMap = Object.create(null);
+                        let scopes = null;
+                        doc.querySelectorAll('script[type="importmap"]').forEach(existing => {
+                            try {
+                                const json = JSON.parse(existing.textContent || '{}');
+                                for (const [key, value] of Object.entries((json && json.imports) || {})) {
+                                    if (typeof value !== 'string' || key in pageMap) continue;
+                                    let abs = null;
+                                    try { abs = new URL(value, url).href; } catch {}
+                                    pageMap[key] = (!key.endsWith('/') && abs && moduleIndexes.has(abs))
+                                        ? moduleIndexes.get(abs)
+                                        : (abs || value);
+                                }
+                                if (json && json.scopes && typeof json.scopes === 'object') {
+                                    scopes = Object.assign(scopes || {}, json.scopes);
+                                }
+                            } catch {}
+                            existing.remove();
+                        });
+                        const payload = doc.createElement('script');
+                        payload.type = 'application/json';
+                        payload.id = '__gust_esm';
+                        payload.setAttribute('data-gust-injected', '1');
+                        payload.textContent = JSON.stringify({ k: keys, s: sources, p: pageMap, sc: scopes }).replace(/</g, '\\u003c');
+                        const boot = doc.createElement('script');
+                        boot.setAttribute('data-gust-injected', '1');
+                        boot.textContent = '(function(){var el=document.getElementById("__gust_esm");if(!el)return;var j;try{j=JSON.parse(el.textContent)}catch(e){return}el.remove();' +
+                            'var mk=function(t){try{return URL.createObjectURL(new Blob([t],{type:"text/javascript"}))}catch(e){return "data:text/javascript;charset=utf-8,"+encodeURIComponent(t)}};' +
+                            'var u=j.s.map(mk),imp=Object.create(null),i,k,em=window.__gustEsmMap=window.__gustEsmMap||{};for(i=0;i<j.k.length;i++){imp[j.k[i]]=u[i];em[j.k[i]]=u[i]}' +
+                            'for(k in j.p){var v=j.p[k];imp[k]=typeof v==="number"?u[v]:v}' +
+                            'var m={imports:imp};if(j.sc)m.scopes=j.sc;var s=document.createElement("script");s.type="importmap";s.setAttribute("data-gust-injected","1");s.textContent=JSON.stringify(m);' +
+                            'var c=document.currentScript;if(c&&c.parentNode)c.parentNode.insertBefore(s,c.nextSibling);else document.head.appendChild(s)})()';
+                        const host = doc.head || doc.documentElement;
+                        host.insertBefore(boot, host.firstChild);
+                        host.insertBefore(payload, boot);
                     }
+                    })();
                     // Fetch concurrently; 12s per-script timeout falls back to a direct external
                     // load so one stalled chunk can't freeze the whole render.
-                    await Promise.all(_toProxy.map(async ({ scr, jsUrl }) => {
+                    const _jsPhase = Promise.all(_toProxy.map(async ({ scr, jsUrl }) => {
                         try {
-                            const jsR = await Promise.race([
-                                queueFetch(jsUrl, { signal: tabCtrl.signal }, PRIORITY.js),
-                                new Promise((_, rj) => setTimeout(() => rj(new Error('script fetch timeout')), 12000))
-                            ]);
+                            const jsR = await _scriptFetches.get(jsUrl);
                             if (activeTabId !== initiatorTabId) return;
                             if (jsR.buf && jsR.buf.byteLength) {
-                                // Decode → rewrite location refs to __gustLoc → re-encode as UTF-8 bytes.
-                                const jsText = rewriteLocationRefs(new TextDecoder('utf-8').decode(new Uint8Array(jsR.buf)));
-                                const bytes = new TextEncoder().encode(jsText);
-                                let bin = '';
-                                const chunk = 32768;
-                                for (let j = 0; j < bytes.length; j += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(j, j + chunk));
+                                const dataUrl = await jsBufToDataUrl(jsR.buf, jsUrl);
                                 scr.removeAttribute('integrity');   // SRI hash won't match a data: URL; bytes already came via our proxy
-                                // charset=utf-8 is required: without it the browser decodes the data: URL as
-                                // ASCII/Latin-1, so any non-ASCII byte outside a string literal (common in
-                                // minified bundles) becomes an "Invalid or unexpected token" SyntaxError.
-                                scr.setAttribute('src', 'data:text/javascript;charset=utf-8;base64,' + Base64.encode(bin));
+                                scr.setAttribute('src', dataUrl);
                             } else {
                                 scr.setAttribute('src', jsUrl);   // empty → external fallback
                             }
@@ -20232,8 +20591,6 @@ _VIEWER_DL_JS +
                             try { scr.setAttribute('src', jsUrl); } catch (_) {}   // failed/timeout → external
                         }
                     }));
-
-                    if (tabCtrl.signal.aborted || activeTabId !== initiatorTabId) return;
 
                     doc.querySelectorAll('img[loading="lazy"], iframe[loading="lazy"], source[loading="lazy"]').forEach(el => {
                         el.setAttribute('loading', 'eager');
@@ -20277,7 +20634,7 @@ _VIEWER_DL_JS +
                             ifr.setAttribute('sandbox', [...parts].join(' '));
                         }
                     });
-                    await Promise.all(_iframesToProxy.map(async ({ ifr, iu }) => {
+                    const _ifrPhase = Promise.all(_iframesToProxy.map(async ({ ifr, iu }) => {
                         try {
                             const ir = await Promise.race([
                                 queueFetch(iu, { signal: tabCtrl.signal }, PRIORITY.html),
@@ -20326,9 +20683,12 @@ _VIEWER_DL_JS +
                         });
                     }
 
-                    const _imgLimit = Math.max(0, parseInt((() => { try { return ls.getItem('gust:render:imglimit'); } catch(e) { return null; } })() || '300', 10));
+                    const _imgLimit = Math.max(0, parseInt((() => { try { return ls.getItem('gust:render:imglimit'); } catch(e) { return null; } })() || '16', 10));
                     const images = _imgLimit > 0 ? [...doc.querySelectorAll("img[src]")].slice(0, _imgLimit) : [];
                     const loadedImageUrls = new Set();
+                    const imageWarmController = new AbortController();
+                    if (tabCtrl.signal.aborted) imageWarmController.abort();
+                    else tabCtrl.signal.addEventListener('abort', () => imageWarmController.abort(), { once: true });
                     const imagePromises = images.map(async img => {
                         const src = img.getAttribute("src");
                         if (!src || /^(data:|blob:)/i.test(src) || shouldSkip(src)) return;
@@ -20339,7 +20699,7 @@ _VIEWER_DL_JS +
                             loadedImageUrls.add(imgUrl);
 
                             const imgR = await queueFetch(imgUrl, {
-                                signal: tabCtrl.signal,
+                                signal: imageWarmController.signal,
                                 headers: { Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' }
                             }, PRIORITY.image);
                             if (!imgR.fromCache) {
@@ -20350,14 +20710,11 @@ _VIEWER_DL_JS +
                             if (e.name !== 'AbortError') log("IMG err: " + e.message, "warn");
                         }
                     });
+                    const imageWarmTimeout = setTimeout(() => imageWarmController.abort(), 2500);
+                    Promise.all(imagePromises).then(() => clearTimeout(imageWarmTimeout));
 
-                    // 12s timeout — Lightspeed/filtering proxies slow individual fetches significantly.
-                    // Individual image errors are already swallowed inside imagePromises; the race
-                    // just ensures a totally stalled fetch doesn't block page render forever.
-                    await Promise.race([
-                        Promise.all(imagePromises),
-                        new Promise(resolve => setTimeout(resolve, 12000))
-                    ]);
+                    await Promise.all([_cssPhase, _inlineCssPhase, _modPhase, _jsPhase, _ifrPhase]);
+                    if (tabCtrl.signal.aborted || activeTabId !== initiatorTabId) return;
 
                     // Aborted = truly cancelled (discard). A completed load whose tab is
                     // no longer in front is NOT discarded — it's serialized and stashed
@@ -20374,8 +20731,8 @@ _VIEWER_DL_JS +
                     // real URL to a reserved data-gust-* attribute (data-src/data-lazy/etc. are
                     // left alone since sites use those themselves) so the parser sees nothing to
                     // fetch; processEl() promotes it back to a proxied `.src=` after the document
-                    // is live. The imagePromises warm-cache pass above already ran against the
-                    // real `src` values, so this doesn't affect cache warming.
+                    // is live. The imagePromises warm-cache pass above already queued requests
+                    // from the real `src` values, so this doesn't affect cache warming.
                     doc.querySelectorAll('img, video, audio, source').forEach(el => {
                         ['src', 'poster'].forEach(attr => {
                             const v = el.getAttribute(attr);
@@ -20755,7 +21112,7 @@ _VIEWER_DL_JS +
                         return;
                     }
                     refreshFindResults();
-                }, 120);
+                }, 200);
             };
 
             findInput.onkeydown = e => {
@@ -20900,7 +21257,7 @@ _VIEWER_DL_JS +
                     if (window.stop) window.stop(); 
                 }
             };
-            homeBtn.onclick = () => showNewTab(true);
+            homeBtn.onclick = () => go(HOME_INTERNAL);
             newTabBtn.onclick = () => createTab();
             const adblockModal = $("adblockModal");
             const adblockCloseBtn = $("adblockCloseBtn");
@@ -21534,9 +21891,10 @@ _VIEWER_DL_JS +
             }
             $("settingsBtn").onclick = () => go(SETTINGS_INTERNAL);
             wireSettingsEvents();
-            // Background-benchmark the WISP pool so optional round-robin picks
-            // already have latency data for the first navigation.
-            Promise.resolve(benchmarkWispPool()).then(rememberFastestRelay, () => {});
+            // Only benchmark the optional pool when round-robin is enabled.
+            if (poolModeOn()) {
+                Promise.resolve(benchmarkWispPool()).then(rememberFastestRelay, () => {});
+            }
 
             document.querySelectorAll('.settings-nav-item').forEach(navBtn => {
                 navBtn.addEventListener('click', () => {
@@ -21894,7 +22252,7 @@ _VIEWER_DL_JS +
 
                     // Wait for one probe per relay so the first navigation has initial
                     // latency data; the full benchmark continues in the background.
-                    if (typeof curl !== 'undefined' && curl) {
+                    if (typeof curl !== 'undefined' && curl && poolModeOn()) {
                         try {
                             showBootBenchmark();
                             const bench = benchmarkWispPool(setBootBenchmarkProgress).then(() => { try { rememberFastestRelay(); } catch (e) {} });
@@ -24156,7 +24514,7 @@ _VIEWER_DL_JS +
                 makeCounter('fallbackRetryMinus', 'fallbackRetryPlus', 'fallbackRetryVal', 'gust:fallback:retries', 1, 10, '3');
                 makeCounter('fallbackDelayMinus', 'fallbackDelayPlus', 'fallbackDelayVal', 'gust:fallback:delay',   0,  30, '3');
                 makeCounter('scriptLimitMinus',   'scriptLimitPlus',   'scriptLimitVal',   'gust:render:scriptlimit', 50, 500, '250', 25);
-                makeCounter('imgLimitMinus',      'imgLimitPlus',      'imgLimitVal',      'gust:render:imglimit',    0, 1000, '300', 25);
+                makeCounter('imgLimitMinus',      'imgLimitPlus',      'imgLimitVal',      'gust:render:imglimit',    0, 1000, '16', 25);
 
                 // Advanced Rendering — Save / Reset
                 (() => {
