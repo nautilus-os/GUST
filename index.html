@@ -1173,6 +1173,27 @@
             color: var(--tx)
         }
 
+        #zapElement.zap-picking {
+            color: #49c9ff !important;
+            background: rgba(73, 201, 255, .18) !important;
+            box-shadow: inset 0 0 0 1px rgba(73, 201, 255, .55);
+        }
+
+        #zapElement {
+            color: var(--ac);
+        }
+
+        #zapElement:disabled {
+            color: var(--tx3) !important;
+            opacity: .35;
+            cursor: not-allowed;
+        }
+
+        #elemHighlightOverlay.zap-picking {
+            outline-color: #49c9ff !important;
+            box-shadow: 0 0 0 4px rgba(73, 201, 255, .3), inset 0 0 0 9999px rgba(73, 201, 255, .22) !important;
+        }
+
         .status-pill {
             display: flex;
             align-items: center;
@@ -7987,7 +8008,7 @@
                     outline-offset:0px;
                     box-shadow:0 0 0 4px rgba(157,229,255,0.25), inset 0 0 0 9999px rgba(157,229,255,0.20);
                     border-radius:2px;
-                    transition:top .08s,left .08s,width .08s,height .08s;
+                    transition:top .16s cubic-bezier(.2,.8,.2,1),left .16s cubic-bezier(.2,.8,.2,1),width .16s cubic-bezier(.2,.8,.2,1),height .16s cubic-bezier(.2,.8,.2,1);
                 "></div>
                 <iframe id="frame"
                     sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-downloads"
@@ -9403,6 +9424,9 @@ if(token){ $('#tok').value=token; start(); }
                         <div style="display:flex;gap:4px;flex-shrink:0;align-items:center;">
                             <button class="tool-btn" id="refreshElements" title="Refresh elements">
                                 <i class="fas fa-rotate-right"></i>
+                            </button>
+                            <button class="tool-btn" id="zapElement" title="Zap is unavailable on internal or error pages" aria-label="Zap selected element" disabled>
+                                <i class="fas fa-bolt"></i>
                             </button>
                             <button class="elem-detail-toggle on" id="elemDetailToggle" title="Toggle details panel">
                                 <i class="fas fa-table-cells-large"></i>
@@ -11502,6 +11526,7 @@ window._libcurlReady = true;
             const elementsEl = $("elements");
             const elementsTree = $("elementsTree");
             const refreshElements = $("refreshElements");
+            const zapElement = $("zapElement");
             const logsResizeHandle = $("logsResizeHandle");
             const elementsResizeHandle = $("elementsResizeHandle");
             const titlebarStatusDot = $("titlebarStatusDot");
@@ -11522,23 +11547,6 @@ window._libcurlReady = true;
             const ntClearCache = $("ntClearCache");
             const ntDevtools = $("ntDevtools");
             const copyLogsBtn = $("copyLogs");
-
-            function bindElementViewerInteractions() {
-                if (!elementsTree) return;
-                elementsTree.addEventListener('click', function(e) {
-                    let target = e.target;
-                    while (target && !target.classList.contains('element-content')) {
-                        target = target.parentElement;
-                    }
-                    if (target && target.dataset && target.dataset.selector) {
-                        highlightElementInPage(target.dataset.selector);
-                        elementsTree.querySelectorAll('.element-content.selected').forEach(el => el.classList.remove('selected'));
-                        target.classList.add('selected');
-                    }
-                });
-            }
-
-            bindElementViewerInteractions();
 
             let curl = null;
             function _gustNewCurl(wispUrl, n) {
@@ -12632,6 +12640,8 @@ window._libcurlReady = true;
                 const _prevHighlight = $('elemHighlightOverlay');
                 if (_prevHighlight) _prevHighlight.style.display = 'none';
                 pageUrl = tab.url;
+                isErrorPage = !!tab.hasError;
+                _updateZapButton();
                 hist = [...tab.history];
                 histIdx = tab.historyIndex;
 
@@ -12695,6 +12705,7 @@ window._libcurlReady = true;
             }
 
             function updateTabUrl(url) {
+                _updateZapButton();
                 const tab = getActiveTab();
                 if (tab) {
                     tab.url = url;
@@ -14447,7 +14458,9 @@ window._libcurlReady = true;
                     const aiSb = document.getElementById('aiSidebar'); if (aiSb && !aiSb.classList.contains('hidden')) { aiSb.classList.add('hidden'); $('aiBtn')?.classList.remove('active'); }
                 } else {
                     // Clear stale state when closing
+                    cancelZapPicker();
                     selectedElement = null;
+                    _updateZapButton();
                     const bc = $('elementsBreadcrumb'); if (bc) { bc.innerHTML = ''; bc.classList.remove('visible'); }
                     const detail = $('elementsDetail'); if (detail) detail.style.display = 'none';
                     const content = $('elemDetailContent'); if (content) content.innerHTML = '';
@@ -14460,16 +14473,18 @@ window._libcurlReady = true;
                     elementsEl.style.width = '420px';
                 }
                 if (!elementsEl.classList.contains("hidden")) {
-                    inspectCurrentPage();
+                    inspectCurrentPage(true);
                 } else {
                     // Clear highlight overlay when inspector closes
                     const _ov = $('elemHighlightOverlay'); if (_ov) _ov.style.display = 'none';
                 }
             }
 
-            function inspectCurrentPage() {
+            function inspectCurrentPage(force = false) {
+                if (!force && elementsEl && !elementsEl.classList.contains('hidden')) return;
                 // Clear stale state from previous page
                 selectedElement = null;
+                _updateZapButton();
                 const bc = $('elementsBreadcrumb'); if (bc) { bc.innerHTML = ''; bc.classList.remove('visible'); }
                 const dc = $('elemDetailContent'); if (dc) dc.innerHTML = '';
                 const detail = $('elementsDetail');
@@ -14518,6 +14533,7 @@ window._libcurlReady = true;
 
                 const contentDiv = document.createElement('div');
                 contentDiv.className = 'element-content';
+                contentDiv._gustElement = element;
 
                 if (hasChildren) {
                     const toggle = document.createElement('span');
@@ -14571,26 +14587,179 @@ window._libcurlReady = true;
                     };
                 }
 
-                contentDiv.onclick = (e) => {
-                    e.stopPropagation();
-                    document.querySelectorAll('.element-content.selected').forEach(n => n.classList.remove('selected'));
-                    contentDiv.classList.add('selected');
-                    selectedElement = element;
-                    updateBreadcrumb(element);
-                    showElementDetail(element, currentDetailTab || 'styles');
-                    highlightElementInPage(element);
-                };
-
                 contentDiv.oncontextmenu = (e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    selectedElement = element;
+                    selectElementNode(element, contentDiv);
                     showElemCtxMenu(e.clientX, e.clientY, element);
+                };
+                contentDiv.onclick = (e) => {
+                    e.stopPropagation();
+                    selectElementNode(element, contentDiv);
                 };
             }
 
             let selectedElement = null;
             let currentDetailTab = 'styles';
+            const zappedElementsByDocument = new WeakMap();
+            let zapPickerCleanup = null;
+
+            function _updateZapButton() {
+                if (!zapElement) return;
+                if (isZapUnavailablePage()) {
+                    cancelZapPicker();
+                    zapElement.disabled = true;
+                    zapElement.title = 'Zap is unavailable on internal or error pages';
+                    return;
+                }
+                const doc = selectedElement?.ownerDocument;
+                const hasLiveSelection = !!selectedElement &&
+                    selectedElement.isConnected &&
+                    doc === frame.contentDocument &&
+                    selectedElement !== doc.documentElement &&
+                    selectedElement !== doc.head &&
+                    selectedElement !== doc.body;
+                zapElement.disabled = false;
+                zapElement.title = hasLiveSelection
+                    ? 'Click to zap the selected page element'
+                    : 'Click to choose an element on the page to zap';
+            }
+
+            function isZapUnavailablePage() {
+                return !pageUrl ||
+                    /^(?:gust|chrome-extension):\/\//i.test(pageUrl) ||
+                    pageUrl.toLowerCase() === 'about:blank' ||
+                    isErrorPage;
+            }
+
+            function cancelZapPicker() {
+                if (zapPickerCleanup) zapPickerCleanup();
+            }
+
+            function startZapPicker() {
+                if (isZapUnavailablePage()) {
+                    _updateZapButton();
+                    log('Zap is unavailable on internal or error pages', 'warn');
+                    return;
+                }
+                const doc = frame.contentDocument;
+                const root = doc?.documentElement;
+                if (!doc || !root) {
+                    log('No live page is available to pick an element from', 'warn');
+                    return;
+                }
+
+                cancelZapPicker();
+                const priorCursor = root.style.getPropertyValue('cursor');
+                const priorPriority = root.style.getPropertyPriority('cursor');
+                root.style.setProperty('cursor', 'crosshair', 'important');
+
+                const onMove = (event) => {
+                    const target = event.target;
+                    if (target?.nodeType === 1) highlightElementInPage(target);
+                };
+                const onClick = (event) => {
+                    const target = event.target;
+                    if (!target || target.nodeType !== 1) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.stopImmediatePropagation();
+                    if (target === doc.documentElement || target === doc.head || target === doc.body) {
+                        log('Choose a page element inside the document, not the page root or body', 'warn');
+                        return;
+                    }
+                    cancelZapPicker();
+                    selectedElement = target;
+                    _updateZapButton();
+                    zapSelectedElement();
+                };
+                const onKeyDown = (event) => {
+                    if (event.key === 'Escape') {
+                        cancelZapPicker();
+                        log('Element picking cancelled', 'info');
+                    }
+                };
+                const cleanup = () => {
+                    doc.removeEventListener('mousemove', onMove, true);
+                    doc.removeEventListener('click', onClick, true);
+                    doc.removeEventListener('keydown', onKeyDown, true);
+                    if (root.style.getPropertyValue('cursor') === 'crosshair') {
+                        if (priorCursor) root.style.setProperty('cursor', priorCursor, priorPriority);
+                        else root.style.removeProperty('cursor');
+                    }
+                    if (zapPickerCleanup === cleanup) zapPickerCleanup = null;
+                    zapElement?.classList.remove('zap-picking');
+                    const overlay = $('elemHighlightOverlay');
+                    if (overlay) {
+                        overlay.classList.remove('zap-picking');
+                        overlay.style.display = 'none';
+                    }
+                };
+                zapPickerCleanup = cleanup;
+                zapElement?.classList.add('zap-picking');
+                $('elemHighlightOverlay')?.classList.add('zap-picking');
+                doc.addEventListener('mousemove', onMove, true);
+                doc.addEventListener('click', onClick, true);
+                doc.addEventListener('keydown', onKeyDown, true);
+                log('Click an element on the page to zap it; press Escape to cancel', 'info');
+            }
+
+            function zapSelectedElement() {
+                if (isZapUnavailablePage()) {
+                    selectedElement = null;
+                    _updateZapButton();
+                    log('Zap is unavailable on internal or error pages', 'warn');
+                    return;
+                }
+                const element = selectedElement;
+                if (!element ||
+                    !element.isConnected ||
+                    element.ownerDocument !== frame.contentDocument ||
+                    element === element.ownerDocument.documentElement ||
+                    element === element.ownerDocument.head ||
+                    element === element.ownerDocument.body) {
+                    selectedElement = null;
+                    _updateZapButton();
+                    startZapPicker();
+                    return;
+                }
+                const doc = element.ownerDocument;
+                const parent = element.parentNode;
+                if (!parent) return;
+                let zapped = zappedElementsByDocument.get(doc);
+                if (!zapped) {
+                    zapped = new Map();
+                    zappedElementsByDocument.set(doc, zapped);
+                }
+                const placeholder = doc.createComment('gust-zap');
+                parent.insertBefore(placeholder, element);
+                zapped.set(element, placeholder);
+                element.remove();
+
+                const selectedRow = elementsTree.querySelector('.element-content.selected')?.closest('.element-node');
+                if (selectedRow) selectedRow.remove();
+                selectedElement = null;
+                _updateZapButton();
+                const overlay = $('elemHighlightOverlay');
+                if (overlay) overlay.style.display = 'none';
+                const bc = $('elementsBreadcrumb');
+                if (bc) { bc.innerHTML = ''; bc.classList.remove('visible'); }
+                const detail = $('elementsDetail');
+                if (detail) detail.style.display = 'none';
+                const detailContent = $('elemDetailContent');
+                if (detailContent) detailContent.innerHTML = '';
+                log(`Zapped <${element.tagName.toLowerCase()}> temporarily`, 'info');
+            }
+
+            function restoreZappedElements(doc) {
+                const zapped = doc && zappedElementsByDocument.get(doc);
+                if (!zapped) return;
+                for (const [element, placeholder] of Array.from(zapped.entries()).reverse()) {
+                    if (placeholder.parentNode) placeholder.parentNode.replaceChild(element, placeholder);
+                }
+                zapped.clear();
+                zappedElementsByDocument.delete(doc);
+            }
 
             function getSelector(element) {
                 const path = [];
@@ -14641,12 +14810,17 @@ window._libcurlReady = true;
                 });
             }
 
-            function selectElementNode(element) {
+            function selectElementNode(element, contentDiv = null) {
+                cancelZapPicker();
                 document.querySelectorAll('.element-content.selected').forEach(n => n.classList.remove('selected'));
+                const row = contentDiv || Array.from(elementsTree.querySelectorAll('.element-content'))
+                    .find(node => node._gustElement === element);
+                if (row) row.classList.add('selected');
                 selectedElement = element;
+                _updateZapButton();
+                highlightElementInPage(element);
                 updateBreadcrumb(element);
                 showElementDetail(element, currentDetailTab);
-                highlightElementInPage(element);
             }
 
             function showElementDetail(element, tab) {
@@ -20218,6 +20392,7 @@ _VIEWER_DL_JS +
                     hideSettingsPage();
                     pageUrl = url;
                     isErrorPage = false;
+                    _updateZapButton();
                     const navTab = tabs.find(t => t.id === initiatorTabId);
                     if (navTab) {
                         navTab.hasError = false;
@@ -21639,6 +21814,7 @@ _VIEWER_DL_JS +
                     }
 
                     isErrorPage = true;
+                    _updateZapButton();
                     const errTab = tabs.find(t => t.id === initiatorTabId);
                     if (errTab) errTab.hasError = true;
                     if (!tabs.find(t => t.id === initiatorTabId)) return; 
@@ -22458,9 +22634,15 @@ _VIEWER_DL_JS +
 
             devToggle.onclick = () => toggleLogs();
             codeBtn.onclick = () => toggleElements();
+            frame.addEventListener('load', cancelZapPicker);
             if (refreshElements) {
-                refreshElements.onclick = () => inspectCurrentPage();
+                refreshElements.onclick = () => {
+                    const liveDoc = frame.contentDocument;
+                    restoreZappedElements(liveDoc);
+                    inspectCurrentPage(true);
+                };
             }
+            if (zapElement) zapElement.onclick = zapSelectedElement;
             $("settingsBtn").onclick = () => go(SETTINGS_INTERNAL);
             wireSettingsEvents();
             // Only benchmark the optional pool when round-robin is enabled.
