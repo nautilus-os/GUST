@@ -14960,6 +14960,7 @@ window._libcurlReady = true;
             window.addEventListener('online', updateOnlineStatus);
 
             const recentLogs = new Map();
+            const recentLogKeys = new WeakMap();
 
             // ── Log filter & search state ─────────────────────────────────────
             let _logFilter = 'all';
@@ -14968,6 +14969,10 @@ window._libcurlReady = true;
             let _logScrollFrame = 0;
             let _logScrollCheckFrame = 0;
             let _logTotal = 0;
+            let _logVisible = 0;
+            let _pendingLogEntries = [];
+            let _logFlushFrame = 0;
+            let _nextRecentLogCleanup = 0;
 
             function _scrollLogsToBottom() {
                if (!_logAutoScroll || _logScrollFrame) return;
@@ -14986,11 +14991,68 @@ window._libcurlReady = true;
             function _updateLogCountBadge() {
                 const badge = document.getElementById('logCountBadge');
                 if (!badge) return;
-                const all = logbox.querySelectorAll('.log-entry');
-                const visible = logbox.querySelectorAll('.log-entry:not(.hidden-by-filter)');
-                badge.textContent = (visible.length < all.length)
-                    ? `${visible.length}/${all.length}`
-                    : `${all.length}`;
+                badge.textContent = (_logVisible < _logTotal)
+                    ? `${_logVisible}/${_logTotal}`
+                    : `${_logTotal}`;
+            }
+
+            function _updateLogNoResults() {
+                const noResults = document.getElementById('logNoResults');
+                if (noResults) noResults.classList.toggle('visible', _logVisible === 0);
+            }
+
+            function _forgetRecentLog(entry) {
+                const key = recentLogKeys.get(entry);
+                if (key !== undefined && recentLogs.get(key)?.el === entry) recentLogs.delete(key);
+            }
+
+            function _removeOldestLogEntry() {
+                let entry = logbox.firstElementChild;
+                if (!entry?.classList.contains('log-entry')) {
+                    entry = _pendingLogEntries.shift();
+                } else {
+                    entry.remove();
+                }
+                if (!entry) return;
+                if (!entry.classList.contains('hidden-by-filter')) _logVisible--;
+                _logTotal--;
+                _forgetRecentLog(entry);
+            }
+
+            function _pruneRecentLogs(now) {
+                if (recentLogs.size > 200 && now >= _nextRecentLogCleanup) {
+                    _nextRecentLogCleanup = now + 1000;
+                    const cutoff = now - 10000;
+                    for (const [key, value] of recentLogs) {
+                        if (value.time < cutoff) recentLogs.delete(key);
+                    }
+                }
+                while (recentLogs.size > 400) {
+                    recentLogs.delete(recentLogs.keys().next().value);
+                }
+            }
+
+            function _flushLogEntries() {
+                if (_logFlushFrame) {
+                    cancelAnimationFrame(_logFlushFrame);
+                    _logFlushFrame = 0;
+                }
+                if (_pendingLogEntries.length) {
+                    const fragment = document.createDocumentFragment();
+                    for (const entry of _pendingLogEntries) fragment.appendChild(entry);
+                    _pendingLogEntries.length = 0;
+                    const noResults = document.getElementById('logNoResults');
+                    if (noResults) logbox.insertBefore(fragment, noResults);
+                    else logbox.appendChild(fragment);
+                }
+                _updateLogCountBadge();
+                _updateLogNoResults();
+                _scrollLogsToBottom();
+            }
+
+            function _scheduleLogFlush() {
+                if (_logFlushFrame) return;
+                _logFlushFrame = requestAnimationFrame(_flushLogEntries);
             }
 
             function _entryMatchesFilter(entry) {
@@ -15002,15 +15064,20 @@ window._libcurlReady = true;
             }
 
             function _applyFilter() {
-                let anyVisible = false;
+                let visibleCount = 0;
                 logbox.querySelectorAll('.log-entry').forEach(el => {
                     const show = _entryMatchesFilter(el);
                     el.classList.toggle('hidden-by-filter', !show);
-                    if (show) anyVisible = true;
+                    if (show) visibleCount++;
                 });
-                const noResults = document.getElementById('logNoResults');
-                if (noResults) noResults.classList.toggle('visible', !anyVisible);
+                for (const el of _pendingLogEntries) {
+                    const show = _entryMatchesFilter(el);
+                    el.classList.toggle('hidden-by-filter', !show);
+                    if (show) visibleCount++;
+                }
+                _logVisible = visibleCount;
                 _updateLogCountBadge();
+                _updateLogNoResults();
             }
 
             // Filter bar wiring (after DOM ready)
@@ -15079,10 +15146,11 @@ window._libcurlReady = true;
                 d.dataset.text = plainText.toLowerCase();
 
                 const msgKey = msg.slice(0, 500);
+                const nowMs = Date.now();
                 const lastSeen = recentLogs.get(msgKey);
 
                 // Deduplicate — increment badge on last entry instead of dropping
-                if (lastSeen && (Date.now() - lastSeen.time) < 5000) {
+                if (lastSeen && (nowMs - lastSeen.time) < 5000) {
                     lastSeen.count++;
                     if (lastSeen.el) {
                         let badge = lastSeen.el.querySelector('.log-dup-badge');
@@ -15097,14 +15165,10 @@ window._libcurlReady = true;
                     return;
                 }
 
-                recentLogs.set(msgKey, { time: Date.now(), count: 1, el: d });
-
-                if (recentLogs.size > 200) {
-                    const cutoff = Date.now() - 10000;
-                    for (const [k, v] of recentLogs.entries()) {
-                        if (v.time < cutoff) recentLogs.delete(k);
-                    }
-                }
+                if (lastSeen) recentLogs.delete(msgKey);
+                recentLogs.set(msgKey, { time: nowMs, count: 1, el: d });
+                recentLogKeys.set(d, msgKey);
+                _pruneRecentLogs(nowMs);
 
                 // Build entry structure
                 const tsSpan = document.createElement('span');
@@ -15121,29 +15185,21 @@ window._libcurlReady = true;
                 // Apply filter immediately
                 if (!_entryMatchesFilter(d)) d.classList.add('hidden-by-filter');
 
-                // Insert before the no-results placeholder
-                const noResults = document.getElementById('logNoResults');
-                if (noResults) logbox.insertBefore(d, noResults);
-                else logbox.appendChild(d);
-
-                if (logbox.querySelectorAll('.log-entry').length > 400) {
-                    const first = logbox.querySelector('.log-entry');
-                    if (first) logbox.removeChild(first);
-                }
-
-                _updateLogCountBadge();
-
-                // Update no-results visibility
-                const anyVisible = logbox.querySelector('.log-entry:not(.hidden-by-filter)');
-                const nr = document.getElementById('logNoResults');
-                if (nr) nr.classList.toggle('visible', !anyVisible);
-
-                _scrollLogsToBottom();
+                _pendingLogEntries.push(d);
+                _logTotal++;
+                if (!d.classList.contains('hidden-by-filter')) _logVisible++;
+                while (_logTotal > 400) _removeOldestLogEntry();
+                _scheduleLogFlush();
             }
 
             $("clear").onclick = () => {
+                if (_logFlushFrame) cancelAnimationFrame(_logFlushFrame);
+                _logFlushFrame = 0;
+                _pendingLogEntries.length = 0;
                 logbox.querySelectorAll('.log-entry').forEach(el => el.remove());
                 recentLogs.clear();
+                _logTotal = 0;
+                _logVisible = 0;
                 const nr = document.getElementById('logNoResults');
                 if (nr) nr.classList.remove('visible');
                 _updateLogCountBadge();
@@ -15151,6 +15207,7 @@ window._libcurlReady = true;
             };
 
             copyLogsBtn.onclick = () => {
+                _flushLogEntries();
                 const lines = Array.from(logbox.querySelectorAll('.log-entry')).map(el => {
                     const ts = el.querySelector('.log-ts')?.textContent || '';
                     const msg = el.querySelector('.log-msg')?.textContent || el.textContent;
