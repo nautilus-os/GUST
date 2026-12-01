@@ -88,6 +88,7 @@ GUST ships with more features than a proxy arguably needs, but we wanted your pr
 - Recent browser history (stored locally)
 - Address bar with search engine integration (Brave, Bing)
 - All expected nav buttons
+- AI assistant
 
 **Privacy & blocking**
 - Built-in ad and tracker blocker with cosmetic filtering and customizable CSS filter rules
@@ -97,7 +98,7 @@ GUST ships with more features than a proxy arguably needs, but we wanted your pr
 
 **Developer tools**
 - Real-time request log with filtering, search, and type badges
-- DOM element inspector with styles, box model, and attributes panels
+- DOM element inspector with styles, box model, element zapping, and attributes panels
 - Browser metrics panel (heap, cache, network, page performance)
 - Drag-to-resize side panels, left/right panel position toggle
 
@@ -116,7 +117,9 @@ GUST ships with more features than a proxy arguably needs, but we wanted your pr
 - Bookmarks bar toggle, clock format (12/24h)
 - Keyboard shortcut editor
 - Full reset option (for when things go wrong, which they sometimes do)
-- A whole ton of options dude just look at it yourself (28 options!)
+- A whole ton of options dude just look at it yourself 
+
+also tiktok works sometimes so thats pretty cool
 
 ---
 
