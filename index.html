@@ -1231,6 +1231,114 @@
             background: var(--err)
         }
 
+        .download-status {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            max-width: 230px;
+            height: 36px;
+            padding: 0 9px;
+            border: 1px solid var(--bd);
+            border-radius: 8px;
+            background: var(--bg2);
+            color: var(--tx2);
+            font: inherit;
+            flex-shrink: 0;
+        }
+
+        .download-status.visible {
+            display: flex;
+        }
+
+        .download-status-ring {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            flex: 0 0 22px;
+        }
+
+        .download-status-ring svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+        }
+
+        .download-ring-track,
+        .download-ring-progress {
+            fill: none;
+            stroke-width: 2.5;
+        }
+
+        .download-ring-track {
+            stroke: var(--bd);
+        }
+
+        .download-ring-progress {
+            stroke: var(--ac);
+            stroke-dasharray: 56.55;
+            stroke-dashoffset: 56.55;
+            stroke-linecap: round;
+            transition: stroke-dashoffset .15s ease;
+        }
+
+        .download-status.is-indeterminate .download-ring-progress {
+            stroke-dasharray: 20 36;
+            stroke-dashoffset: 0 !important;
+            animation: download-ring-spin .9s linear infinite;
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+
+        @keyframes download-ring-spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .download-status-icon {
+            z-index: 1;
+            color: var(--ac);
+            font-size: 9px;
+        }
+
+        .download-status.is-complete .download-ring-progress,
+        .download-status.is-complete .download-status-icon {
+            stroke: var(--ok);
+            color: var(--ok);
+        }
+
+        .download-status.is-failed .download-ring-progress,
+        .download-status.is-failed .download-status-icon {
+            stroke: var(--err);
+            color: var(--err);
+        }
+
+        .download-status-copy {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            line-height: 1.15;
+            text-align: left;
+        }
+
+        .download-status-label {
+            color: var(--tx);
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .download-status-name {
+            overflow: hidden;
+            max-width: 175px;
+            color: var(--tx2);
+            font-size: 10px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
         @keyframes pulse {
 
             0%,
@@ -6101,6 +6209,19 @@
                 </button>
             </div>
 
+            <div class="download-status" id="downloadStatus" role="status" aria-live="polite" hidden>
+                <span class="download-status-ring" id="downloadStatusProgress" role="progressbar" aria-label="Download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle class="download-ring-track" cx="12" cy="12" r="9"></circle>
+                        <circle class="download-ring-progress" id="downloadProgressRing" cx="12" cy="12" r="9"></circle>
+                    </svg>
+                    <i class="download-status-icon fas fa-download" id="downloadStatusIcon" aria-hidden="true"></i>
+                </span>
+                <span class="download-status-copy">
+                    <span class="download-status-label" id="downloadStatusLabel">Downloading</span>
+                    <span class="download-status-name" id="downloadStatusName"></span>
+                </span>
+            </div>
             <button class="tool-btn" id="metricsBtn" title="Browser metrics" style="border:1px solid var(--bd);display:none;">
                 <i class="fas fa-chart-simple"></i>
             </button>
@@ -11430,9 +11551,8 @@ window._libcurlReady = true;
             let dframe = null;
             const hideDiscordFrame = () => { if (dframe) dframe.style.display = 'none'; };
             let _pendingNavHint = null;
-            // Set to true right before we assign a blob URL to frame.src.
-            // Cleared at the start of the load event so we can distinguish
-            // our own intentional blob loads from native iframe escapes.
+            // Set before intentional iframe loads and blanking. Cleared at the
+            // start of the load event so they aren't mistaken for native escapes.
             // (Chrome treats blob URLs from file:// pages as cross-origin,
             //  so .location.href throws for both cases in the catch below.)
             let _blobLoadPending = false;
@@ -11531,6 +11651,12 @@ window._libcurlReady = true;
             const elementsResizeHandle = $("elementsResizeHandle");
             const titlebarStatusDot = $("titlebarStatusDot");
             const titlebarStatusLabel = $("titlebarStatusLabel");
+            const downloadStatusEl = $("downloadStatus");
+            const downloadStatusProgress = $("downloadStatusProgress");
+            const downloadProgressRing = $("downloadProgressRing");
+            const downloadStatusIcon = $("downloadStatusIcon");
+            const downloadStatusLabel = $("downloadStatusLabel");
+            const downloadStatusName = $("downloadStatusName");
             const newTabBtn = $("newTab");
             const closeTabBtn = $("closeTab");
             const newtab = $("newtab");
@@ -19189,6 +19315,139 @@ parent.postMessage({ t: 'ready' }, '*');
 
             let _geoCache = null;    // last good fix { coords, ts }
             let _geoPending = null;  // in-flight host request shared by concurrent askers
+            const downloadStatusJobs = new Map();
+            const downloadStatusTokens = new Map();
+            let downloadStatusSequence = 0;
+            let downloadStatusHideTimer = null;
+            const DOWNLOAD_RING_CIRCUMFERENCE = 56.55;
+
+            function renderDownloadStatus(preferredId) {
+                if (!downloadStatusEl) return;
+                const jobs = Array.from(downloadStatusJobs.values());
+                const activeJobs = jobs.filter(job => job.state === 'downloading');
+                const failedCount = jobs.filter(job => job.state === 'failed').length;
+                const active = activeJobs.length > 0;
+                const job = active
+                    ? activeJobs[activeJobs.length - 1]
+                    : (downloadStatusJobs.get(preferredId) || jobs[jobs.length - 1]);
+                if (!job) return;
+
+                const state = active ? 'downloading' : job.state;
+                const progress = active
+                    ? activeJobs.reduce((total, item) => total + item.progress, 0) / activeJobs.length
+                    : 1;
+                const indeterminate = activeJobs.some(item => item.indeterminate);
+                let label = state === 'downloading'
+                    ? (activeJobs.length > 1 ? 'Downloading ' + activeJobs.length + ' items' : 'Downloading')
+                    : (state === 'complete' ? 'Download started' : 'Download failed');
+                if (active && failedCount) label += ' · ' + failedCount + ' failed';
+
+                downloadStatusEl.hidden = false;
+                downloadStatusEl.classList.add('visible');
+                downloadStatusEl.classList.toggle('is-complete', state === 'complete');
+                downloadStatusEl.classList.toggle('is-failed', state === 'failed');
+                downloadStatusEl.classList.toggle('is-indeterminate', indeterminate);
+                downloadStatusIcon.className = 'download-status-icon fas ' +
+                    (state === 'complete' ? 'fa-check' : (state === 'failed' ? 'fa-triangle-exclamation' : 'fa-download'));
+                downloadStatusLabel.textContent = label;
+                downloadStatusName.textContent = job.name + (state === 'failed' && job.error ? ': ' + job.error : '');
+                downloadStatusEl.title = label + ': ' + job.name + (job.error ? ' (' + job.error + ')' : '');
+                downloadStatusProgress.setAttribute('aria-valuenow', String(Math.round(progress * 100)));
+                downloadProgressRing.style.strokeDashoffset = String(DOWNLOAD_RING_CIRCUMFERENCE * (1 - progress));
+            }
+
+            function beginDownloadStatus(name, indeterminate = false) {
+                if (downloadStatusHideTimer) clearTimeout(downloadStatusHideTimer);
+                downloadStatusHideTimer = null;
+                for (const [id, job] of downloadStatusJobs) {
+                    if (job.state !== 'downloading') downloadStatusJobs.delete(id);
+                }
+                const id = ++downloadStatusSequence;
+                downloadStatusJobs.set(id, {
+                    name: String(name || 'download'),
+                    state: 'downloading',
+                    progress: 0,
+                    indeterminate,
+                    error: ''
+                });
+                renderDownloadStatus(id);
+                return id;
+            }
+
+            function updateDownloadStatus(id, progress) {
+                const job = downloadStatusJobs.get(id);
+                if (!job || job.state !== 'downloading') return;
+                job.progress = Math.max(0, Math.min(1, progress));
+                job.indeterminate = false;
+                renderDownloadStatus(id);
+            }
+
+            function finishDownloadStatus(id, state, error) {
+                const job = downloadStatusJobs.get(id);
+                if (!job) return;
+                job.state = state;
+                job.progress = 1;
+                job.error = error ? String(error.message || error) : '';
+                renderDownloadStatus(id);
+                if (!Array.from(downloadStatusJobs.values()).some(item => item.state === 'downloading')) {
+                    if (downloadStatusHideTimer) clearTimeout(downloadStatusHideTimer);
+                    downloadStatusHideTimer = setTimeout(() => {
+                        if (Array.from(downloadStatusJobs.values()).some(item => item.state === 'downloading')) return;
+                        downloadStatusJobs.clear();
+                        downloadStatusEl.classList.remove('visible', 'is-complete', 'is-failed', 'is-indeterminate');
+                        downloadStatusEl.hidden = true;
+                        downloadStatusHideTimer = null;
+                    }, 10000);
+                }
+            }
+
+            function nextDownloadPaint() {
+                return new Promise(resolve => requestAnimationFrame(resolve));
+            }
+
+            function downloadFilename(name, url) {
+                if (name) return String(name);
+                try {
+                    const filename = new URL(url).pathname.split('/').pop();
+                    return decodeURIComponent(filename || 'download');
+                } catch {
+                    return 'download';
+                }
+            }
+
+            async function downloadFromUrl(url, name, sourceURL) {
+                const filename = downloadFilename(name, url);
+                const downloadId = beginDownloadStatus(filename, true);
+                let objectUrl = null;
+                let anchor = null;
+                try {
+                    const result = await queueFetch(url, {
+                        sourceURL: sourceURL || null,
+                        headers: { Accept: '*/*' }
+                    }, PRIORITY.other);
+                    if ((result.status || 200) >= 400) throw new Error('HTTP ' + result.status);
+                    updateDownloadStatus(downloadId, 0.9);
+                    const blob = new Blob([result.buf], { type: result.mime || 'application/octet-stream' });
+                    objectUrl = URL.createObjectURL(blob);
+                    anchor = document.createElement('a');
+                    anchor.href = objectUrl;
+                    anchor.download = filename;
+                    anchor.rel = 'noopener';
+                    document.body.appendChild(anchor);
+                    anchor.click();
+                    document.body.removeChild(anchor);
+                    anchor = null;
+                    setTimeout(() => URL.revokeObjectURL(objectUrl), 5000);
+                    finishDownloadStatus(downloadId, 'complete');
+                    log('<i class="fas fa-download" style="color:var(--ok)"></i>Downloaded: ' + filename, 'ok');
+                } catch (e) {
+                    if (anchor && anchor.parentNode) anchor.parentNode.removeChild(anchor);
+                    if (objectUrl) URL.revokeObjectURL(objectUrl);
+                    finishDownloadStatus(downloadId, 'failed', e);
+                    log('Download failed: ' + (e && e.message || e), 'err');
+                }
+            }
+
             window.addEventListener("message", async ev => {
                 const d = ev.data;
                 if (!d?.t) return;
@@ -19200,6 +19459,28 @@ parent.postMessage({ t: 'ready' }, '*');
                 // frame receives only its own responses.
                 const _replyTo = ev.source;
 
+                if (d.t === 'gust:download-url') {
+                    await downloadFromUrl(d.url, d.name, pageUrl);
+                    return;
+                }
+                if (d.t === 'gust:download-start') {
+                    const id = beginDownloadStatus(d.name || 'download', true);
+                    if (d.i != null) downloadStatusTokens.set(String(d.i), id);
+                    return;
+                }
+                if (d.t === 'gust:download-finish') {
+                    const token = String(d.i || '');
+                    const id = downloadStatusTokens.get(token);
+                    if (id == null) return;
+                    downloadStatusTokens.delete(token);
+                    finishDownloadStatus(id, d.ok ? 'complete' : 'failed', d.ok ? null : 'Download was cancelled');
+                    return;
+                }
+                if (d.t === 'gust:download-error') {
+                    const id = beginDownloadStatus(d.name || 'download');
+                    finishDownloadStatus(id, 'failed', d.error || 'Download could not be started');
+                    return;
+                }
                 if (d.t === 'hint') {
                     if (d.u && typeof d.u === 'string') _pendingNavHint = d.u;
                     return;
@@ -19590,40 +19871,71 @@ parent.postMessage({ t: 'ready' }, '*');
                     log("[Page] " + _safeConsole, cls);
                 }
                 // ── Viewer download: triggered via postMessage from viewer pages ──
-                if (d.t === "gust:download") {
+                if (d.t === "gust:download" || d.t === "gust:download-blob") {
+                    const downloadId = beginDownloadStatus(d.name || 'download');
+                    const downloadData = d.t === 'gust:download-blob' ? d.blob : d.data;
+                    let href = downloadData;
+                    let revoke = null;
+                    let anchor = null;
                     try {
-                        let href = d.data;
-                        let revoke = null;
+                        if (downloadData instanceof Blob) {
+                            updateDownloadStatus(downloadId, 0.9);
+                            href = URL.createObjectURL(downloadData);
+                            revoke = href;
+                        }
                         // Large data: URI downloads are silently blocked by current Chrome's
                         // download policy; a blob object URL is not. Convert data: -> blob:.
-                        if (typeof d.data === 'string' && d.data.startsWith('data:')) {
-                            const comma = d.data.indexOf(',');
-                            const meta = d.data.slice(5, comma);            // e.g. "application/pdf;base64"
+                        if (typeof downloadData === 'string' && /^data:/i.test(downloadData)) {
+                            const comma = downloadData.indexOf(',');
+                            if (comma < 0) throw new Error('Invalid data URL');
+                            const meta = downloadData.slice(5, comma);            // e.g. "application/pdf;base64"
                             const isB64 = /;base64$/i.test(meta);
                             const mime = meta.replace(/;base64$/i, '') || 'application/octet-stream';
-                            const payload = d.data.slice(comma + 1);
+                            const payload = downloadData.slice(comma + 1);
                             let blob;
                             if (isB64) {
-                                const bin = atob(payload);
-                                const arr = new Uint8Array(bin.length);
-                                for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-                                blob = new Blob([arr], { type: mime });
+                                const chunks = [];
+                                const chunkSize = 1048576;
+                                let lastProgressUpdate = performance.now();
+                                for (let offset = 0; offset < payload.length; offset += chunkSize) {
+                                    const bin = atob(payload.slice(offset, offset + chunkSize));
+                                    const arr = new Uint8Array(bin.length);
+                                    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+                                    chunks.push(arr);
+                                    const isLastChunk = offset + chunkSize >= payload.length;
+                                    if (isLastChunk || performance.now() - lastProgressUpdate >= 80) {
+                                        updateDownloadStatus(downloadId, 0.05 + 0.85 * Math.min(1, (offset + chunkSize) / Math.max(1, payload.length)));
+                                        if (!isLastChunk) await nextDownloadPaint();
+                                        lastProgressUpdate = performance.now();
+                                    }
+                                }
+                                blob = new Blob(chunks, { type: mime });
                             } else {
+                                updateDownloadStatus(downloadId, 0.5);
+                                await nextDownloadPaint();
                                 blob = new Blob([decodeURIComponent(payload)], { type: mime });
+                                updateDownloadStatus(downloadId, 0.9);
                             }
                             href = URL.createObjectURL(blob);
                             revoke = href;
+                        } else if (!(downloadData instanceof Blob)) {
+                            updateDownloadStatus(downloadId, 0.8);
                         }
-                        const a = document.createElement('a');
-                        a.href = href;
-                        a.download = d.name || 'download';
-                        a.rel = 'noopener';
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
+                        anchor = document.createElement('a');
+                        anchor.href = href;
+                        anchor.download = d.name || 'download';
+                        anchor.rel = 'noopener';
+                        document.body.appendChild(anchor);
+                        anchor.click();
+                        document.body.removeChild(anchor);
+                        anchor = null;
                         if (revoke) setTimeout(() => URL.revokeObjectURL(revoke), 4000);
+                        finishDownloadStatus(downloadId, 'complete');
                         log('<i class="fas fa-download" style="color:var(--ok)"></i>Downloaded: ' + (d.name || 'file'), 'ok');
                     } catch(e) {
+                        if (anchor && anchor.parentNode) anchor.parentNode.removeChild(anchor);
+                        if (revoke) URL.revokeObjectURL(revoke);
+                        finishDownloadStatus(downloadId, 'failed', e);
                         log('Download failed: ' + e.message, 'err');
                     }
                     return;
@@ -20065,6 +20377,7 @@ _VIEWER_DL_JS +
                 const esc_fn   = filename.replace(/</g,'&lt;');
                 const esc_mime = (mime||'').replace(/</g,'&lt;');
                 const jUrl     = JSON.stringify(origUrl);
+                const jFilename = JSON.stringify(filename).replace(/</g,'\\u003c');
 
                 return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
 '<title>Cannot open ' + esc_fn + '</title>' +
@@ -20088,16 +20401,18 @@ _VIEWER_DL_JS +
 '  <h1>Cannot Open File</h1>' +
 '  <div class="fname">' + esc_fn + '</div>' +
 '  <div class="meta">' + esc_mime + ' &nbsp;&middot;&nbsp; ' + size + '</div>' +
-'  <p class="hint">Gust doesn\'t have a built-in viewer for this file type.<br>Enable <strong style="color:#b8c4d0">Auto-download</strong> in Files &amp; Media settings to download it instead.</p>' +
+'  <p class="hint">Gust can\'t display this file type. Download it now, or enable <strong style="color:#b8c4d0">Auto-download</strong> in Files &amp; Media for future files.</p>' +
 '  <div class="btn-row">' +
-'    <button class="btn btn-primary" onclick="go()"><i class="fas fa-arrow-rotate-left"></i> Go Back</button>' +
+'    <button class="btn btn-primary" onclick="downloadFile()"><i class="fas fa-download"></i> Download File</button>' +
+'    <button class="btn btn-sec" onclick="go()"><i class="fas fa-arrow-left"></i> Go Back</button>' +
 '    <button class="btn btn-sec" onclick="openSettings()"><i class="fas fa-sliders"></i> File Settings</button>' +
 '    <button class="btn btn-sec" onclick="copyUrl()"><i class="fas fa-copy"></i> Copy URL</button>' +
 '  </div>' +
 '</div>' +
 '<script>' +
-'var ORIG=' + jUrl + ';' +
-'function go(){parent.postMessage({t:"n",u:ORIG},"*");}' +
+'var ORIG=' + jUrl + ',FILENAME=' + jFilename + ';' +
+'function go(){parent.postMessage({type:"goBack"},"*");}' +
+'function downloadFile(){parent.postMessage({t:"gust:download-url",url:ORIG,name:FILENAME},"*");}' +
 'function openSettings(){parent.postMessage({t:"n",u:"gust://settings/filesandmedia"},"*");}' +
 'function copyUrl(){' +
 '  if(navigator.clipboard){navigator.clipboard.writeText(ORIG);}' +
@@ -20701,13 +21016,36 @@ _VIEWER_DL_JS +
     var a = e.target && e.target.closest ? e.target.closest('a,area') : null;
     if (!a) return;
     var href = a.getAttribute('href');
-    if (!href || /^(javascript:|#|mailto:|tel:|data:|blob:)/i.test(href)) return;
+    if (!href) return;
+    if (a.hasAttribute('download')) {
+      var filename = a.getAttribute('download') || '';
+      if (/^data:/i.test(href)) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        try { parent.postMessage({t:'gust:download',data:href,name:filename||'download'},'*'); } catch(err) {}
+        return;
+      }
+      if (/^blob:/i.test(href)) {
+        var token = 'blob-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+        try { parent.postMessage({t:'gust:download-start',i:token,name:filename||'download'},'*'); } catch(err) {}
+        setTimeout(function() {
+          try { parent.postMessage({t:'gust:download-finish',i:token,ok:!e.defaultPrevented},'*'); } catch(err) {}
+        }, 250);
+        return;
+      }
+    }
+    if (/^(javascript:|#|mailto:|tel:|data:|blob:)/i.test(href)) return;
     var dest;
     try { dest = new URL(href, document.baseURI).href; } catch(err) { return; }
     if (!/^https?:/i.test(dest)) return;
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
+    if (a.hasAttribute('download')) {
+      try { parent.postMessage({t:'gust:download-url',url:dest,name:a.getAttribute('download')||''},'*'); } catch(err) {}
+      return;
+    }
     try { parent.postMessage({t:'n',u:dest},'*'); } catch(err) {}
   }, true);
   // Dragging a link should expose its resolved destination.
@@ -22001,7 +22339,9 @@ _VIEWER_DL_JS +
                     hideOverlay();
                     setStatus("idle", "Stopped");
                     log("Stopped", "warn");
-                    frame.src = 'about:blank'; 
+                    frame.onload = null;
+                    _blobLoadPending = true;
+                    frame.src = 'about:blank';
                     if (window.stop) window.stop(); 
                 }
             };
@@ -26274,17 +26614,28 @@ _VIEWER_DL_JS +
                 }
 
                 function savePageAs() {
+                    let downloadId = null;
+                    let objectUrl = null;
                     try {
                         const d = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
                         if (!d) return;
                         const html = '<!doctype html>\n' + d.documentElement.outerHTML;
                         const b = new Blob([html], { type: 'text/html' });
+                        const filename = ((d.title || 'page').replace(/[\\/:*?"<>|]/g, '_')) + '.html';
+                        downloadId = beginDownloadStatus(filename);
+                        updateDownloadStatus(downloadId, 0.9);
                         const a = document.createElement('a');
-                        a.href = URL.createObjectURL(b);
-                        a.download = ((d.title || 'page').replace(/[\\/:*?"<>|]/g, '_')) + '.html';
+                        objectUrl = URL.createObjectURL(b);
+                        a.href = objectUrl;
+                        a.download = filename;
                         a.click();
-                        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-                    } catch (_) {}
+                        finishDownloadStatus(downloadId, 'complete');
+                        setTimeout(() => URL.revokeObjectURL(objectUrl), 5000);
+                    } catch (e) {
+                        if (objectUrl) URL.revokeObjectURL(objectUrl);
+                        if (downloadId !== null) finishDownloadStatus(downloadId, 'failed', e);
+                        log('Save page as failed: ' + e.message, 'err');
+                    }
                 }
                 function copyPageUrl() {
                     try { navigator.clipboard.writeText(urlInput.value || pageUrl || ''); } catch (_) {}
