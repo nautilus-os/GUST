@@ -6036,6 +6036,145 @@
         #extStorePage .xs-inst-row .xs-ico { width: 30px; height: 30px; }
         #extStorePage .xs-inst-row .xs-ico img { width: 30px; height: 30px; }
 
+        /* ── Update notification toast ─────────────────────────────────────── */
+        .gust-update-toast {
+            position: fixed;
+            bottom: 18px;
+            right: 18px;
+            z-index: 99999;
+            width: 360px;
+            max-width: calc(100vw - 32px);
+            background: var(--bg1, #181c21);
+            border: 1px solid var(--bd, #4f5963);
+            border-radius: 14px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+            padding: 14px 16px;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            font-family: var(--ui);
+            color: var(--tx, #f0f4f8);
+            backdrop-filter: blur(12px);
+            animation: gust-update-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @keyframes gust-update-in {
+            from { opacity: 0; transform: translateY(12px) scale(0.97); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .gust-update-head {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .gust-update-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: rgba(157, 229, 255, 0.12);
+            border: 1px solid rgba(157, 229, 255, 0.25);
+            color: var(--ac, #9de5ff);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+        .gust-update-title {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: var(--tx, #f0f4f8);
+            flex: 1;
+        }
+        .gust-update-close {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            border: none;
+            background: transparent;
+            color: var(--tx3, #7d8a98);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            transition: background 0.12s, color 0.12s;
+        }
+        .gust-update-close:hover {
+            background: var(--surface, rgba(255,255,255,0.08));
+            color: var(--tx, #f0f4f8);
+        }
+        .gust-update-meta {
+            font-size: 12px;
+            line-height: 1.45;
+            color: var(--tx2, #b8c4d0);
+            word-break: break-word;
+        }
+        .gust-update-sha {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--ac, #9de5ff);
+            background: rgba(157, 229, 255, 0.08);
+            border: 1px solid rgba(157, 229, 255, 0.2);
+            border-radius: 4px;
+            padding: 1px 5px;
+            margin-right: 4px;
+        }
+        .gust-update-preserve {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            color: var(--ok, #8aefb0);
+            background: rgba(138, 239, 176, 0.08);
+            border: 1px solid rgba(138, 239, 176, 0.22);
+            border-radius: 6px;
+            padding: 4px 8px;
+        }
+        .gust-update-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 2px;
+        }
+        .gust-update-btn-primary {
+            flex: 1;
+            height: 32px;
+            border: none;
+            border-radius: 8px;
+            background: var(--ac, #9de5ff);
+            color: #0b1015;
+            font-weight: 700;
+            font-size: 12.5px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: opacity 0.15s;
+        }
+        .gust-update-btn-primary:hover { opacity: 0.88; }
+        .gust-update-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+        .gust-update-btn-secondary {
+            height: 32px;
+            padding: 0 10px;
+            border: 1px solid var(--bd, #4f5963);
+            border-radius: 8px;
+            background: var(--bg2, #1c2026);
+            color: var(--tx2, #b8c4d0);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            text-decoration: none;
+            transition: background 0.12s, color 0.12s;
+        }
+        .gust-update-btn-secondary:hover {
+            background: var(--bg3, #252b33);
+            color: var(--tx, #f0f4f8);
+        }
+
     </style>
 </head>
 
@@ -6699,6 +6838,28 @@
                 </div>
 
                 
+                <div class="gust-update-toast" id="gustUpdateToast" role="status" aria-live="polite">
+                    <div class="gust-update-head">
+                        <div class="gust-update-icon"><i class="fas fa-cloud-arrow-down"></i></div>
+                        <div class="gust-update-title">GUST Update Available</div>
+                        <button class="gust-update-close" id="gustUpdateDismissBtn" title="Dismiss"><i class="fas fa-xmark"></i></button>
+                    </div>
+                    <div class="gust-update-meta" id="gustUpdateMeta"></div>
+                    <div class="gust-update-preserve" id="gustUpdatePreserveBadge">
+                        <i class="fas fa-shield-halved"></i>
+                        <span>Replaces in-place &middot; keeps settings &amp; patches</span>
+                    </div>
+                    <div class="gust-update-actions">
+                        <button class="gust-update-btn-primary" id="gustUpdateDownloadBtn">
+                            <i class="fas fa-arrows-rotate"></i><span>Update &amp; Replace</span>
+                        </button>
+                        <a class="gust-update-btn-secondary" id="gustUpdateViewLink" href="https://github.com/nautilus-os/GUST/commits/main" target="_blank" rel="noopener">
+                            <i class="fas fa-code-commit"></i><span>Changes</span>
+                        </a>
+                        <button class="gust-update-btn-secondary" id="gustUpdateSkipBtn" title="Skip this version">Skip</button>
+                    </div>
+                </div>
+
                 <div class="newtab" id="settingsPage" style="display:none;">
                     <div class="nt-bg"
                         style="background: linear-gradient(135deg, #0d0f12 0%, #1a1f2e 50%, #0d0f12 100%);"></div>
@@ -7778,6 +7939,30 @@
                                 </div>
                             </div>
                             <div class="settings-section" data-section="about" style="display:none;">
+                                <div class="settings-card">
+                                    <div class="settings-card-head"><i class="fas fa-cloud-arrow-down"></i> Updates</div>
+                                    <div class="settings-card-body">
+                                        <div class="settings-switch-row">
+                                            <div>
+                                                <div class="settings-switch-label">Automatically check for updates</div>
+                                                <div class="settings-hint">Checks <a href="https://github.com/nautilus-os/GUST" target="_blank" rel="noopener" style="color:var(--ac);">nautilus-os/GUST</a> on startup and notifies you when a newer build is available.</div>
+                                            </div>
+                                            <div class="settings-switch on" id="settingsAutoUpdateSwitch">
+                                                <div class="settings-switch-track"><div class="settings-switch-thumb"></div></div>
+                                            </div>
+                                        </div>
+                                        <div style="font-size:12px;color:var(--tx2);margin:10px 0;display:flex;flex-direction:column;gap:4px;" id="settingsUpdateCurrentInfo"></div>
+                                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                                            <button class="settings-btn-primary" id="settingsCheckUpdateBtn" style="padding:8px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--bg1);color:var(--tx);cursor:pointer;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;">
+                                                <i class="fas fa-rotate"></i><span>Check for Updates</span>
+                                            </button>
+                                            <button class="settings-btn-primary" id="settingsApplyUpdateBtn" style="display:none;padding:8px 14px;border-radius:8px;border:none;background:var(--ac);color:#0b1015;cursor:pointer;font-size:12.5px;font-weight:700;align-items:center;gap:6px;">
+                                                <i class="fas fa-arrows-rotate"></i><span>Update &amp; Replace</span>
+                                            </button>
+                                        </div>
+                                        <div class="settings-hint" id="settingsUpdateStatus" style="margin-top:8px;"></div>
+                                    </div>
+                                </div>
                                 <div class="settings-card">
                                     <div class="settings-card-head"><i class="fas fa-info-circle"></i> About Gust
                                     </div>
@@ -26509,6 +26694,11 @@ _VIEWER_DL_JS +
                 overlay.classList.remove('splash');
                 _libcurlInitDone = true;
                 _maybeStartTutorial();
+                setTimeout(() => {
+                    if (typeof window._checkGustUpdates === 'function') {
+                        window._checkGustUpdates(false);
+                    }
+                }, 1500);
             };
             // Re-enable the welcome tour so it appears automatically after the browser is ready.
             _tutorialWaiting = true;
@@ -26703,6 +26893,480 @@ _VIEWER_DL_JS +
                     }
                 })();
             }, 400);
+            // ─────────────────────────────────────────────────────────────────
+
+            // ── GUST Self-Updater (preserves GUST Patcher & all settings) ──────
+            (() => {
+                const GUST_UPDATE_REPO = 'nautilus-os/GUST';
+                const GUST_BUILD_DATE = '2026-12-03T23:18:56Z';
+                const GUST_COMMITS_API = 'https://api.github.com/repos/' + GUST_UPDATE_REPO + '/commits?path=index.html&per_page=1';
+                const GUST_RAW_URLS = [
+                    'https://raw.githubusercontent.com/' + GUST_UPDATE_REPO + '/main/index.html',
+                    'https://cdn.jsdelivr.net/gh/' + GUST_UPDATE_REPO + '@main/index.html'
+                ];
+                const LS_AUTO_KEY      = 'gust:update:auto:v1';
+                const LS_INSTALLED_KEY = 'gust:update:installed_sha:v1';
+                const LS_DISMISSED_KEY = 'gust:update:dismissed_sha:v1';
+                const LS_LAST_CHK_KEY  = 'gust:update:last_check:v1';
+                const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+                let _latestUpdateInfo = null;
+                let _updateInProgress = false;
+
+                async function fetchUpdateResource(url, asJson = false) {
+                    // 1. Try direct fetch first (works on file:// and unblocked networks)
+                    try {
+                        const ctrl = new AbortController();
+                        const timer = setTimeout(() => ctrl.abort(), 9000);
+                        const resp = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+                        clearTimeout(timer);
+                        if (resp.ok) {
+                            return asJson ? await resp.json() : await resp.text();
+                        }
+                    } catch (e) {}
+
+                    // 2. Fallback to GUST's WISP/libcurl tunnel if available
+                    if (typeof curl !== 'undefined' && curl !== null && typeof queueFetch === 'function') {
+                        const res = await queueFetch(url, {
+                            internal: true,
+                            headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'GUST-Updater' }
+                        });
+                        if (res && res.status >= 200 && res.status < 300 && res.buf) {
+                            const text = new TextDecoder('utf-8').decode(res.buf);
+                            return asJson ? JSON.parse(text) : text;
+                        }
+                    }
+                    throw new Error('Could not reach GitHub');
+                }
+
+                function extractPatcherData() {
+                    let stampComment = '';
+                    let isLite = false;
+                    try {
+                        for (let i = 0; i < document.childNodes.length; i++) {
+                            const n = document.childNodes[i];
+                            if (n && n.nodeType === 8 && n.nodeValue && n.nodeValue.indexOf('GUST Patcher') !== -1) {
+                                stampComment = '<!--' + n.nodeValue + '-->';
+                                if (n.nodeValue.indexOf('preset:lite') !== -1) isLite = true;
+                                break;
+                            }
+                        }
+                    } catch (e) {}
+
+                    let patchBlock = '';
+                    let hasPatcher = false;
+                    try {
+                        const head = document.head;
+                        if (head) {
+                            const scripts = head.querySelectorAll('script');
+                            for (let i = 0; i < scripts.length; i++) {
+                                const sc = scripts[i];
+                                const txt = sc.textContent || '';
+                                if (txt.indexOf('[GUST Patcher] patch failed:') !== -1) {
+                                    hasPatcher = true;
+                                    patchBlock = '<!-- GUST Patcher patch -->\n<script>\n' + txt.trim() + '\n<\/script>';
+                                    break;
+                                }
+                            }
+                        }
+                    } catch (e) {}
+
+                    return { stampComment, patchBlock, hasPatcher, isLite };
+                }
+
+                function buildSettingsSnapshotBlock(extraOverrides = {}) {
+                    const instData = {};
+                    try {
+                        for (let i = 0; i < ls.length; i++) {
+                            const k = ls.key(i);
+                            if (k != null) {
+                                const v = ls.getItem(k);
+                                if (v !== null) instData[k] = v;
+                            }
+                        }
+                    } catch (e) {}
+                    Object.keys(extraOverrides).forEach(k => {
+                        if (extraOverrides[k] === null) delete instData[k];
+                        else instData[k] = String(extraOverrides[k]);
+                    });
+
+                    const sharedData = {};
+                    ['gust:cookies:v1', 'gust:pagels:v1'].forEach(k => {
+                        try {
+                            const v = localStorage.getItem(k);
+                            if (v !== null) sharedData[k] = v;
+                        } catch (e) {}
+                    });
+
+                    const seedId = 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
+                    const payloadObj = { seedId, instData, sharedData };
+                    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payloadObj))));
+
+                    const runner = [
+                        '(function(){',
+                        '  try {',
+                        '    var data = JSON.parse(decodeURIComponent(escape(atob(' + JSON.stringify(b64) + '))));',
+                        '    var id = null;',
+                        '    try { id = sessionStorage.getItem("__gust_inst__") || window._sessionInstId; } catch(e) {}',
+                        '    if (!id) {',
+                        '      id = "gi_" + Math.random().toString(36).slice(2) + Date.now().toString(36);',
+                        '      try { sessionStorage.setItem("__gust_inst__", id); } catch(e) {}',
+                        '      window._sessionInstId = id;',
+                        '    }',
+                        '    var marker = id + ":__gust_seed_" + data.seedId;',
+                        '    if (!localStorage.getItem(marker)) {',
+                        '      var inst = data.instData || {};',
+                        '      Object.keys(inst).forEach(function(k){',
+                        '        try { localStorage.setItem(id + ":" + k, inst[k]); } catch(e) {}',
+                        '      });',
+                        '      var shared = data.sharedData || {};',
+                        '      Object.keys(shared).forEach(function(k){',
+                        '        try { if (localStorage.getItem(k) === null) localStorage.setItem(k, shared[k]); } catch(e) {}',
+                        '      });',
+                        '      try { localStorage.setItem(marker, "1"); } catch(e) {}',
+                        '    }',
+                        '  } catch(e) { console.error("[GUST Updater] settings restore failed:", e); }',
+                        '})();'
+                    ].join('\n');
+
+                    return '<!-- GUST Settings Snapshot -->\n<script id="gust-settings-snapshot">\n' + runner + '\n<\/script>';
+                }
+
+                function escapeHtmlSimple(s) {
+                    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                }
+
+                function updateAboutInfoUI() {
+                    const infoEl = document.getElementById('settingsUpdateCurrentInfo');
+                    if (!infoEl) return;
+                    const installedSha = (() => { try { return ls.getItem(LS_INSTALLED_KEY); } catch { return null; } })();
+                    const patcher = extractPatcherData();
+                    const buildLabel = installedSha
+                        ? '<span style="font-family:var(--mono);color:var(--ac);">' + escapeHtmlSimple(installedSha.slice(0, 7)) + '</span>'
+                        : '<span style="font-family:var(--mono);color:var(--tx);">' + escapeHtmlSimple(GUST_BUILD_DATE.slice(0, 10)) + '</span>';
+                    const patchLabel = patcher.hasPatcher
+                        ? (patcher.isLite ? 'GUST Patcher (Lite)' : 'GUST Patcher (Custom)')
+                        : 'Base GUST';
+                    infoEl.innerHTML =
+                        '<div>Current build: ' + buildLabel + ' &middot; <span style="color:var(--tx3);">' + escapeHtmlSimple(patchLabel) + '</span></div>' +
+                        '<div>Repository: <a href="https://github.com/' + GUST_UPDATE_REPO + '" target="_blank" rel="noopener" style="color:var(--ac);">https://github.com/' + GUST_UPDATE_REPO + '</a></div>';
+                }
+
+                function showUpdateToast(info) {
+                    const toast = document.getElementById('gustUpdateToast');
+                    const meta  = document.getElementById('gustUpdateMeta');
+                    const link  = document.getElementById('gustUpdateViewLink');
+                    const badge = document.getElementById('gustUpdatePreserveBadge');
+                    if (!toast || !meta) return;
+
+                    const shortSha = (info.sha || '').slice(0, 7);
+                    const dateStr  = info.date ? new Date(info.date).toLocaleDateString() : '';
+                    const firstLine = (info.message || 'New update available').split('\n')[0].slice(0, 90);
+                    meta.innerHTML = '<span class="gust-update-sha">' + escapeHtmlSimple(shortSha) + '</span>' +
+                        (dateStr ? '<span style="color:var(--tx3);font-size:11px;margin-right:6px;">' + escapeHtmlSimple(dateStr) + '</span>' : '') +
+                        '<span>' + escapeHtmlSimple(firstLine) + '</span>';
+
+                    if (link && info.htmlUrl) link.href = info.htmlUrl;
+                    if (badge) {
+                        const patcher = extractPatcherData();
+                        badge.querySelector('span').textContent = patcher.hasPatcher
+                            ? 'Replaces in-place · keeps settings & GUST Patcher patches'
+                            : 'Replaces in-place · keeps all settings';
+                    }
+                    toast.style.display = 'flex';
+                }
+
+                // Store/retrieve FileSystemFileHandle in IndexedDB so future updates replace in 1 click
+                function openUpdaterHandleDB() {
+                    return new Promise((resolve, reject) => {
+                        const req = indexedDB.open('gust_updater_handles', 1);
+                        req.onupgradeneeded = () => {
+                            try { req.result.createObjectStore('handles'); } catch (e) {}
+                        };
+                        req.onsuccess = () => resolve(req.result);
+                        req.onerror   = () => reject(req.error);
+                    });
+                }
+                async function getSavedFileHandle() {
+                    try {
+                        const db = await openUpdaterHandleDB();
+                        return await new Promise((resolve) => {
+                            const tx = db.transaction('handles', 'readonly');
+                            const r  = tx.objectStore('handles').get('self_file_handle');
+                            r.onsuccess = () => resolve(r.result || null);
+                            r.onerror   = () => resolve(null);
+                        });
+                    } catch (e) { return null; }
+                }
+                async function saveFileHandle(handle) {
+                    try {
+                        const db = await openUpdaterHandleDB();
+                        await new Promise((resolve) => {
+                            const tx = db.transaction('handles', 'readwrite');
+                            tx.objectStore('handles').put(handle, 'self_file_handle');
+                            tx.oncomplete = () => resolve();
+                            tx.onerror    = () => resolve();
+                        });
+                    } catch (e) {}
+                }
+
+                async function writeUpdatedFile(html, filename) {
+                    // Try File System Access API first to overwrite the local file in-place
+                    if (typeof window.showSaveFilePicker === 'function') {
+                        let handle = await getSavedFileHandle();
+                        if (handle) {
+                            try {
+                                const perm = await handle.requestPermission({ mode: 'readwrite' });
+                                if (perm !== 'granted') handle = null;
+                            } catch (e) { handle = null; }
+                        }
+                        if (!handle) {
+                            try {
+                                handle = await window.showSaveFilePicker({
+                                    suggestedName: filename,
+                                    types: [{ description: 'HTML Document', accept: { 'text/html': ['.html', '.htm'] } }]
+                                });
+                                await saveFileHandle(handle);
+                            } catch (e) {
+                                if (e && e.name === 'AbortError') return 'aborted';
+                                handle = null;
+                            }
+                        }
+                        if (handle) {
+                            const writable = await handle.createWritable();
+                            await writable.write(html);
+                            await writable.close();
+                            return 'replaced-disk';
+                        }
+                    }
+
+                    // Fallback for browsers without showSaveFilePicker (Firefox/Safari): download file
+                    const blob = new Blob([html], { type: 'text/html' });
+                    const url  = URL.createObjectURL(blob);
+                    const a    = document.createElement('a');
+                    a.href     = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 5000);
+                    return 'downloaded';
+                }
+
+                async function applyGustUpdate(info) {
+                    if (_updateInProgress) return;
+                    _updateInProgress = true;
+                    const toastBtn = document.getElementById('gustUpdateDownloadBtn');
+                    const aboutBtn = document.getElementById('settingsApplyUpdateBtn');
+                    const aboutStatus = document.getElementById('settingsUpdateStatus');
+
+                    const setBusy = (busy, label, iconClass = 'fa-arrows-rotate') => {
+                        if (toastBtn) {
+                            toastBtn.disabled = busy;
+                            toastBtn.innerHTML = busy
+                                ? '<i class="fas fa-spinner fa-spin"></i><span>' + label + '</span>'
+                                : '<i class="fas ' + iconClass + '"></i><span>' + label + '</span>';
+                        }
+                        if (aboutBtn) {
+                            aboutBtn.disabled = busy;
+                            aboutBtn.innerHTML = busy
+                                ? '<i class="fas fa-spinner fa-spin"></i><span>' + label + '</span>'
+                                : '<i class="fas ' + iconClass + '"></i><span>' + label + '</span>';
+                        }
+                    };
+
+                    setBusy(true, 'Updating...');
+                    if (aboutStatus) showStatusMsg(aboutStatus, 'Fetching latest GUST from GitHub...', '');
+
+                    try {
+                        let html = null;
+                        for (const rawUrl of GUST_RAW_URLS) {
+                            try {
+                                const candidate = await fetchUpdateResource(rawUrl, false);
+                                if (candidate && /<!doctype\s+html/i.test(candidate) && candidate.indexOf('</html>') !== -1) {
+                                    html = candidate;
+                                    break;
+                                }
+                            } catch (e) {}
+                        }
+                        if (!html) throw new Error('Failed to download valid index.html');
+
+                        // Strip any previous settings snapshot if somehow present upstream
+                        html = html.replace(/<!--\s*GUST Settings Snapshot\s*-->\s*<script[^>]*id="gust-settings-snapshot"[^>]*>[\s\S]*?<\/script>\s*/gi, '');
+
+                        const patcher = extractPatcherData();
+                        const snapshotBlock = buildSettingsSnapshotBlock({
+                            [LS_INSTALLED_KEY]: info && info.sha ? info.sha : '',
+                            [LS_DISMISSED_KEY]: null
+                        });
+
+                        const headInjection = '\n' + snapshotBlock + (patcher.patchBlock ? '\n' + patcher.patchBlock : '') + '\n';
+                        if (html.indexOf('</head>') !== -1) {
+                            html = html.replace('</head>', headInjection + '</head>');
+                        } else {
+                            const firstScript = html.indexOf('<script');
+                            if (firstScript !== -1) {
+                                html = html.slice(0, firstScript) + headInjection + html.slice(firstScript);
+                            }
+                        }
+
+                        if (patcher.stampComment) {
+                            html = html.replace(/<!doctype\s+html>/i, '$&\n' + patcher.stampComment);
+                        }
+
+                        const filename = patcher.isLite ? 'GUST-Lite.html' : (patcher.hasPatcher ? 'GUST-Patched.html' : 'GUST.html');
+                        const result = await writeUpdatedFile(html, filename);
+                        if (result === 'aborted') {
+                            setBusy(false, 'Update & Replace');
+                            if (aboutStatus) showStatusMsg(aboutStatus, 'Update cancelled.', '');
+                            return;
+                        }
+
+                        if (info && info.sha) {
+                            try {
+                                ls.setItem(LS_INSTALLED_KEY, info.sha);
+                                ls.removeItem(LS_DISMISSED_KEY);
+                            } catch (e) {}
+                        }
+                        updateAboutInfoUI();
+
+                        if (result === 'replaced-disk') {
+                            setBusy(false, 'Updated! Reloading...', 'fa-check');
+                            if (aboutStatus) showStatusMsg(aboutStatus, 'Replaced ' + filename + ' in-place! Reloading...', 'ok');
+                            setTimeout(() => {
+                                if (location.protocol === 'file:') {
+                                    location.reload();
+                                } else {
+                                    document.open();
+                                    document.write(html);
+                                    document.close();
+                                }
+                            }, 700);
+                        } else {
+                            setBusy(false, 'Downloaded! Applying...', 'fa-check');
+                            if (aboutStatus) showStatusMsg(aboutStatus, 'Downloaded ' + filename + ' & applying update now...', 'ok');
+                            setTimeout(() => {
+                                document.open();
+                                document.write(html);
+                                document.close();
+                            }, 900);
+                        }
+                    } catch (err) {
+                        setBusy(false, 'Retry Update');
+                        if (aboutStatus) showStatusMsg(aboutStatus, 'Update failed: ' + (err && err.message ? err.message : 'Unknown error'), 'err');
+                    } finally {
+                        _updateInProgress = false;
+                    }
+                }
+
+                async function checkForGustUpdates(manual = false) {
+                    try {
+                        if (!manual) {
+                            const autoPref = ls.getItem(LS_AUTO_KEY);
+                            if (autoPref === '0') return;
+                            const lastChk = parseInt(ls.getItem(LS_LAST_CHK_KEY) || '0', 10);
+                            if (Date.now() - lastChk < AUTO_CHECK_INTERVAL_MS) return;
+                        }
+                        ls.setItem(LS_LAST_CHK_KEY, String(Date.now()));
+                    } catch (e) {}
+
+                    const aboutStatus = document.getElementById('settingsUpdateStatus');
+                    const checkBtn    = document.getElementById('settingsCheckUpdateBtn');
+                    const applyBtn    = document.getElementById('settingsApplyUpdateBtn');
+
+                    if (manual && checkBtn) {
+                        checkBtn.disabled = true;
+                        checkBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Checking...</span>';
+                    }
+
+                    try {
+                        const commits = await fetchUpdateResource(GUST_COMMITS_API, true);
+                        if (!Array.isArray(commits) || !commits.length) throw new Error('No commit info returned');
+                        const latest = commits[0];
+                        const sha    = latest.sha || '';
+                        const date   = (latest.commit && (latest.commit.committer?.date || latest.commit.author?.date)) || '';
+                        const msg    = (latest.commit && latest.commit.message) || '';
+                        const htmlUrl = latest.html_url || ('https://github.com/' + GUST_UPDATE_REPO + '/commits/main');
+
+                        const installedSha = (() => { try { return ls.getItem(LS_INSTALLED_KEY); } catch { return null; } })();
+                        const dismissedSha = (() => { try { return ls.getItem(LS_DISMISSED_KEY); } catch { return null; } })();
+
+                        let isNewer = false;
+                        if (installedSha) {
+                            isNewer = !!sha && sha !== installedSha;
+                        } else if (date) {
+                            isNewer = (new Date(date).getTime() - new Date(GUST_BUILD_DATE).getTime()) > 5 * 60 * 1000;
+                        }
+
+                        if (isNewer) {
+                            _latestUpdateInfo = { sha, date, message: msg, htmlUrl };
+                            if (applyBtn) applyBtn.style.display = 'inline-flex';
+                            if (manual && aboutStatus) {
+                                showStatusMsg(aboutStatus, 'Update available: ' + sha.slice(0, 7) + ' — ' + msg.split('\n')[0], 'ok');
+                            }
+                            if (manual || sha !== dismissedSha) {
+                                showUpdateToast(_latestUpdateInfo);
+                            }
+                        } else {
+                            _latestUpdateInfo = null;
+                            if (applyBtn) applyBtn.style.display = 'none';
+                            if (manual && aboutStatus) showStatusMsg(aboutStatus, 'You are on the latest version of GUST.', 'ok');
+                        }
+                    } catch (err) {
+                        if (manual && aboutStatus) {
+                            showStatusMsg(aboutStatus, 'Could not check for updates: ' + (err && err.message ? err.message : 'Network error'), 'err');
+                        }
+                    } finally {
+                        if (manual && checkBtn) {
+                            checkBtn.disabled = false;
+                            checkBtn.innerHTML = '<i class="fas fa-rotate"></i><span>Check for Updates</span>';
+                        }
+                    }
+                }
+
+                window._checkGustUpdates = checkForGustUpdates;
+
+                // Wire up Update UI controls
+                setTimeout(() => {
+                    updateAboutInfoUI();
+                    const autoSw = document.getElementById('settingsAutoUpdateSwitch');
+                    if (autoSw) {
+                        try {
+                            const v = ls.getItem(LS_AUTO_KEY);
+                            if (v === '0') autoSw.classList.remove('on');
+                            else autoSw.classList.add('on');
+                        } catch (e) {}
+                        autoSw.addEventListener('click', () => {
+                            const on = autoSw.classList.toggle('on');
+                            try { ls.setItem(LS_AUTO_KEY, on ? '1' : '0'); } catch (e) {}
+                        });
+                    }
+
+                    const checkBtn = document.getElementById('settingsCheckUpdateBtn');
+                    if (checkBtn) checkBtn.addEventListener('click', () => checkForGustUpdates(true));
+
+                    const applyBtn = document.getElementById('settingsApplyUpdateBtn');
+                    if (applyBtn) applyBtn.addEventListener('click', () => { if (_latestUpdateInfo) applyGustUpdate(_latestUpdateInfo); });
+
+                    const toastDlBtn = document.getElementById('gustUpdateDownloadBtn');
+                    if (toastDlBtn) toastDlBtn.addEventListener('click', () => { if (_latestUpdateInfo) applyGustUpdate(_latestUpdateInfo); });
+
+                    const dismissBtn = document.getElementById('gustUpdateDismissBtn');
+                    if (dismissBtn) dismissBtn.addEventListener('click', () => {
+                        const toast = document.getElementById('gustUpdateToast');
+                        if (toast) toast.style.display = 'none';
+                    });
+
+                    const skipBtn = document.getElementById('gustUpdateSkipBtn');
+                    if (skipBtn) skipBtn.addEventListener('click', () => {
+                        if (_latestUpdateInfo && _latestUpdateInfo.sha) {
+                            try { ls.setItem(LS_DISMISSED_KEY, _latestUpdateInfo.sha); } catch (e) {}
+                        }
+                        const toast = document.getElementById('gustUpdateToast');
+                        if (toast) toast.style.display = 'none';
+                    });
+                }, 400);
+            })();
             // ─────────────────────────────────────────────────────────────────
 
             // Wire up User-Agent settings
