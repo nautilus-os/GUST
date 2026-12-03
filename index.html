@@ -10553,7 +10553,9 @@ Several C libraries are used, and their licenses are listed below:
 
       let headers_callback = (stream) => {
         let response_json = c_func_str(_http_get_info, [http_handle]);
-        let response = this.constructor.create_response(stream, JSON.parse(response_json));
+        const response_info = JSON.parse(response_json);
+        if (!response_info.url) response_info.url = url;
+        let response = this.constructor.create_response(stream, response_info);
         
         if (params.redirect === "error" && response.status >= 300 && response.status < 400) {
           finish_callback(-2);
@@ -10638,12 +10640,15 @@ Several C libraries are used, and their licenses are listed below:
   static create_response(response_data, response_info) {
     response_info.ok = response_info.status >= 200 && response_info.status < 300;
     response_info.statusText = status_messages[response_info.status] || "";
-    if (response_info.status === 204 || response_info.status === 205) {
+    if ([101, 204, 205, 304].includes(response_info.status)) {
       response_data = null;
     }
 
     //construct base response object
-    let response_obj = new Response(response_data, response_info);
+    const response_init = response_info.status === 101
+      ? { ...response_info, status: 200 }
+      : response_info;
+    let response_obj = new Response(response_data, response_init);
     for (let key in response_info) {
       if (key == "headers") continue;
       Object.defineProperty(response_obj, key, {
@@ -11251,6 +11256,7 @@ window._libcurlReady = true;
             // These replace former window.* leaks – intentionally not exposed on window.
             let _netStall = 0;
             let _lastPageLoadTime = 0;
+            const cookieChangedTabs = new Set();
             // ── Scope-private utilities (Base64 + find-bar stub) ─────────────────
             // These were previously in raw script scope; they are now enclosed here
             // so they cannot be enumerated or accessed via the window object.
@@ -13486,7 +13492,7 @@ window._libcurlReady = true;
             // as a [name,value] pair — use it as the source of truth, one updateCookie
             // per real Set-Cookie line; only fall back to the joined header if raw is
             // absent. Returns how many cookies were captured.
-            function captureSetCookies(origin, resp) {
+            function captureSetCookies(origin, resp, tabId = activeTabId) {
                 const lines = [];
                 try {
                     const raw = resp && resp.raw_headers;
@@ -13496,9 +13502,18 @@ window._libcurlReady = true;
                         }
                     }
                 } catch (e) {}
-                if (lines.length) { lines.forEach(sc => updateCookie(origin, sc)); return lines.length; }
+                if (lines.length) {
+                    lines.forEach(sc => updateCookie(origin, sc));
+                    cookieChangedTabs.add(tabId);
+                    return lines.length;
+                }
                 const joined = resp && resp.headers && resp.headers.get && resp.headers.get('set-cookie');
-                if (joined) { const parts = splitSetCookie(joined); parts.forEach(sc => updateCookie(origin, sc)); return parts.length; }
+                if (joined) {
+                    const parts = splitSetCookie(joined);
+                    parts.forEach(sc => updateCookie(origin, sc));
+                    if (parts.length) cookieChangedTabs.add(tabId);
+                    return parts.length;
+                }
                 return 0;
             }
 
@@ -13683,7 +13698,7 @@ window._libcurlReady = true;
                 'business-api.tiktok.com', 'log.byteoversea.com',
                 // Twitter/X ads
                 'static.ads-twitter.com', 'ads-api.twitter.com',
-                // Pinterest / Reddit ads
+                // Social network ad events
                 'log.pinterest.com', 'trk.pinterest.com',
                 'events.reddit.com', 'events.redditmedia.com',
                 // Mouseflow / session recording
@@ -13705,7 +13720,7 @@ window._libcurlReady = true;
                 'data.mistat.rus.xiaomi.com', 'sdkconfig.ad.xiaomi.com',
                 'sdkconfig.ad.intl.xiaomi.com', 'iot-eu-logser.realme.com',
                 'iot-logser.realme.com', 'adsfs.oppomobile.com',
-                // Amazon ads
+                // Retail ad events
                 'adsystem.amazon.', 'aax.amazon.', 'analyticsengine.s3.amazonaws.com',
                 'adtago.s3.amazonaws.com',
                 // Misc tracking / analytics
@@ -13722,6 +13737,14 @@ window._libcurlReady = true;
                 'umami.priorato.org',
                 // Generic subpath patterns
                 'pagead', 'adsystem', 'ads.', 'adservice.',
+            ];
+            const SITE_POLICIES = [
+                ...SKIP_DOMAINS.map(match => ({
+                    match,
+                    action: 'block',
+                    reason: 'Built-in network content-filter rule',
+                    verified: '2026-12-02'
+                })),
             ];
             const DEFAULT_BLOCKED_SELECTORS = [
                 'iframe[src*="ads"]', 'iframe[src*="googleads"]', 'iframe[src*="doubleclick"]',
@@ -13772,8 +13795,18 @@ window._libcurlReady = true;
 
             function shouldSkip(url) {
                 if (!blockEnabled) return false;
-                const allSkipped = [...SKIP_DOMAINS, ...getCustomFilters().network];
+                const allSkipped = [
+                    ...SITE_POLICIES.filter(policy => policy.action === 'block').map(policy => policy.match),
+                    ...getCustomFilters().network
+                ];
                 return allSkipped.some(rule => matchesNetworkFilter(url, rule));
+            }
+
+            function policyMatchesHost(url, match) {
+                let host;
+                try { host = new URL(url).hostname.toLowerCase(); } catch { return false; }
+                const rule = String(match || '').toLowerCase().replace(/^\.+|\.+$/g, '');
+                return !!rule && (host === rule || host.endsWith('.' + rule));
             }
 
             function matchesNetworkFilter(url, filter) {
@@ -13781,14 +13814,24 @@ window._libcurlReady = true;
                 try { target = new URL(url); } catch { return false; }
                 const host = target.hostname.toLowerCase();
                 const path = target.pathname.toLowerCase();
-                let rule = String(filter || '').trim().toLowerCase().replace(/^\|\|/, '').replace(/\^$/, '');
+                let rule = String(filter && typeof filter === 'object' ? filter.match : (filter || ''))
+                    .trim().toLowerCase().replace(/^\|\|/, '').replace(/\^$/, '');
                 if (!rule) return false;
+                const hostMatchesRule = ruleHost => {
+                    if (ruleHost.endsWith('.')) {
+                        const wanted = ruleHost.slice(0, -1).split('.').filter(Boolean);
+                        const labels = host.split('.');
+                        return wanted.length > 0 && labels.some((_, i) =>
+                            wanted.every((label, j) => labels[i + j] === label));
+                    }
+                    return host === ruleHost || host.endsWith('.' + ruleHost);
+                };
 
                 if (/^https?:\/\//.test(rule)) {
                     try {
                         const ruleUrl = new URL(rule);
                         const ruleHost = ruleUrl.hostname.toLowerCase();
-                        const hostMatches = host === ruleHost || host.endsWith('.' + ruleHost);
+                        const hostMatches = hostMatchesRule(ruleHost);
                         return hostMatches && (ruleUrl.pathname === '/' || path.startsWith(ruleUrl.pathname.toLowerCase()));
                     } catch { return false; }
                 }
@@ -13798,17 +13841,14 @@ window._libcurlReady = true;
                     const ruleHost = rule.slice(0, slash);
                     const rulePath = rule.slice(slash);
                     if (!ruleHost) return path.includes(rulePath);
-                    const hostMatches = host === ruleHost || host.endsWith('.' + ruleHost) ||
-                        (ruleHost.endsWith('.') && host.includes(ruleHost));
+                    const hostMatches = hostMatchesRule(ruleHost);
                     return hostMatches && path.includes(rulePath);
                 }
 
                 if (rule.includes('.')) {
-                    return rule.endsWith('.')
-                        ? host.includes(rule) || (path.includes(rule) && (rule === 'ads.' || rule === 'adservice.'))
-                        : host === rule || host.endsWith('.' + rule);
+                    return hostMatchesRule(rule);
                 }
-                return host.includes(rule) || path.includes(rule);
+                return host.split('.').includes(rule) || path.includes(rule);
             }
 
             function loadBookmarks() {
@@ -13854,15 +13894,25 @@ window._libcurlReady = true;
                 if (_faviconCache.has(url)) return _faviconCache.get(url);
                 const p = (async () => {
                     const realUrl = decodeURIComponent(url.slice('__proxy_favicon__'.length));
-                    // Retry with backoff: startup renders race the WISP connection and a
-                    // one-shot fetch strands the globe fallback until the next re-render.
+                    // HTTP failures resolve normally, so only turn successful image
+                    // responses into blobs. Network exceptions remain retryable without
+                    // delaying the fallback after the final attempt.
                     for (let attempt = 0; attempt < 3; attempt++) {
                         try {
-                            const r = await queueFetch(realUrl, {}, PRIORITY.image);
+                            const r = await queueFetch(realUrl, {
+                                headers: { Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' }
+                            }, PRIORITY.image);
+                            if (r.status < 200 || r.status >= 300) {
+                                _faviconCache.delete(url);
+                                return '';
+                            }
+                            if (!r.buf?.byteLength || !/^image\//i.test(r.mime || '')) {
+                                throw new Error('Favicon response was not a non-empty image');
+                            }
                             const blob = new Blob([r.buf], { type: r.mime || 'image/png' });
                             return URL.createObjectURL(blob);
                         } catch {
-                            await new Promise(res => setTimeout(res, 2500 * (attempt + 1)));
+                            if (attempt < 2) await new Promise(res => setTimeout(res, 800 * (attempt + 1)));
                         }
                     }
                     _faviconCache.delete(url); // don't cache failures — retry next render
@@ -16349,6 +16399,23 @@ window._libcurlReady = true;
                 });
             }
 
+            async function queueScriptFetchWithRetry(url, opts = {}, timeoutMs = 12000) {
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+                    try {
+                        const fetchOpts = attempt ? { ...opts, cache: 'no-store' } : opts;
+                        const response = await queueFetchWithTimeout(url, fetchOpts, PRIORITY.js, timeoutMs);
+                        if (response.skipped || (response.status >= 200 && response.status < 300) || attempt === 1) {
+                            return response;
+                        }
+                    } catch (e) {
+                        if (opts.signal?.aborted || attempt === 1) throw e;
+                    }
+                    await new Promise(resolve => setTimeout(resolve, 250));
+                }
+                throw new Error('Script fetch retry exhausted');
+            }
+
             // set_websocket()/curl are process-global (see doFetchWithPoolRetry) —
             // while this is true, runQueue stops pulling NEW jobs so a pending
             // WISP-target swap can wait for the queue to actually go quiet before
@@ -16447,7 +16514,7 @@ window._libcurlReady = true;
 
             async function doFetchCore(url, opts = {}) {
                 if (_netStall) return Promise.reject(new TypeError('Failed to fetch'));
-                const method = opts.method || "GET";
+                const method = String(opts.method || "GET").toUpperCase();
                 const headers = {
                     ...(opts.headers || {})
                 };
@@ -16462,8 +16529,15 @@ window._libcurlReady = true;
                     usedJarCookie = true;
                     usedCookies = true;
                 }
-                if (!headers.Origin && !headers.origin) {
-                    const isGetOrHead = /^(GET|HEAD)$/i.test(method);
+                const isGetOrHead = /^(GET|HEAD)$/.test(method);
+                if (isNavFetch) {
+                    Object.keys(headers).forEach(name => {
+                        if (name.toLowerCase() === 'origin') delete headers[name];
+                    });
+                    if (!isGetOrHead && srcURL) {
+                        try { headers.Origin = new URL(srcURL).origin; } catch {}
+                    }
+                } else if (!headers.Origin && !headers.origin) {
                     const requestMode = (opts.mode || headers['Sec-Fetch-Mode'] || headers['sec-fetch-mode'] || '').toLowerCase();
                     const accept = (headers.Accept || headers.accept || '').toLowerCase();
                     const isCorsRequest = requestMode === 'cors' || opts.__cors === true ||
@@ -16478,7 +16552,12 @@ window._libcurlReady = true;
                 if (isNavFetch && !headers.Accept && !headers.accept) {
                     headers.Accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8';
                 }
-                if (!headers.Referer && !headers.referer && srcURL) {
+                if (isNavFetch) {
+                    Object.keys(headers).forEach(name => {
+                        if (name.toLowerCase() === 'referer') delete headers[name];
+                    });
+                }
+                if ((isNavFetch || (!headers.Referer && !headers.referer)) && srcURL) {
                     try {
                         const source = new URL(srcURL);
                         const target = new URL(url);
@@ -16520,6 +16599,9 @@ window._libcurlReady = true;
                                                   : isSameSite   ? 'same-site'
                                                   :                'cross-site';
                         headers['Sec-Fetch-Dest'] = 'document';
+                        Object.keys(headers).forEach(name => {
+                            if (name.toLowerCase() === 'sec-fetch-user') delete headers[name];
+                        });
                         if (!srcURL) headers['Sec-Fetch-User'] = '?1';
                     } else {
                         // Sub-resource — classify by Accept header and URL extension
@@ -16643,7 +16725,7 @@ window._libcurlReady = true;
                 while (resp.status >= 300 && resp.status < 400 && resp.headers?.get?.("location") && redirectCount < 12) {
                     // Capture Set-Cookie from each redirect hop before following (logins
                     // and consent flows set their cookie on the 3xx, not the final 200).
-                    captureSetCookies(origin, resp);
+                    captureSetCookies(origin, resp, opts.tabId);
                     // 307/308 preserve method + body; 301/302/303 downgrade POST→GET.
                     const _preserve = resp.status === 307 || resp.status === 308;
                     const loc = resp.headers.get("location");
@@ -16711,10 +16793,16 @@ window._libcurlReady = true;
                     hdrs['content-length'] = String(buf.byteLength);
                 }
                 const finalStatus = (isPartial || rangeSliced) ? 206 : resp.status;
-                if (captureSetCookies(origin, resp)) {
+                const challengeHeader = /challenge/i.test(hdrs['cf-mitigated'] || '');
+                const challengeMarkup = [403, 429, 503].includes(resp.status) && /html/i.test(mime)
+                    ? new TextDecoder('utf-8').decode(new Uint8Array(buf, 0, Math.min(buf.byteLength, 262144)))
+                    : '';
+                const cloudflareChallenge = challengeHeader ||
+                    /<title[^>]*>\s*just a moment|cf-chl-|challenge-platform|__cf_chl_|cf_challenge/i.test(challengeMarkup);
+                if (captureSetCookies(origin, resp, opts.tabId)) {
                     syncCookiesToFrame(origin);
                 }
-                if (resp.status >= 400) {
+                if (resp.status >= 400 && !cloudflareChallenge) {
                     const shortUrl = url.replace(/^https?:\/\//, '').slice(0, 55);
                     log(`<i class="fas fa-circle-xmark" style="color:var(--err)"></i><span style="color:var(--err)">${resp.status}</span> <span style="color:var(--tx3)">${shortUrl}</span>`, "err");
                 }
@@ -16724,6 +16812,7 @@ window._libcurlReady = true;
                     buf,
                     headers: hdrs,
                     finalUrl: url,   // url may have mutated through the redirect chain above
+                    cloudflareChallenge,
                     usedCookies
                 };
             }
@@ -16795,6 +16884,20 @@ window._libcurlReady = true;
                 delay = Math.min(6000, delay);
                 return Math.min(6000, delay + Math.random() * Math.min(250, 6000 - delay));
             }
+            function rateLimitRetryDelay(headers, attempt) {
+                const retryAfter = getCacheHeaderValue(headers, 'retry-after').trim();
+                if (retryAfter) {
+                    let delay = null;
+                    const seconds = Number(retryAfter);
+                    if (Number.isFinite(seconds)) delay = Math.max(0, seconds * 1000);
+                    else {
+                        const date = Date.parse(retryAfter);
+                        if (Number.isFinite(date)) delay = Math.max(0, date - Date.now());
+                    }
+                    if (delay != null && delay <= 6000) return delay + 100;
+                }
+                return 700 * attempt + Math.random() * 600;
+            }
             function waitForRetry(delay, signal) {
                 return new Promise((resolve, reject) => {
                     if (signal?.aborted) {
@@ -16847,8 +16950,12 @@ window._libcurlReady = true;
                         await waitForRetry(retryAfterDelay(null, retry), opts.signal);
                         continue;
                     }
-                    if (!isRetryableResponse(result.status) || retry >= 2 || opts.signal?.aborted) return result;
-                    await waitForRetry(retryAfterDelay(result.headers, retry), opts.signal);
+                    if (result.cloudflareChallenge || !isRetryableResponse(result.status) || retry >= 2 || opts.signal?.aborted) return result;
+                    // Shared relay exit IPs can hit server rate limits sooner than an individual browser.
+                    const delay = result.status === 429
+                        ? rateLimitRetryDelay(result.headers, retry + 1)
+                        : retryAfterDelay(result.headers, retry);
+                    await waitForRetry(delay, opts.signal);
                 }
             }
             async function doFetchWithPoolRetry(url, opts = {}) {
@@ -16883,9 +16990,12 @@ window._libcurlReady = true;
                     transferKind = isPartialTransfer ? 'partial transfer' : 'network failure';
                     r = { status: 404, mime: 'text/plain', buf: new ArrayBuffer(0), headers: {} };
                 }
+                // Leave challenge responses untouched instead of retrying or rotating relays.
+                if (r.cloudflareChallenge) return r;
                 const emptyJsonResponse = isUnexpectedEmptyJsonResponse(r, opts);
                 const emptyDocumentResponse = isUnexpectedEmptyDocumentResponse(r, opts);
-                const retryableStatus = r.status === 403 || r.status === 404 || r.status >= 500;
+                const isRateLimitedRead = r.status === 429 && (method === 'GET' || method === 'HEAD');
+                const retryableStatus = r.status === 403 || r.status === 404 || r.status >= 500 || isRateLimitedRead;
                 if ((!retryableStatus && !transferError && !emptyJsonResponse && !emptyDocumentResponse) || opts.signal?.aborted) return r;
                 let host;
                 try { host = new URL(url).hostname; } catch { if (transferError) throw transferError; return r; }
@@ -16893,7 +17003,7 @@ window._libcurlReady = true;
                 const poolOn = poolModeOn();
                 const fbWisp = (() => { try { return ls.getItem('gust:fallback:wisp') || DEFAULT_FALLBACK_WISP; } catch { return DEFAULT_FALLBACK_WISP; } })();
                 const candidates = (poolOn || transferError || r.status === 403 || r.status >= 500 || emptyJsonResponse || emptyDocumentResponse) ? rankPoolCandidates(host, WISP).slice(0, 3) : [];
-                if (fbWisp && fbWisp !== WISP && !candidates.includes(fbWisp)) candidates.push(fbWisp);
+                if (fbWisp && fbWisp !== WISP && !candidates.includes(fbWisp) && (r.status !== 429 || poolOn)) candidates.push(fbWisp);
                 if (!candidates.length) {
                     if (transferError) throw transferError;
                     return r;
@@ -16913,6 +17023,7 @@ window._libcurlReady = true;
                             if (opts.signal?.aborted) break;
                             const remainingTimeout = Math.max(1, requestTimeoutMs - (Date.now() - requestStartedAt));
                             const attempt = await trySwappedFetch(cand, url, { ...opts, __timeoutMs: remainingTimeout });
+                            if (attempt.cloudflareChallenge) return attempt;
                             if (attempt.status >= 200 && attempt.status < 400 &&
                                 !(emptyJsonResponse && isUnexpectedEmptyJsonResponse(attempt, opts)) &&
                                 !(emptyDocumentResponse && isUnexpectedEmptyDocumentResponse(attempt, opts))) {
@@ -17263,12 +17374,13 @@ window._libcurlReady = true;
                     });
                     const hdrs = {};
                     resp.headers?.forEach?.((v, k) => hdrs[k.toLowerCase()] = v);
-                    try { if (captureSetCookies(new URL(url).origin, resp)) syncCookiesToFrame(new URL(url).origin); } catch (e) {}
+                    try { if (captureSetCookies(new URL(url).origin, resp, tabId)) syncCookiesToFrame(new URL(url).origin); } catch (e) {}
                     frame.contentWindow?.postMessage({
                         t: 'streamStart',
                         i: id,
                         status: resp.status,
-                        headers: hdrs
+                        headers: hdrs,
+                        url: resp.url || url
                     }, '*');
                     const reader = resp.body?.getReader?.();
                     if (!reader) {
@@ -17342,28 +17454,87 @@ window._libcurlReady = true;
             }
 
             function makeProxyScript(baseUrl, blockEnabled = true, webrtcBlock = false, pageUA = null, spellcheck = false) {
-                const proxySkipList = [...SKIP_DOMAINS, ...getCustomFilters().network];
+                const proxySkipList = [
+                    ...SITE_POLICIES.filter(policy => policy.action === 'block').map(policy => policy.match),
+                    ...getCustomFilters().network
+                ];
+                const siteWebrtcBlock = !!webrtcBlock;
                 return `(function(){
 if(window.__P) return;
 window.__P = true;
 window.__perr = window.__perr || [];
 addEventListener('error', e => { try { if (e.target && e.target !== window && (e.target.src||e.target.href)) window.__perr.push('RESLOAD-FAIL: '+String(e.target.src||e.target.href).slice(-55)); else window.__perr.push((e.message||'')+' @ '+((e.filename||'').slice(0,60))+':'+e.lineno); } catch(_){} }, true);
 addEventListener('unhandledrejection', e => { try { window.__perr.push('REJECT: '+String(e.reason&&e.reason.message||e.reason).slice(0,120)); } catch(_){} });
-// All proxy communication targets the top-level GUST window, not the immediate
-// parent. For the top frame these are identical; for a nested proxied iframe
-// (also a blob running this runtime) window.top is GUST, so its fetches, nav,
-// and streams route to the real proxy instead of a middle frame that ignores
-// them. GUST replies to ev.source, so each frame gets its own responses.
-const parent = window.top;
+// Proxy messages go to GUST's top-level window; navigation messages also carry
+// the current document URL so nested-frame navigations can stay in that frame.
+const _gustTop = window.top;
+const parent = {
+  postMessage(message, targetOrigin, transfer) {
+    if (message && typeof message === 'object' && (message.t === 'n' || message.t === 'rl') && !('frameUrl' in message)) {
+      message.frameUrl = BASE;
+    }
+    return _gustTop.postMessage(message, targetOrigin === undefined ? '*' : targetOrigin, transfer);
+  }
+};
 ${parseSrcsetCandidates.toString()}
 
 const Base64=(()=>{const C='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';const E=new Uint8Array(256);for(let i=0;i<C.length;i++)E[C.charCodeAt(i)]=i;E['='.charCodeAt(0)]=0;function encode(input){let bytes=typeof input==='string'?(()=>{const b=new Uint8Array(input.length);for(let i=0;i<input.length;i++)b[i]=input.charCodeAt(i)&0xff;return b;})():input instanceof ArrayBuffer?new Uint8Array(input):input;const len=bytes.length,rem=len%3,end=len-rem,out=new Array((Math.floor(len/3)*4)+(rem?4:0));let o=0;for(let i=0;i<end;i+=3){const b0=bytes[i],b1=bytes[i+1],b2=bytes[i+2];out[o++]=C[b0>>2];out[o++]=C[(b0&3)<<4|b1>>4];out[o++]=C[(b1&15)<<2|b2>>6];out[o++]=C[b2&63];}if(rem===1){const b0=bytes[end];out[o++]=C[b0>>2];out[o++]=C[(b0&3)<<4];out[o++]='=';out[o++]='=';}else if(rem===2){const b0=bytes[end],b1=bytes[end+1];out[o++]=C[b0>>2];out[o++]=C[(b0&3)<<4|b1>>4];out[o++]=C[(b1&15)<<2];out[o++]='=';}return out.join('');}function decode(b64){if(!b64)return new Uint8Array(0);b64=b64.replace(/\\s/g,'');const r=b64.length%4;if(r===2)b64+='==';else if(r===3)b64+='=';const len=b64.length;let bl=(len/4)*3;if(b64[len-1]==='=')bl--;if(b64[len-2]==='=')bl--;const out=new Uint8Array(bl);let o=0;for(let i=0;i<len;i+=4){const e0=E[b64.charCodeAt(i)],e1=E[b64.charCodeAt(i+1)],e2=E[b64.charCodeAt(i+2)],e3=E[b64.charCodeAt(i+3)];out[o++]=(e0<<2)|(e1>>4);if(o<bl)out[o++]=((e1&15)<<4)|(e2>>2);if(o<bl)out[o++]=((e2&3)<<6)|e3;}return out;}function decodeToString(b64){const bytes=decode(b64);let s='';const CH=32768;for(let i=0;i<bytes.length;i+=CH)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));return s;}return{encode,decode,decodeToString};})();
 
 const BASE = ${JSON.stringify(baseUrl)};
 const ORIGIN = new URL(BASE).origin;
+const _nativeLocationHrefSetter = Object.getOwnPropertyDescriptor(Location.prototype, 'href')?.set;
+const _nativeWindowPostMessage = Window.prototype.postMessage;
+// Opaque proxied frames cannot receive native messages targeted at their real site origin.
+try {
+  Object.defineProperty(Window.prototype, 'postMessage', {
+    configurable: true,
+    writable: true,
+    value: function(message, targetOrigin, transfer) {
+      if (typeof targetOrigin === 'string' && targetOrigin !== '*') {
+        const targetFrame = Array.from(document.querySelectorAll('iframe'))
+          .find(iframe => iframe.contentWindow === this);
+        if (targetFrame) {
+          const targetUrl = targetFrame.getAttribute('data-gust-frame-src');
+          if (!targetUrl) return;
+          let realTargetOrigin;
+          try { realTargetOrigin = new URL(targetUrl, BASE).origin; } catch { return; }
+          let requestedOrigin;
+          try { requestedOrigin = targetOrigin === '/' ? ORIGIN : targetOrigin === 'null' ? 'null' : new URL(targetOrigin).origin; } catch {
+            return _nativeWindowPostMessage.call(this, message, targetOrigin, transfer);
+          }
+          if (requestedOrigin !== realTargetOrigin && requestedOrigin !== 'null') return;
+          return _nativeWindowPostMessage.call(this, {
+            __gustFrameBridgeV1: true,
+            direction: 'to-child',
+            origin: ORIGIN,
+            targetOrigin: realTargetOrigin,
+            frameUrl: BASE,
+            data: message
+          }, '*', transfer);
+        }
+        if (window.parent !== window.top && (this === window.parent || this === window.top)) {
+          let requestedOrigin;
+          try { requestedOrigin = targetOrigin === '/' ? ORIGIN : targetOrigin === 'null' ? 'null' : new URL(targetOrigin).origin; } catch {
+            return _nativeWindowPostMessage.call(this, message, targetOrigin, transfer);
+          }
+          return _nativeWindowPostMessage.call(_gustTop, {
+            t: 'gust:frame-message-up',
+            origin: ORIGIN,
+            targetOrigin: requestedOrigin,
+            frameUrl: BASE,
+            data: message
+          }, '*', transfer);
+        }
+      }
+      return _nativeWindowPostMessage.call(this, message, targetOrigin, transfer);
+    }
+  });
+} catch (e) {
+  console.warn('GUST could not install the proxied-frame message bridge:', e);
+}
 const SKIP = ${JSON.stringify(proxySkipList)};
 const BLOCK_ENABLED = ${JSON.stringify(!!blockEnabled)};
-const WEBRTC_BLOCK = ${JSON.stringify(!!webrtcBlock)};
+const WEBRTC_BLOCK = ${JSON.stringify(siteWebrtcBlock)};
 const SPOOF_UA = ${JSON.stringify(pageUA || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.7778.96 Safari/537.36')};
 const SPELLCHECK = ${JSON.stringify(!!spellcheck)};
 const INIT_COOKIES = ${JSON.stringify((() => { try { return getCookieHeader(baseUrl, { forDocument: true }); } catch (e) { return ''; } })())};
@@ -17628,9 +17799,31 @@ const __extMsgListeners = {};
 const geoCbs = new Map();
 
 window.addEventListener('message', e => {
-  if (e.source !== parent) return;
+  if (e.source !== window.top) return;
   const d = e.data;
   if (!d) return;
+  if (d.t === 'gust:navigate-frame') {
+    if (typeof d.html !== 'string' || !_nativeLocationHrefSetter) return;
+    const dataUrl = 'data:text/html;charset=utf-8;base64,' + Base64.encode(new TextEncoder().encode(d.html));
+    _nativeLocationHrefSetter.call(window.location, dataUrl);
+    return;
+  }
+  if (d.t === 'gust:navigate-frame-error') {
+    console.error('GUST nested-frame navigation failed:', d.error || 'unknown error');
+    return;
+  }
+  if (d.t === 'gust:frame-url-update') {
+    let fromUrl, toUrl;
+    try { fromUrl = new URL(d.from, BASE).href; toUrl = new URL(d.to, BASE).href; } catch { return; }
+    document.querySelectorAll('iframe[data-gust-frame-src]').forEach(iframe => {
+      try {
+        if (new URL(iframe.getAttribute('data-gust-frame-src'), BASE).href === fromUrl) {
+          iframe.setAttribute('data-gust-frame-src', toUrl);
+        }
+      } catch {}
+    });
+    return;
+  }
   if (d.t === 'cookieSync') {
     if (d.origin !== ORIGIN || typeof d.cookie !== 'string') return;
     // Parent jar is authoritative — replace, so server-side deletions propagate.
@@ -17652,7 +17845,7 @@ window.addEventListener('message', e => {
   if (d.t === 'ext:bridgeResp') { const rr = __extPending.get(d.i); if (rr) { __extPending.delete(d.i); rr(d.result); } }
   if (d.t === 'ext:tabMsg') { const arr = __extMsgListeners[d.extId] || []; arr.slice().forEach(fn => { try { fn(d.msg, { id: d.extId }, function(){}); } catch(e){} }); }
   if (d.t === 'sse') { const h = sseHandlers.get(d.i); if (h) { if (d.error) { h.onerror?.(new Event('error')); sseHandlers.delete(d.i); } else if (d.done) { sseHandlers.delete(d.i); } else if (d.chunk) { h.onchunk?.(d.chunk); } } }
-  if (d.t === 'streamStart') { const h = streamHandlers.get(d.i); if (h) h.onstart?.(d.status, d.headers); }
+  if (d.t === 'streamStart') { const h = streamHandlers.get(d.i); if (h) h.onstart?.(d.status, d.headers, d.url); }
   if (d.t === 'streamData') { const h = streamHandlers.get(d.i); if (h && d.d) { const arr = Base64.decode(d.d); h.ondata?.(arr); } }
   if (d.t === 'streamEnd') { const h = streamHandlers.get(d.i); if (h) { h.onend?.(); streamHandlers.delete(d.i); } }
   if (d.t === 'streamError') { const h = streamHandlers.get(d.i); if (h) { h.onerror?.(new Error(d.error)); streamHandlers.delete(d.i); } }
@@ -17843,6 +18036,45 @@ window.addEventListener('message', e => {
       }
     } catch (e) {}
   }
+});
+
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!d || d.__gustFrameBridgeV1 !== true) return;
+  if (d.direction === 'to-child') {
+    if (e.source !== window.parent || d.targetOrigin !== ORIGIN) return;
+    let senderOrigin;
+    try {
+      const senderUrl = new URL(d.frameUrl);
+      if (!/^https?:$/.test(senderUrl.protocol)) return;
+      senderOrigin = senderUrl.origin;
+    } catch { return; }
+    if (!senderOrigin || senderOrigin !== d.origin) return;
+    e.stopImmediatePropagation();
+    window.dispatchEvent(new MessageEvent('message', {
+      data: d.data,
+      origin: d.origin,
+      source: e.source,
+      ports: e.ports
+    }));
+    return;
+  }
+  if (d.direction !== 'to-parent' || e.source !== window.top || d.targetOrigin !== ORIGIN) return;
+  let childUrl;
+  try { childUrl = new URL(d.frameUrl, BASE).href; } catch { return; }
+  const childFrame = Array.from(document.querySelectorAll('iframe')).find(iframe => {
+    const raw = iframe.getAttribute('data-gust-frame-src');
+    if (!raw) return false;
+    try { return new URL(raw, BASE).href === childUrl; } catch { return false; }
+  });
+  if (!childFrame || new URL(childUrl).origin !== d.origin) return;
+  e.stopImmediatePropagation();
+  window.dispatchEvent(new MessageEvent('message', {
+    data: d.data,
+    origin: d.origin,
+    source: childFrame.contentWindow,
+    ports: e.ports
+  }));
 });
 
 // Ctrl/Cmd+F while the user is reading (frame focused) would otherwise go to
@@ -18054,11 +18286,25 @@ async function fetchBlob(url, type, accept, timeoutMs, signal) {
 }
 
 const _fetch = window.fetch;
+function makeFetchResponse(body, status, headers, url) {
+  const responseStatus = status === 101 ? 200 : status;
+  const responseBody = [101, 204, 205, 304].includes(status) ? null : body;
+  const response = new Response(responseBody, { status: responseStatus, headers });
+  if (status === 101) {
+    Object.defineProperties(response, {
+      status: { value: 101 },
+      ok: { value: false },
+      statusText: { value: 'Switching Protocols' }
+    });
+  }
+  Object.defineProperty(response, 'url', { value: String(url || ''), configurable: true });
+  return response;
+}
 window.fetch = async function(input, init = {}) {
   let url = typeof input === 'string' ? input : (input instanceof URL ? input.href : (input?.url || String(input)));
   if (/^blob:/i.test(url)) return _fetch.call(window, input, init);
   url = resolve(url);
-  if (shouldSkip(url)) return new Response('', { status: 200 });
+  if (shouldSkip(url)) return makeFetchResponse('', 200, new Headers(), url);
   // Handle Request objects: extract method/headers/body from the Request,
   // then let init override (per fetch spec). This fixes sites like YouTube
   // that call fetch(new Request(url, {method:'POST', headers:{...}, body:...})).
@@ -18080,9 +18326,10 @@ window.fetch = async function(input, init = {}) {
     return new Promise((resolve, reject) => {
       const i = ++rid; let responseHeaders = {}; let status = 200; let controller;
       const stream = new ReadableStream({ start(c) { controller = c; }, cancel() { streamHandlers.delete(i); } });
-      streamHandlers.set(i, { onstart: (s, h) => { status = s; responseHeaders = h; }, ondata: (arr) => { controller?.enqueue(arr); }, onend: () => { controller?.close(); }, onerror: (e) => { controller?.error(e); reject(e); } });
+      let responseUrl = url;
+      streamHandlers.set(i, { onstart: (s, h, u) => { status = s; responseHeaders = h; responseUrl = u || url; }, ondata: (arr) => { controller?.enqueue(arr); }, onend: () => { controller?.close(); }, onerror: (e) => { controller?.error(e); reject(e); } });
       parent.postMessage({ t: 'stream', i, url, opts: { method, headers, body, mode, frameUrl } }, '*');
-      setTimeout(() => { resolve(new Response(stream, { status, headers: new Headers(responseHeaders) })); }, 50);
+      setTimeout(() => { resolve(makeFetchResponse(stream, status, new Headers(responseHeaders), responseUrl)); }, 50);
     });
   }
   if (/^(GET|HEAD)$/i.test(method) && isProxiedMediaRequest(url, headers)) {
@@ -18116,7 +18363,7 @@ window.fetch = async function(input, init = {}) {
         onstart: (status, responseHeaders) => {
           if (streamFinished || responseResolved) return;
           const body = method === 'HEAD' || [204, 205, 304].includes(status) ? null : stream;
-          const response = new Response(body, { status, headers: new Headers(responseHeaders || {}) });
+          const response = makeFetchResponse(body, status, new Headers(responseHeaders || {}), url);
           responseResolved = true;
           resolve(response);
         },
@@ -18160,7 +18407,7 @@ window.fetch = async function(input, init = {}) {
     ? Promise.race([reqPromise, new Promise((_, rj) => signal.addEventListener('abort', () => rj(new DOMException('Aborted', 'AbortError')), { once: true }))])
     : reqPromise);
   const arr = responseBytes(r);
-  return new Response(arr, { status: r.s || 200, headers: new Headers(r.h || {}) });
+  return makeFetchResponse(arr, r.s || 200, new Headers(r.h || {}), r.finalUrl || url);
 };
 
 const OrigEventSource = window.EventSource;
@@ -18478,6 +18725,10 @@ function proxyDynamicScript(realUrl) {
     parent.postMessage({ t: 'qjs', i, k: key, url: realUrl }, '*');
   });
 }
+function proxyDynamicScriptWithRetry(realUrl) {
+  return proxyDynamicScript(realUrl).catch(() => null).then(result =>
+    result || proxyDynamicScript(realUrl).catch(() => null));
+}
 // Dynamic scripts must EXECUTE in insertion order: module loaders (Google boq's
 // chunk loader on chromewebstore, webpack with script.async=false) insert
 // chunk A then B and rely on A defining what B calls. Our swap sets each src
@@ -18489,9 +18740,8 @@ function proxyDynamicScript(realUrl) {
 // can't wedge the chain).
 let _dynScriptChain = Promise.resolve();
 function orderedScriptSwap(node, abs) {
-  // Retry one failed proxy fetch; direct URLs are blocked from this opaque frame.
-  const fetchP = proxyDynamicScript(abs).catch(e => (e && /timeout/.test(e.message)) ? 0 : null)
-    .then(d => d === null ? proxyDynamicScript(abs).catch(() => null) : (d || null));
+  // Retry once after a failed proxied script load; the real URL is blocked in this opaque frame.
+  const fetchP = proxyDynamicScriptWithRetry(abs);
   const prev = _dynScriptChain;
   _dynScriptChain = (async () => {
     const dataUrl = await fetchP;
@@ -18507,7 +18757,7 @@ function orderedScriptSwap(node, abs) {
   })();
 }
 function unorderedScriptSwap(node, abs) {
-  proxyDynamicScript(abs).then(dataUrl => {
+  proxyDynamicScriptWithRetry(abs).then(dataUrl => {
     if (dataUrl) { try { node.removeAttribute('integrity'); } catch (e) {} }
     try { _scriptSrcDesc.set.call(node, dataUrl || abs); } catch (e) {}
   }).catch(() => {
@@ -18531,6 +18781,65 @@ try {
     writable: true
   });
 } catch (e) {}
+function rewriteScriptSourceSelector(selector) {
+  const splitOutsideGroups = (input, delimiters) => {
+    const parts = [];
+    let start = 0, brackets = 0, parens = 0, quote = '', escaped = false;
+    for (let i = 0; i < input.length; i++) {
+      const ch = input[i];
+      if (escaped) { escaped = false; continue; }
+      if (ch === '\\\\') { escaped = true; continue; }
+      if (quote) { if (ch === quote) quote = ''; continue; }
+      if (ch === '"' || ch === "'") { quote = ch; continue; }
+      if (ch === '[') brackets++;
+      else if (ch === ']') brackets--;
+      else if (!brackets && ch === '(') parens++;
+      else if (!brackets && ch === ')') parens--;
+      else if (!brackets && !parens && delimiters(ch)) {
+        parts.push(input.slice(start, i));
+        parts.push(ch);
+        start = i + 1;
+      }
+    }
+    parts.push(input.slice(start));
+    return parts;
+  };
+  const rewriteCompound = compound => {
+    const match = /(^|[\\s>+~,(])(?:[\\w*-]+\\|)?script(?=[.#:[\\s>+~)]|$)/i.exec(compound);
+    if (!match) return compound;
+    const end = match.index + match[0].length;
+    return compound.slice(0, end) + compound.slice(end).replace(
+      /\\[\\s*src(?=\\s*(?:[~|^$*]?=|\\]))/gi,
+      selectorPart => selectorPart.replace(/src/i, 'data-original-src')
+    );
+  };
+  const input = String(selector);
+  return splitOutsideGroups(input, ch => ch === ',').map((group, i) => {
+    if (i % 2) return group;
+    return splitOutsideGroups(group, ch => ch === '>' || ch === '+' || ch === '~' || /\\s/.test(ch))
+      .map((part, j) => j % 2 ? part : rewriteCompound(part)).join('');
+  }).join('');
+}
+for (const proto of [Document.prototype, Element.prototype, DocumentFragment.prototype]) {
+  for (const name of ['querySelector', 'querySelectorAll']) {
+    const native = proto[name];
+    if (typeof native !== 'function') continue;
+    Object.defineProperty(proto, name, {
+      value: function(selector) { return native.call(this, rewriteScriptSourceSelector(selector)); },
+      configurable: true,
+      writable: true
+    });
+  }
+}
+for (const name of ['matches', 'closest']) {
+  const native = Element.prototype[name];
+  if (typeof native !== 'function') continue;
+  Object.defineProperty(Element.prototype, name, {
+    value: function(selector) { return native.call(this, rewriteScriptSourceSelector(selector)); },
+    configurable: true,
+    writable: true
+  });
+}
 // Runtime module graphs are fetched by the parent, turned into local blobs, and added
 // to an import map before import().
 const _gustEsmMap = window.__gustEsmMap || (window.__gustEsmMap = {});
@@ -19022,11 +19331,11 @@ try {
     writable: true, configurable: true
   });
 } catch {}
-try { Object.defineProperty(document, 'URL', { get: () => BASE }); } catch {}
-try { Object.defineProperty(document, 'documentURI', { get: () => BASE }); } catch {}
+try { Object.defineProperty(document, 'URL', { get: () => BASE, configurable: true }); } catch {}
+try { Object.defineProperty(document, 'documentURI', { get: () => BASE, configurable: true }); } catch {}
 // Spoof baseURI to the real page URL — but like a real browser, an author
 // <base href> (kept by the parent rewriter) wins; resolve() reads this.
-try { Object.defineProperty(document, 'baseURI', { get: () => { try { const b = document.querySelector('base'); const h = b && b.getAttribute('href'); if (h && /^https?:/i.test(h)) return h; } catch (e) {} return BASE; } }); } catch {}
+try { Object.defineProperty(document, 'baseURI', { get: () => { try { const b = document.querySelector('base'); const h = b && b.getAttribute('href'); if (h && /^https?:/i.test(h)) return h; } catch (e) {} return BASE; }, configurable: true }); } catch {}
 try { Object.defineProperty(document, 'domain', { value: fakeLoc.hostname, writable: true }); } catch {}
 try { Object.defineProperty(document, 'referrer', { get: () => '' }); } catch {}
 try { Object.defineProperty(window, 'origin', { get: () => ORIGIN }); } catch {}
@@ -19923,26 +20232,49 @@ parent.postMessage({ t: 'ready' }, '*');
             // HTML / is blocked / fetch fails. Shared by the static render pass AND
             // the runtime 'proxyframe' handler so NO iframe, static or created at
             // runtime, ever loads a real cross-origin URL directly.
-            async function buildProxiedIframeHtml(iu, signal) {
+            async function buildProxiedIframeHtml(iu, signal, method = 'GET', body = null, sourceURL, returnDetails = false) {
                 if (shouldSkip(iu)) return null;
                 let ir;
                 try {
-                    ir = await queueFetchWithTimeout(iu, signal ? { signal } : {}, PRIORITY.html, 12000);
+                    const fetchOpts = signal ? { signal } : {};
+                    if (sourceURL !== undefined) fetchOpts.sourceURL = sourceURL;
+                    const normalizedMethod = String(method || 'GET').toUpperCase();
+                    if (normalizedMethod !== 'GET') {
+                        fetchOpts.method = normalizedMethod;
+                        fetchOpts.body = body;
+                        fetchOpts.headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+                    }
+                    ir = await queueFetchWithTimeout(iu, fetchOpts, PRIORITY.html, 12000);
                 } catch (e) { return null; }
+                const resolvedIu = ir.finalUrl || iu;
                 const mime = (ir.mime || '').toLowerCase();
                 const html = (ir.buf && ir.buf.byteLength) ? new TextDecoder('utf-8').decode(new Uint8Array(ir.buf)) : '';
                 const isHtml = html && (mime.includes('html') || (!mime && /^\s*<(!doctype|html|head|body|meta|div|iframe)/i.test(html)));
                 if (!isHtml) return null;
                 const idoc = new DOMParser().parseFromString(html, 'text/html');
                 if (!idoc.head) idoc.documentElement.insertBefore(idoc.createElement('head'), idoc.documentElement.firstChild);
-                const ibase = idoc.createElement('base'); ibase.href = iu; idoc.head.prepend(ibase);
+                const ibase = idoc.createElement('base'); ibase.href = resolvedIu; idoc.head.prepend(ibase);
                 const icsp = idoc.createElement('meta'); icsp.setAttribute('http-equiv', 'Content-Security-Policy'); icsp.setAttribute('content', 'frame-src blob: data: about:; img-src blob: data:; media-src blob: data:;'); idoc.head.insertBefore(icsp, idoc.head.firstChild);   // block direct child-frame and media loads
-                const iBlock = blockEnabled && !((() => { try { const al = JSON.parse(ls.getItem('gust:adblock:allowlist:v1') || '[]'); return al.includes(new URL(iu).hostname); } catch (e) { return false; } })());
+                const iBlock = blockEnabled && !((() => { try { const al = JSON.parse(ls.getItem('gust:adblock:allowlist:v1') || '[]'); return al.includes(new URL(resolvedIu).hostname); } catch (e) { return false; } })());
                 const ips = idoc.createElement('script');
-                ips.textContent = makeProxyScript(iu, iBlock, mediaPref('gust:webrtc:block:v1'), (() => { try { return ls.getItem('gust:ua:page:v1') || null; } catch { return null; } })(), (() => { try { return ls.getItem('gust:spellcheck:v1') === 'true'; } catch { return false; } })());
+                ips.textContent = makeProxyScript(resolvedIu, iBlock, mediaPref('gust:webrtc:block:v1'), (() => { try { return ls.getItem('gust:ua:page:v1') || null; } catch { return null; } })(), (() => { try { return ls.getItem('gust:spellcheck:v1') === 'true'; } catch { return false; } })());
                 idoc.head.insertBefore(ips, idoc.head.firstChild);
-                try { if (typeof GustExt !== 'undefined') await GustExt.injectContentScripts(idoc, iu); } catch (e) {}
-                return "<!DOCTYPE html>\n" + idoc.documentElement.outerHTML;
+                try { if (typeof GustExt !== 'undefined') await GustExt.injectContentScripts(idoc, resolvedIu); } catch (e) {}
+                const proxiedHtml = "<!DOCTYPE html>\n" + idoc.documentElement.outerHTML;
+                return returnDetails ? { html: proxiedHtml, url: resolvedIu } : proxiedHtml;
+            }
+
+            async function routeNestedNavigation(sourceWindow, targetUrl, method, body, sourceURL, signal) {
+                const normalizedUrl = normUrl(targetUrl);
+                if (!/^https?:/i.test(normalizedUrl)) throw new Error('Unsupported nested-frame URL');
+                const proxied = await buildProxiedIframeHtml(normalizedUrl, signal, method, body, sourceURL || null, true);
+                if (!proxied || !proxied.html) throw new Error('Nested-frame response was blocked, unavailable, or not HTML');
+                frame.contentWindow?.postMessage({
+                    t: 'gust:frame-url-update',
+                    from: sourceURL || '',
+                    to: proxied.url
+                }, '*');
+                sourceWindow.postMessage({ t: 'gust:navigate-frame', html: proxied.html }, '*');
             }
 
             let _geoCache = null;    // last good fix { coords, ts }
@@ -20093,6 +20425,26 @@ parent.postMessage({ t: 'ready' }, '*');
                 const fromPageFrame = ev.source !== window && !(dframe && ev.source === dframe.contentWindow);
                 if (fromPageFrame && (frameTabId == null || closedTabIds.has(frameTabId))) return;
                 const inactivePageFrame = fromPageFrame && frameTabId !== activeTabId;
+
+                if (d.t === 'gust:frame-message-up') {
+                    if (!fromPageFrame || ev.source === frame.contentWindow || inactivePageFrame) return;
+                    let sourceOrigin, targetOrigin, sourceUrl;
+                    try {
+                        sourceUrl = new URL(d.frameUrl);
+                        sourceOrigin = sourceUrl.origin;
+                        targetOrigin = new URL(pageUrl).origin;
+                    } catch { return; }
+                    if (d.origin !== sourceOrigin || (d.targetOrigin !== targetOrigin && d.targetOrigin !== 'null')) return;
+                    frame.contentWindow?.postMessage({
+                        __gustFrameBridgeV1: true,
+                        direction: 'to-parent',
+                        origin: sourceOrigin,
+                        targetOrigin,
+                        frameUrl: sourceUrl.href,
+                        data: d.data
+                    }, '*', ev.ports);
+                    return;
+                }
 
                 if (d.t === 'gust:download-url') {
                     const sourceTab = fromPageFrame ? tabs.find(t => t.id === frameTabId) : getActiveTab();
@@ -20261,6 +20613,7 @@ parent.postMessage({ t: 'ready' }, '*');
                             s: r.status,
                             h: r.headers,
                             m: r.mime,
+                            finalUrl: r.finalUrl,
                             b: transferBuf
                         }, '*', [transferBuf]);
                     } catch (e) {
@@ -20339,10 +20692,6 @@ parent.postMessage({ t: 'ready' }, '*');
                     // through WISP and hand back proxied HTML so it never loads directly.
                     const { i, url } = d;
                     const requestKey = typeof d.k === 'string' ? d.k : null;
-                    if (/^https?:\/\/ogs\.google\.com\/widget\//i.test(String(url || ''))) {
-                        _replyTo?.postMessage({ t: 'r', i, k: requestKey, d: '' }, '*');
-                        return;
-                    }
                     const msgTabId = fromPageFrame ? frameTabId : activeTabId;
                     const msgSignal = tabRequestControllers.get(msgTabId)?.signal || tabAbortControllers.get(msgTabId)?.signal || abortCtrl?.signal;
                     const requestController = new AbortController();
@@ -20389,6 +20738,7 @@ parent.postMessage({ t: 'ready' }, '*');
                     const origin = d.origin || (pageUrl ? new URL(pageUrl).origin : "");
                     if (origin && d.cookie) {
                         updateCookie(origin, d.cookie);
+                        cookieChangedTabs.add(fromPageFrame ? frameTabId : activeTabId);
                         syncCookiesToFrame(origin);
                     }
                     return;
@@ -20434,8 +20784,16 @@ parent.postMessage({ t: 'ready' }, '*');
                 }
                 if (d.t === "n") {
                     if (inactivePageFrame) return;
-                    if (/^https?:\/\/ogs\.google\.com\/widget\//i.test(String(d.u || ''))) {
-                        log('[nav] blocked Google widget navigation: ' + String(d.u).slice(0, 80), 'warn');
+                    if (fromPageFrame && ev.source !== frame.contentWindow) {
+                        const nestedTabId = frameTabId;
+                        const nestedSignal = tabRequestControllers.get(nestedTabId)?.signal ||
+                            tabAbortControllers.get(nestedTabId)?.signal || abortCtrl?.signal;
+                        try {
+                            await routeNestedNavigation(_replyTo, d.u, d.m || 'GET', d.b || null, d.frameUrl, nestedSignal);
+                        } catch (e) {
+                            log('[nav] nested-frame navigation failed: ' + e.message, 'err');
+                            _replyTo.postMessage({ t: 'gust:navigate-frame-error', error: e.message }, '*');
+                        }
                         return;
                     }
                     _pendingNavHint = null;
@@ -20476,14 +20834,32 @@ parent.postMessage({ t: 'ready' }, '*');
                 }
                 if (d.t === "rl") {
                     if (inactivePageFrame) return;
+                    const reloadTabId = fromPageFrame ? frameTabId : activeTabId;
+                    const cookieFlag = cookieChangedTabs.has(reloadTabId) ? ' after cookie change' : '';
+                    if (fromPageFrame && ev.source !== frame.contentWindow) {
+                        if (!_lastPageLoadTime || (Date.now() - _lastPageLoadTime) > 15000) {
+                            log('[nav] nested location.reload()' + cookieFlag + ' → reloading', 'info');
+                            const nestedSignal = tabRequestControllers.get(reloadTabId)?.signal ||
+                                tabAbortControllers.get(reloadTabId)?.signal || abortCtrl?.signal;
+                            try {
+                                await routeNestedNavigation(_replyTo, d.frameUrl, 'GET', null, d.frameUrl, nestedSignal);
+                            } catch (e) {
+                                log('[nav] nested-frame reload failed: ' + e.message, 'err');
+                                _replyTo.postMessage({ t: 'gust:navigate-frame-error', error: e.message }, '*');
+                            }
+                        } else {
+                            log('[nav] nested location.reload()' + cookieFlag + ' suppressed (too soon after page load)', 'warn');
+                        }
+                        return;
+                    }
                     // Throttle: ignore location.reload() calls within 15s of page load
                     // to stop SPAs like YouTube from reloading mid-initialization.
                     const _now = Date.now();
                     if (!_lastPageLoadTime || (_now - _lastPageLoadTime) > 15000) {
-                        log('[nav] location.reload() → reloading', 'info');
+                        log('[nav] location.reload()' + cookieFlag + ' → reloading', 'info');
                         if (pageUrl) go(pageUrl, false);
                     } else {
-                        log('[nav] location.reload() suppressed (too soon after page load)', 'warn');
+                        log('[nav] location.reload()' + cookieFlag + ' suppressed (too soon after page load)', 'warn');
                     }
                     return;
                 }
@@ -21169,6 +21545,22 @@ _VIEWER_DL_JS +
                     log("Invalid URL", "err");
                     return;
                 }
+                const redirectPolicy = SITE_POLICIES.find(policy =>
+                    policy.action === 'redirect' && policyMatchesHost(url, policy.match));
+                if (redirectPolicy) {
+                    try {
+                        const original = new URL(url);
+                        const redirected = new URL(redirectPolicy.target);
+                        redirected.pathname = original.pathname;
+                        redirected.search = original.search;
+                        redirected.hash = original.hash;
+                        log('[policy] ' + original.hostname + ' → ' + redirected.hostname + ' (' + redirectPolicy.reason + ')', 'info');
+                        url = redirected.href;
+                    } catch (e) {
+                        log('[policy] redirect failed: ' + e.message, 'err');
+                    }
+                }
+                if (!_isRetry && /^https?:/i.test(url)) cookieChangedTabs.delete(initiatorTabId);
                 if (activeTabId === initiatorTabId && !/^https?:/i.test(url)) {
                     pendingFrameLoads.delete(initiatorTabId);
                 }
@@ -22183,7 +22575,7 @@ _VIEWER_DL_JS +
                             _esmBlobCache.set(absUrl, null);   // in-progress → cycle back-edges resolve to real URL
                             let src;
                             try {
-                                const r = await queueFetchWithTimeout(absUrl, { signal: tabCtrl.signal }, PRIORITY.js, 12000);
+                                const r = await queueScriptFetchWithRetry(absUrl, { signal: tabCtrl.signal }, 12000);
                                 if (r.status < 200 || r.status >= 300) throw new Error('HTTP ' + r.status);
                                 if (!r.buf || !r.buf.byteLength) throw new Error('empty');
                                 src = new TextDecoder('utf-8').decode(new Uint8Array(r.buf));
@@ -22276,7 +22668,7 @@ _VIEWER_DL_JS +
                     const _scriptFetchPool = _mapLimited(_criticalScriptUrls, _scriptConcurrency, async jsUrl => {
                         const deferred = _scriptFetchResolvers.get(jsUrl);
                         try {
-                            const response = await queueFetchWithTimeout(jsUrl, { signal: tabCtrl.signal }, PRIORITY.js, 12000);
+                            const response = await queueScriptFetchWithRetry(jsUrl, { signal: tabCtrl.signal }, 12000);
                             deferred.resolve(response);
                         } catch (e) {
                             deferred.reject(e);
