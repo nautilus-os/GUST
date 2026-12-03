@@ -1138,7 +1138,7 @@
         #codeBtn:hover i          { transform: scale(1.2); }
 
         /* Panel button active — blue border */
-        #devToggle.active, #codeBtn.active, #aiBtn.active {
+        #devToggle.active, #codeBtn.active, #aiBtn.active, #zapElement.zap-picking {
             border: 1px solid var(--ac) !important;
             color: var(--ac);
             background: rgba(157, 229, 255, 0.07);
@@ -1173,25 +1173,14 @@
             color: var(--tx)
         }
 
-        #zapElement.zap-picking {
-            color: #49c9ff !important;
-            background: rgba(73, 201, 255, .18) !important;
-            box-shadow: inset 0 0 0 1px rgba(73, 201, 255, .55);
-        }
-
         #zapElement {
-            color: var(--ac);
+            color: var(--tx3);
         }
 
         #zapElement:disabled {
             color: var(--tx3) !important;
             opacity: .35;
             cursor: not-allowed;
-        }
-
-        #elemHighlightOverlay.zap-picking {
-            outline-color: #49c9ff !important;
-            box-shadow: 0 0 0 4px rgba(73, 201, 255, .3), inset 0 0 0 9999px rgba(73, 201, 255, .22) !important;
         }
 
         .status-pill {
@@ -2286,6 +2275,7 @@
 
         .log-body {
             flex: 1;
+            min-height: 0;
             overflow: auto;
             padding: 6px 4px;
             font-family: var(--mono);
@@ -2322,6 +2312,22 @@
             flex: 1;
             min-width: 0;
         }
+
+        .log-expand-btn {
+            flex-shrink: 0;
+            align-self: baseline;
+            border: 0;
+            padding: 0 2px;
+            background: transparent;
+            color: var(--tx3);
+            font: inherit;
+            font-size: 9px;
+            line-height: inherit;
+            cursor: pointer;
+        }
+
+        .log-expand-btn:hover { color: var(--ac); text-decoration: underline; }
+        .log-expand-btn:focus-visible { outline: 1px solid var(--ac); outline-offset: 1px; }
 
         .log-dup-badge {
             flex-shrink: 0;
@@ -6364,6 +6370,10 @@
                         style="left:76px;right:auto;">
                         <i class="fab fa-github"></i>
                     </button>
+                    <button class="nt-wallpaper-btn" id="ntDiscordBtn" title="Join GUST on Discord"
+                        style="left:132px;right:auto;" aria-label="Join GUST on Discord">
+                        <i class="fab fa-discord"></i>
+                    </button>
                     <button class="nt-wallpaper-btn" id="ntWallpaperBtn" title="Change background"
                         style="left:20px;right:auto;">
                         <i class="fas fa-image"></i>
@@ -9740,6 +9750,8 @@ class WispStream extends EventTarget {
     this.connection = connection;
     this.stream_type = stream_type;
     this.send_buffer = [];
+    this.send_buffer_offset = 0;
+    this.buffered_amount = 0;
     this.open = true;
   }
 
@@ -9752,16 +9764,26 @@ class WispStream extends EventTarget {
       this.buffer_size--;
     }
     else { //server is slow, don't send data yet
-      this.send_buffer.push(data);
+      const queued = new Uint8Array(data); // Preserve call-time bytes while flow control delays sending.
+      this.send_buffer.push(queued);
+      this.buffered_amount += queued.byteLength;
     }
   }
 
   //handle receiving a CONTINUE packet
   continue_received(buffer_size) {
     this.buffer_size = buffer_size;
-    //send buffered data now
-    while (this.buffer_size > 0 && this.send_buffer.length > 0) {
-      this.send(this.send_buffer.shift());
+    while (this.buffer_size > 0 && this.send_buffer_offset < this.send_buffer.length) {
+      const data = this.send_buffer[this.send_buffer_offset++];
+      this.buffered_amount -= data.byteLength;
+      this.send(data);
+    }
+    if (this.send_buffer_offset === this.send_buffer.length) {
+      this.send_buffer.length = 0;
+      this.send_buffer_offset = 0;
+    } else if (this.send_buffer_offset >= 64 && this.send_buffer_offset * 2 >= this.send_buffer.length) {
+      this.send_buffer.splice(0, this.send_buffer_offset);
+      this.send_buffer_offset = 0;
     }
   }
 
@@ -9996,20 +10018,11 @@ class WispWebSocket extends EventTarget {
       });
       return;
     }
-    //any typedarray
-    else if (data instanceof ArrayBuffer) {
-      //dataview objects
-      if (ArrayBuffer.isView(data) && data instanceof DataView) {
-        data_array = new Uint8Array(data.buffer);
-      }
-      //regular arraybuffers
-      else {
-        data_array = new Uint8Array(data);
-      }
-    }
-    //regular typed arrays
     else if (ArrayBuffer.isView(data)) {
-      data_array = Uint8Array.from(data);
+      data_array = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    }
+    else if (data instanceof ArrayBuffer) {
+      data_array = new Uint8Array(data);
     }
     else {
       throw "invalid data type";
@@ -10026,11 +10039,7 @@ class WispWebSocket extends EventTarget {
   }
 
   get bufferedAmount() {
-    let total = 0;
-    for (let msg of this.stream.send_buffer) {
-      total += msg.length;
-    }
-    return total;
+    return this.stream ? this.stream.buffered_amount : 0;
   }
 
   get extensions() {
@@ -10420,6 +10429,25 @@ Several C libraries are used, and their licenses are listed below:
         stream_controller = controller;
       }
     });
+    let response_header_buffer = "";
+    const response_header_decoder = new TextDecoder();
+    let real_headers_callback = (header_chunk) => {
+      response_header_buffer += response_header_decoder.decode(header_chunk, { stream: true });
+      if (!/\r?\n\r?\n/.test(response_header_buffer)) {
+        if (response_header_buffer.length > 65536) response_header_buffer = "";
+        return;
+      }
+      const status_match = response_header_buffer.match(/(?:^|\r?\n)HTTP\/\S+\s+(\d{3})/i);
+      const status = status_match ? Number(status_match[1]) : 0;
+      const follows_redirect = [301, 302, 303, 307, 308].includes(status) &&
+        /^[ \t]*location\s*:/im.test(response_header_buffer);
+      response_header_buffer = "";
+      if ((status >= 100 && status < 200) || follows_redirect) return;
+      if (!headers_received) {
+        headers_received = true;
+        headers_callback(stream);
+      }
+    };
 
     if (abort_signal instanceof AbortSignal) {
       abort_signal.addEventListener("abort", () => {
@@ -10467,7 +10495,7 @@ Several C libraries are used, and their licenses are listed below:
       end_callback(error);
     }
 
-    return this.create_request(url, real_data_callback, real_end_callback, () => {});
+    return this.create_request(url, real_data_callback, real_end_callback, real_headers_callback);
   }
 }class HTTPSession extends CurlSession {
   constructor(options={}) {
@@ -11221,6 +11249,8 @@ window._libcurlReady = true;
                         bytes = input; // already Uint8Array / TypedArray
                     }
 
+                    if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
+
                     const len = bytes.length;
                     const rem = len % 3;
                     const b64Len = (Math.floor(len / 3) * 4) + (rem ? 4 : 0);
@@ -11572,6 +11602,7 @@ window._libcurlReady = true;
             const frame = $('frame');
             // Persistent Discord Anywhere iframe; see renderDiscordPage.
             let dframe = null;
+            const pendingFrameLoads = new Map();
             const hideDiscordFrame = () => { if (dframe) dframe.style.display = 'none'; };
             let _pendingNavHint = null;
             // Set before intentional iframe loads and blanking. Cleared at the
@@ -11588,6 +11619,15 @@ window._libcurlReady = true;
             frame.addEventListener('load', () => {
                 const _wasBlobLoad = _blobLoadPending;
                 _blobLoadPending = false;
+                const expectedFrameUrl = pendingFrameLoads.get(frameTabId);
+                if (pendingFrameLoads.has(frameTabId) && expectedFrameUrl && frame.src === expectedFrameUrl) {
+                    let loadedFrameUrl = null;
+                    try { loadedFrameUrl = frame.contentWindow?.location?.href || null; } catch {}
+                    if (!loadedFrameUrl || loadedFrameUrl === expectedFrameUrl) {
+                        pendingFrameLoads.delete(frameTabId);
+                        updateStats();
+                    }
+                }
                 try {
                     const landed = frame.contentWindow?.location?.href;
                     if (!landed || landed === 'about:blank' || landed === 'about:srcdoc' || landed.startsWith('blob:')) return;
@@ -11750,6 +11790,7 @@ window._libcurlReady = true;
             let pendingRequests = 0;
             let cachedHits = 0;
             let streamCount = 0;
+            const streamFetchControllers = new Map();
             let idleTimer = null;
             const HOME_INTERNAL = "gust://newtab";
 
@@ -12522,6 +12563,7 @@ window._libcurlReady = true;
             function unloadFrameContent() {
                 if (!frame) return;
                 const ownerTabId = frameTabId;
+                if (ownerTabId != null) pendingFrameLoads.delete(ownerTabId);
                 if (ownerTabId != null) {
                     const requestCtrl = tabRequestControllers.get(ownerTabId);
                     if (requestCtrl) {
@@ -12644,14 +12686,21 @@ window._libcurlReady = true;
                     closedTabIds.add(tabId);
                     setTimeout(() => closedTabIds.delete(tabId), 5000);
                 }
-                for (let i = fetchQueue.length - 1; i >= 0; i--) {
+                let keepQueued = 0;
+                let removedQueued = false;
+                for (let i = 0; i < fetchQueue.length; i++) {
                     const job = fetchQueue[i];
                     if (((closing || !!ctrl) && job.tabId === tabId) || job.opts?.signal?.aborted) {
+                        job.opts?.signal?.removeEventListener('abort', job.abortListener);
                         job.rej(new DOMException('Aborted', 'AbortError'));
-                        fetchQueue.splice(i, 1);
                         settlePendingRequest(job.navId);
+                        removedQueued = true;
+                    } else {
+                        fetchQueue[keepQueued++] = job;
                     }
                 }
+                fetchQueue.length = keepQueued;
+                if (removedQueued) rebuildFetchQueue();
                 if (closing && frameTabId === tabId) {
                     unloadFrameContent();
                 }
@@ -12677,6 +12726,7 @@ window._libcurlReady = true;
             function closeTab(tabId) {
                 const index = tabs.findIndex(t => t.id === tabId);
                 if (index === -1 || tabs.length === 1) return;
+                pendingFrameLoads.delete(tabId);
                 try { if (typeof GustExt !== 'undefined') GustExt.tabEvent('removed', tabId); } catch (e) {}
 
                 cancelTabActivity(tabId, true);
@@ -12879,10 +12929,12 @@ window._libcurlReady = true;
                             frame.onload = null;
                         };
                         _blobLoadPending = true;
+                        pendingFrameLoads.set(tabId, tab.blobSrc);
                         // srcdoc (Discord page, error pages) overrides src — clear it or the
                         // old document keeps rendering on top of every restored blob tab
                         frame.removeAttribute('srcdoc');
                         frame.src = tab.blobSrc;
+                        updateStats();
                     }
                     isErrorPage = !!tab.hasError;
                     updateSecurityChip(tab.url, tab.hasError ? 'error' : undefined);
@@ -13486,9 +13538,11 @@ window._libcurlReady = true;
                 html: 0,
                 css: 1,
                 js: 2,
-                font: 3,
-                image: 4,
-                other: 5
+                api: 3,
+                font: 4,
+                media: 4,
+                image: 5,
+                other: 6
             };
             const gustJsWorkerPool = (() => {
                 let workers = null;
@@ -13496,6 +13550,9 @@ window._libcurlReady = true;
                 let failureReported = false;
                 let sequence = 0;
                 const jobs = new Map();
+                function isExpectedWorkerRestriction(err) {
+                    return err?.name === 'SecurityError' || /operation is insecure/i.test(err?.message || '');
+                }
                 const body = [
                     'function _b64(b){if(typeof b.toBase64==="function")return b.toBase64();let s="";for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(s);}',
                     'onmessage=function(e){var d=e.data;try{var t=typeof d.text==="string"?d.text:new TextDecoder("utf-8").decode(new Uint8Array(d.buf));t=rewriteLocationRefs(t);if(d.mode==="text"){postMessage({id:d.id,text:t});return;}t+="\\n//# sourceURL="+d.url;postMessage({id:d.id,text:"data:text/javascript;charset=utf-8;base64,"+_b64(new TextEncoder().encode(t))});}catch(err){postMessage({id:d.id,err:String(err&&err.message||err)});}};'
@@ -13507,7 +13564,7 @@ window._libcurlReady = true;
                     workers = null;
                     for (const job of jobs.values()) job.reject(err);
                     jobs.clear();
-                    if (!failureReported) {
+                    if (!failureReported && !isExpectedWorkerRestriction(err)) {
                         failureReported = true;
                         log('JS worker pool unavailable: ' + err.message, 'warn');
                     }
@@ -13633,7 +13690,6 @@ window._libcurlReady = true;
                 // Generic subpath patterns
                 'pagead', 'adsystem', 'ads.', 'adservice.',
             ];
-
             const DEFAULT_BLOCKED_SELECTORS = [
                 'iframe[src*="ads"]', 'iframe[src*="googleads"]', 'iframe[src*="doubleclick"]',
                 'div[id*="ad-"]', 'div[class*="ad-"]', 'div[class*="ads-"]',
@@ -13683,15 +13739,43 @@ window._libcurlReady = true;
 
             function shouldSkip(url) {
                 if (!blockEnabled) return false;
-                try {
-                    const urlObj = new URL(url);
-                    const host = urlObj.hostname.toLowerCase();
-                    const full = url.toLowerCase();
-                    const allSkipped = [...SKIP_DOMAINS, ...getCustomFilters().network];
-                    return allSkipped.some(d => host.includes(d) || full.includes(d));
-                } catch {
-                    return false;
+                const allSkipped = [...SKIP_DOMAINS, ...getCustomFilters().network];
+                return allSkipped.some(rule => matchesNetworkFilter(url, rule));
+            }
+
+            function matchesNetworkFilter(url, filter) {
+                let target;
+                try { target = new URL(url); } catch { return false; }
+                const host = target.hostname.toLowerCase();
+                const path = target.pathname.toLowerCase();
+                let rule = String(filter || '').trim().toLowerCase().replace(/^\|\|/, '').replace(/\^$/, '');
+                if (!rule) return false;
+
+                if (/^https?:\/\//.test(rule)) {
+                    try {
+                        const ruleUrl = new URL(rule);
+                        const ruleHost = ruleUrl.hostname.toLowerCase();
+                        const hostMatches = host === ruleHost || host.endsWith('.' + ruleHost);
+                        return hostMatches && (ruleUrl.pathname === '/' || path.startsWith(ruleUrl.pathname.toLowerCase()));
+                    } catch { return false; }
                 }
+
+                const slash = rule.indexOf('/');
+                if (slash >= 0) {
+                    const ruleHost = rule.slice(0, slash);
+                    const rulePath = rule.slice(slash);
+                    if (!ruleHost) return path.includes(rulePath);
+                    const hostMatches = host === ruleHost || host.endsWith('.' + ruleHost) ||
+                        (ruleHost.endsWith('.') && host.includes(ruleHost));
+                    return hostMatches && path.includes(rulePath);
+                }
+
+                if (rule.includes('.')) {
+                    return rule.endsWith('.')
+                        ? host.includes(rule) || (path.includes(rule) && (rule === 'ads.' || rule === 'adservice.'))
+                        : host === rule || host.endsWith('.' + rule);
+                }
+                return host.includes(rule) || path.includes(rule);
             }
 
             function loadBookmarks() {
@@ -13838,12 +13922,18 @@ window._libcurlReady = true;
                 updateBookmarksHeight();
             }
 
-            function getPriority(url, mime) {
+            function getPriority(url, mime, headers) {
                 if (mime?.includes('html')) return PRIORITY.html;
                 if (mime?.includes('css') || url.endsWith('.css')) return PRIORITY.css;
                 if (mime?.includes('javascript') || url.endsWith('.js')) return PRIORITY.js;
                 if (mime?.includes('font') || /\.(woff2?|ttf|otf|eot)$/i.test(url)) return PRIORITY.font;
-                if (mime?.includes('image') || mime?.includes('video') || mime?.includes('audio') || /\.(png|jpe?g|gif|webp|svg|ico)$/i.test(url)) return PRIORITY.image;
+                if (mime?.includes('video') || mime?.includes('audio') ||
+                    Object.keys(headers || {}).some(name => name.toLowerCase() === 'range') ||
+                    /[?&](?:mime_type|content_type|media_type)=(?:video|audio)(?:%2f|[\\/_.-]|&|$)/i.test(url) ||
+                    /\.(mp4|m4v|mov|webm|m3u8|mpd|m4s|ts|aac|mp3|ogg|wav)(?:$|[?#])/i.test(url)) return PRIORITY.media;
+                const contentType = Object.entries(headers || {}).find(([name]) => name.toLowerCase() === 'content-type')?.[1] || '';
+                if (mime?.includes('json') || String(contentType).toLowerCase().includes('json')) return PRIORITY.api;
+                if (mime?.includes('image') || /\.(png|jpe?g|gif|webp|svg|ico)$/i.test(url)) return PRIORITY.image;
                 return PRIORITY.other;
             }
 
@@ -13880,10 +13970,18 @@ window._libcurlReady = true;
                 try {
                     const tx = cacheDB.transaction('resources', 'readonly');
                     const store = tx.objectStore('resources');
-                    const req = store.getAll();
+                    const req = store.openCursor();
+                    let total = 0;
                     req.onsuccess = () => {
-                        cacheSize = req.result.reduce((acc, r) => acc + (r.size || 0), 0);
-                        if (cacheSizeEl) cacheSizeEl.textContent = `Cache: ${(cacheSize / 1024 / 1024).toFixed(1)} MB`;                    };
+                        const cursor = req.result;
+                        if (cursor) {
+                            total += cursor.value.size || 0;
+                            cursor.continue();
+                            return;
+                        }
+                        cacheSize = total;
+                        if (cacheSizeEl) cacheSizeEl.textContent = `Cache: ${(cacheSize / 1024 / 1024).toFixed(1)} MB`;
+                    };
                 } catch { }
             }
 
@@ -13996,10 +14094,7 @@ window._libcurlReady = true;
                                 deleteCache(url);
                                 resolve(null);
                             } else if (r && cacheEntryUsable(r, requestHeaders, requestPolicy)) {
-                                try {
-                                    const wtx = cacheDB.transaction('resources', 'readwrite');
-                                    wtx.objectStore('resources').put({ ...r, lastAccessed: Date.now() });
-                                } catch {}
+                                // Updating this field with put() structured-clones the whole body on every hit.
                                 resolve(r);
                             } else {
                                 if (r && cacheEntryExpired(r)) deleteCache(url);
@@ -14843,10 +14938,6 @@ window._libcurlReady = true;
                 const priorPriority = root.style.getPropertyPriority('cursor');
                 root.style.setProperty('cursor', 'crosshair', 'important');
 
-                const onMove = (event) => {
-                    const target = event.target;
-                    if (target?.nodeType === 1) highlightElementInPage(target);
-                };
                 const onClick = (event) => {
                     const target = event.target;
                     if (!target || target.nodeType !== 1) return;
@@ -14869,7 +14960,6 @@ window._libcurlReady = true;
                     }
                 };
                 const cleanup = () => {
-                    doc.removeEventListener('mousemove', onMove, true);
                     doc.removeEventListener('click', onClick, true);
                     doc.removeEventListener('keydown', onKeyDown, true);
                     if (root.style.getPropertyValue('cursor') === 'crosshair') {
@@ -14879,15 +14969,12 @@ window._libcurlReady = true;
                     if (zapPickerCleanup === cleanup) zapPickerCleanup = null;
                     zapElement?.classList.remove('zap-picking');
                     const overlay = $('elemHighlightOverlay');
-                    if (overlay) {
-                        overlay.classList.remove('zap-picking');
-                        overlay.style.display = 'none';
-                    }
+                    if (overlay) overlay.style.display = 'none';
                 };
                 zapPickerCleanup = cleanup;
                 zapElement?.classList.add('zap-picking');
-                $('elemHighlightOverlay')?.classList.add('zap-picking');
-                doc.addEventListener('mousemove', onMove, true);
+                const overlay = $('elemHighlightOverlay');
+                if (overlay) overlay.style.display = 'none';
                 doc.addEventListener('click', onClick, true);
                 doc.addEventListener('keydown', onKeyDown, true);
                 log('Click an element on the page to zap it; press Escape to cancel', 'info');
@@ -15263,6 +15350,10 @@ window._libcurlReady = true;
             }
 
             function setStatus(state, text) {
+                if (state !== "idle" || text !== "Ready") {
+                    clearTimeout(idleTimer);
+                    idleTimer = null;
+                }
                 statusDot.className = "dot " + state;
                 statusText.textContent = text;
 
@@ -15302,10 +15393,16 @@ window._libcurlReady = true;
             function updateStats() {
                 statsEl.textContent = `${totalRequests} reqs | ${cachedHits} cached | ${streamCount} streams`;
                 clearTimeout(idleTimer);
+                idleTimer = null;
                 if (pendingRequests > 0) {
                     setStatus("active", `${pendingRequests} pending...`);
+                } else if (pendingFrameLoads.has(activeTabId)) {
+                    setStatus("active", "Loading...");
                 } else {
-                    idleTimer = setTimeout(() => setStatus("idle", "Ready"), 300);
+                    idleTimer = setTimeout(() => {
+                        idleTimer = null;
+                        if (pendingRequests === 0 && !pendingFrameLoads.has(activeTabId)) setStatus("idle", "Ready");
+                    }, 300);
                 }
             }
 
@@ -15316,14 +15413,13 @@ window._libcurlReady = true;
                     setStatus('error', 'Offline');
                 } else {
                     log('Network online', 'info');
-                    if (pendingRequests === 0) setStatus('idle', 'Ready');
+                    if (pendingRequests === 0 && !pendingFrameLoads.has(activeTabId)) setStatus('idle', 'Ready');
                 }
             }
             window.addEventListener('offline', updateOnlineStatus);
             window.addEventListener('online', updateOnlineStatus);
 
             const recentLogs = new Map();
-            const recentLogKeys = new WeakMap();
 
             // ── Log filter & search state ─────────────────────────────────────
             let _logFilter = 'all';
@@ -15331,11 +15427,13 @@ window._libcurlReady = true;
             let _logAutoScroll = true;
             let _logScrollFrame = 0;
             let _logScrollCheckFrame = 0;
+            let _logUserScrollUntil = 0;
             let _logTotal = 0;
             let _logVisible = 0;
             let _pendingLogEntries = [];
             let _logFlushFrame = 0;
             let _nextRecentLogCleanup = 0;
+            const LOG_PREVIEW_CHARS = 500;
 
             function _scrollLogsToBottom() {
                if (!_logAutoScroll || _logScrollFrame) return;
@@ -15345,7 +15443,17 @@ window._libcurlReady = true;
                });
             }
 
-            function _cancelPendingLogScroll() {
+            function _setLogAutoScroll(enabled) {
+                _logAutoScroll = enabled;
+                const btn = document.getElementById('logAutoScrollBtn');
+                if (btn) {
+                    btn.classList.toggle('pinned', enabled);
+                    btn.title = enabled ? 'Auto-scroll on' : 'Auto-scroll off';
+                }
+            }
+
+            function _cancelPendingLogScroll(event) {
+               if (event) _logUserScrollUntil = performance.now() + 800;
                if (!_logScrollFrame) return;
                cancelAnimationFrame(_logScrollFrame);
                _logScrollFrame = 0;
@@ -15364,24 +15472,6 @@ window._libcurlReady = true;
                 if (noResults) noResults.classList.toggle('visible', _logVisible === 0);
             }
 
-            function _forgetRecentLog(entry) {
-                const key = recentLogKeys.get(entry);
-                if (key !== undefined && recentLogs.get(key)?.el === entry) recentLogs.delete(key);
-            }
-
-            function _removeOldestLogEntry() {
-                let entry = logbox.firstElementChild;
-                if (!entry?.classList.contains('log-entry')) {
-                    entry = _pendingLogEntries.shift();
-                } else {
-                    entry.remove();
-                }
-                if (!entry) return;
-                if (!entry.classList.contains('hidden-by-filter')) _logVisible--;
-                _logTotal--;
-                _forgetRecentLog(entry);
-            }
-
             function _pruneRecentLogs(now) {
                 if (recentLogs.size > 200 && now >= _nextRecentLogCleanup) {
                     _nextRecentLogCleanup = now + 1000;
@@ -15393,6 +15483,32 @@ window._libcurlReady = true;
                 while (recentLogs.size > 400) {
                     recentLogs.delete(recentLogs.keys().next().value);
                 }
+            }
+
+            function _truncateLogMarkup(element, maxChars) {
+                const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+                let remaining = maxChars;
+                let endNode = null;
+                let endOffset = 0;
+                while (walker.nextNode()) {
+                    const node = walker.currentNode;
+                    const length = node.nodeValue.length;
+                    if (length >= remaining) {
+                        endNode = node;
+                        endOffset = remaining;
+                        break;
+                    }
+                    remaining -= length;
+                }
+                if (!endNode) return element.innerHTML;
+                const range = document.createRange();
+                range.selectNodeContents(element);
+                range.setEnd(endNode, endOffset);
+                const fragment = range.cloneContents();
+                fragment.appendChild(document.createTextNode('…'));
+                const container = document.createElement('span');
+                container.appendChild(fragment);
+                return container.innerHTML;
             }
 
             function _flushLogEntries() {
@@ -15466,49 +15582,31 @@ window._libcurlReady = true;
                 const autoScrollBtn = document.getElementById('logAutoScrollBtn');
                 if (autoScrollBtn) {
                     autoScrollBtn.addEventListener('click', () => {
-                        _logAutoScroll = !_logAutoScroll;
-                        autoScrollBtn.classList.toggle('pinned', _logAutoScroll);
-                        autoScrollBtn.title = _logAutoScroll ? 'Auto-scroll on' : 'Auto-scroll off';
+                        _setLogAutoScroll(!_logAutoScroll);
                         if (_logAutoScroll) _scrollLogsToBottom();
                     });
                 }
                 logbox.addEventListener('wheel', _cancelPendingLogScroll, { passive: true });
                 logbox.addEventListener('touchstart', _cancelPendingLogScroll, { passive: true });
+                logbox.addEventListener('touchmove', _cancelPendingLogScroll, { passive: true });
                 logbox.addEventListener('pointerdown', _cancelPendingLogScroll);
+                logbox.addEventListener('pointermove', event => {
+                    if (event.buttons) _cancelPendingLogScroll(event);
+                }, { passive: true });
                 // Defer position checks until layout and scheduled bottom-pinning have settled.
                 logbox.addEventListener('scroll', () => {
                     if (_logScrollCheckFrame) return;
                     _logScrollCheckFrame = requestAnimationFrame(() => {
                         _logScrollCheckFrame = 0;
+                        if (performance.now() > _logUserScrollUntil) return;
                         const atBottom = logbox.scrollHeight - logbox.scrollTop - logbox.clientHeight < 24;
-                        if (!atBottom && _logAutoScroll) {
-                            _logAutoScroll = false;
-                            const btn = document.getElementById('logAutoScrollBtn');
-                            if (btn) { btn.classList.remove('pinned'); btn.title = 'Auto-scroll off'; }
-                        } else if (atBottom && !_logAutoScroll) {
-                            _logAutoScroll = true;
-                            const btn = document.getElementById('logAutoScrollBtn');
-                            if (btn) { btn.classList.add('pinned'); btn.title = 'Auto-scroll on'; }
-                        }
+                        _setLogAutoScroll(atBottom);
                     });
                 });
             }, 0);
 
             function log(msg, type = "") {
-                const d = document.createElement("div");
-                d.className = `log-entry ${type}`.trim();
-                d.dataset.type = type || 'default';
-
-                const now = new Date();
-                const ts = now.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-                // Plain-text version for dedup key and search
-                const tempDiv = document.createElement('div');
-                tempDiv.innerHTML = msg;
-                const plainText = tempDiv.textContent || msg;
-                d.dataset.text = plainText.toLowerCase();
-
-                const msgKey = msg.slice(0, 500);
+                const msgKey = msg;
                 const nowMs = Date.now();
                 const lastSeen = recentLogs.get(msgKey);
 
@@ -15529,21 +15627,48 @@ window._libcurlReady = true;
                 }
 
                 if (lastSeen) recentLogs.delete(msgKey);
-                recentLogs.set(msgKey, { time: nowMs, count: 1, el: d });
-                recentLogKeys.set(d, msgKey);
-                _pruneRecentLogs(nowMs);
+
+                const d = document.createElement("div");
+                d.className = `log-entry ${type}`.trim();
+                d.dataset.type = type || 'default';
 
                 // Build entry structure
+                const now = new Date();
+                const ts = now.toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
                 const tsSpan = document.createElement('span');
                 tsSpan.className = 'log-ts';
                 tsSpan.textContent = ts;
 
                 const msgSpan = document.createElement('span');
                 msgSpan.className = 'log-msg';
-                msgSpan.innerHTML = msg.slice(0, 500);
+                msgSpan.innerHTML = msg;
+                const fullText = msgSpan.textContent || msg;
+                d.dataset.text = fullText.toLowerCase();
 
                 d.appendChild(tsSpan);
                 d.appendChild(msgSpan);
+                if (fullText.length > LOG_PREVIEW_CHARS) {
+                    const truncatedHtml = _truncateLogMarkup(msgSpan, LOG_PREVIEW_CHARS);
+                    msgSpan._fullHtml = msg;
+                    msgSpan.innerHTML = truncatedHtml;
+                    const expandBtn = document.createElement('button');
+                    expandBtn.className = 'log-expand-btn';
+                    expandBtn.type = 'button';
+                    expandBtn.textContent = 'More';
+                    expandBtn.title = 'Show full log message';
+                    expandBtn.setAttribute('aria-expanded', 'false');
+                    expandBtn.addEventListener('click', () => {
+                        const expanded = expandBtn.getAttribute('aria-expanded') !== 'true';
+                        expandBtn.setAttribute('aria-expanded', String(expanded));
+                        expandBtn.textContent = expanded ? 'Less' : 'More';
+                        expandBtn.title = expanded ? 'Show shortened log message' : 'Show full log message';
+                        msgSpan.innerHTML = expanded ? msgSpan._fullHtml : truncatedHtml;
+                    });
+                    d.appendChild(expandBtn);
+                }
+
+                recentLogs.set(msgKey, { time: nowMs, count: 1, el: d });
+                _pruneRecentLogs(nowMs);
 
                 // Apply filter immediately
                 if (!_entryMatchesFilter(d)) d.classList.add('hidden-by-filter');
@@ -15551,7 +15676,6 @@ window._libcurlReady = true;
                 _pendingLogEntries.push(d);
                 _logTotal++;
                 if (!d.classList.contains('hidden-by-filter')) _logVisible++;
-                while (_logTotal > 400) _removeOldestLogEntry();
                 _scheduleLogFlush();
             }
 
@@ -15765,6 +15889,70 @@ window._libcurlReady = true;
             var _recordDrop = function (b) {};
 
             const fetchQueue = [];
+            let fetchQueueSequence = 0;
+            function fetchJobBefore(a, b) {
+                return a.priority < b.priority || (a.priority === b.priority && a.sequence < b.sequence);
+            }
+            function enqueueFetchJob(job) {
+                job.sequence = fetchQueueSequence++;
+                let i = fetchQueue.length;
+                fetchQueue.push(job);
+                while (i > 0) {
+                    const parent = (i - 1) >> 1;
+                    if (!fetchJobBefore(job, fetchQueue[parent])) break;
+                    fetchQueue[i] = fetchQueue[parent];
+                    i = parent;
+                }
+                fetchQueue[i] = job;
+            }
+            function dequeueFetchJob() {
+                if (!fetchQueue.length) return null;
+                const first = fetchQueue[0];
+                const last = fetchQueue.pop();
+                if (fetchQueue.length) {
+                    let i = 0;
+                    while (true) {
+                        const left = i * 2 + 1;
+                        if (left >= fetchQueue.length) break;
+                        const right = left + 1;
+                        const child = right < fetchQueue.length && fetchJobBefore(fetchQueue[right], fetchQueue[left])
+                            ? right : left;
+                        if (!fetchJobBefore(fetchQueue[child], last)) break;
+                        fetchQueue[i] = fetchQueue[child];
+                        i = child;
+                    }
+                    fetchQueue[i] = last;
+                }
+                return first;
+            }
+            function rebuildFetchQueue() {
+                for (let i = (fetchQueue.length >> 1) - 1; i >= 0; i--) {
+                    const job = fetchQueue[i];
+                    let parent = i;
+                    while (true) {
+                        const left = parent * 2 + 1;
+                        if (left >= fetchQueue.length) break;
+                        const right = left + 1;
+                        const child = right < fetchQueue.length && fetchJobBefore(fetchQueue[right], fetchQueue[left])
+                            ? right : left;
+                        if (!fetchJobBefore(fetchQueue[child], job)) break;
+                        fetchQueue[parent] = fetchQueue[child];
+                        parent = child;
+                    }
+                    fetchQueue[parent] = job;
+                }
+            }
+            function cancelQueuedFetchJob(job) {
+                const index = fetchQueue.indexOf(job);
+                if (index < 0) return false;
+                fetchQueue.splice(index, 1);
+                rebuildFetchQueue();
+                job.opts?.signal?.removeEventListener('abort', job.abortListener);
+                job.rej(new DOMException('Aborted', 'AbortError'));
+                settlePendingRequest(job.navId);
+                updateStats();
+                return true;
+            }
             const FETCH_TIMEOUT_MS = 45000;
             let fetching = 0;
             let currentNavId = 0;
@@ -15785,7 +15973,8 @@ window._libcurlReady = true;
             function abortAllRequests() {
                 resetPendingRequests();
                 while (fetchQueue.length) {
-                    const job = fetchQueue.pop();
+                    const job = dequeueFetchJob();
+                    job.opts?.signal?.removeEventListener('abort', job.abortListener);
                     job.rej(new DOMException('Aborted', 'AbortError'));
                 }
                 for (const requests of [inFlight, pageFetchInFlight]) {
@@ -15991,7 +16180,9 @@ window._libcurlReady = true;
 
                 if (!isPageFetch && !rangeRequest && inFlight.has(cacheKey) && opts.method !== "POST") {
                     const entry = inFlight.get(cacheKey);
-                    if (entry && !(crossSiteRequest && entry.sensitiveContext)) {
+                    if (entry?.controller?.signal.aborted) {
+                        if (inFlight.get(cacheKey) === entry) inFlight.delete(cacheKey);
+                    } else if (entry && !(crossSiteRequest && entry.sensitiveContext)) {
                         entry.watchers++;
                         let aborted = false;
                         const cleanup = () => {
@@ -16047,7 +16238,6 @@ window._libcurlReady = true;
                         navId: myNavId,
                         tabId: requestTabId
                     };
-                    let inserted = false;
                     // Allow SPA chunk bursts without dropping low-priority resources;
                     // the cap still prevents an unbounded queue on low-memory devices.
                     if (fetchQueue.length >= 500) {
@@ -16056,14 +16246,12 @@ window._libcurlReady = true;
                         updateStats();
                         return;
                     }
-                    for (let i = 0; i < fetchQueue.length; i++) {
-                        if (priority < fetchQueue[i].priority) {
-                            fetchQueue.splice(i, 0, job);
-                            inserted = true;
-                            break;
-                        }
-                    }
-                    if (!inserted) fetchQueue.push(job);
+                    enqueueFetchJob(job);
+                    job.abortListener = () => {
+                        if (cancelQueuedFetchJob(job)) runQueue();
+                    };
+                    if (job.opts.signal?.aborted) job.abortListener();
+                    else job.opts.signal?.addEventListener('abort', job.abortListener, { once: true });
 
                     runQueue();
                 });
@@ -16080,17 +16268,52 @@ window._libcurlReady = true;
 
                 if (!isPageFetch && !rangeRequest && opts.method !== "POST") {
                     promise._tabId = requestTabId;
-                    inFlight.set(cacheKey, {
+                    const entry = {
                         promise,
                         controller: sharedController,
                         watchers: 1,
                         sensitiveContext: cookieBearingRequest || !crossSiteRequest,
                         _tabId: requestTabId
-                    });
-                    promise.finally(() => inFlight.delete(cacheKey)).catch(() => {});
+                    };
+                    inFlight.set(cacheKey, entry);
+                    promise.finally(() => {
+                        if (inFlight.get(cacheKey) === entry) inFlight.delete(cacheKey);
+                    }).catch(() => {});
                 }
 
                 return promise;
+            }
+
+            function queueFetchWithTimeout(url, opts = {}, priority = PRIORITY.other, timeoutMs = 12000) {
+                const parentSignal = opts.signal;
+                if (parentSignal?.aborted) {
+                    return Promise.reject(new DOMException('Aborted', 'AbortError'));
+                }
+                const controller = new AbortController();
+                let rejectParentAbort;
+                let timeout;
+                const abortPromise = parentSignal ? new Promise((_, reject) => { rejectParentAbort = reject; }) : null;
+                const abortFromParent = () => {
+                    controller.abort();
+                    rejectParentAbort(new DOMException('Aborted', 'AbortError'));
+                };
+                parentSignal?.addEventListener('abort', abortFromParent, { once: true });
+                const timeoutPromise = new Promise((_, reject) => {
+                    timeout = setTimeout(() => {
+                        controller.abort();
+                        const timeoutError = new Error(`Request timed out after ${Math.round(timeoutMs / 1000)} seconds`);
+                        timeoutError.name = 'TimeoutError';
+                        reject(timeoutError);
+                    }, Math.max(1, timeoutMs));
+                });
+                const requestPromise = queueFetch(url, { ...opts, signal: controller.signal }, priority);
+                const promises = abortPromise
+                    ? [requestPromise, timeoutPromise, abortPromise]
+                    : [requestPromise, timeoutPromise];
+                return Promise.race(promises).finally(() => {
+                    clearTimeout(timeout);
+                    parentSignal?.removeEventListener('abort', abortFromParent);
+                });
             }
 
             // set_websocket()/curl are process-global (see doFetchWithPoolRetry) —
@@ -16100,23 +16323,21 @@ window._libcurlReady = true;
             let _queueDispatchPaused = false;
             async function runQueue() {
                 while (!_queueDispatchPaused && fetching < _queueSlots() && fetchQueue.length) {
-                    let jobIdx = -1;
-                    for (let i = 0; i < fetchQueue.length; i++) {
-                        const j = fetchQueue[i];
-                        const tabCtrl = j.tabId != null ? tabAbortControllers.get(j.tabId) : null;
-                        const tabClosed = j.tabId != null && !tabs.find(t => t.id === j.tabId);
-                        if (j.opts?.signal?.aborted || tabClosed || (tabCtrl && tabCtrl.signal.aborted)) {
-                            fetchQueue.splice(i, 1);
-                            j.rej(new DOMException('Aborted', 'AbortError'));
-                            settlePendingRequest(j.navId);
-                            i--;
+                    let job = null;
+                    while (fetchQueue.length) {
+                        const candidate = dequeueFetchJob();
+                        candidate.opts?.signal?.removeEventListener('abort', candidate.abortListener);
+                        const tabCtrl = candidate.tabId != null ? tabAbortControllers.get(candidate.tabId) : null;
+                        const tabClosed = candidate.tabId != null && !tabs.find(t => t.id === candidate.tabId);
+                        if (candidate.opts?.signal?.aborted || tabClosed || (tabCtrl && tabCtrl.signal.aborted)) {
+                            candidate.rej(new DOMException('Aborted', 'AbortError'));
+                            settlePendingRequest(candidate.navId);
                             continue;
                         }
-                        if (jobIdx === -1) jobIdx = i;
+                        job = candidate;
+                        break;
                     }
-                    if (jobIdx === -1) break;
-
-                    const job = fetchQueue.splice(jobIdx, 1)[0];
+                    if (!job) break;
                     fetching++;
 
                     try {
@@ -16164,7 +16385,9 @@ window._libcurlReady = true;
                 const controller = new AbortController();
                 const callerSignal = opts.signal;
                 let timedOut = false;
-                const timeoutMs = Number.isFinite(opts.__timeoutMs) ? Math.max(1, opts.__timeoutMs) : FETCH_TIMEOUT_MS;
+                const timeoutMs = Number.isFinite(opts.__timeoutMs)
+                    ? Math.max(1, Math.min(120000, opts.__timeoutMs))
+                    : FETCH_TIMEOUT_MS;
                 const abortFromCaller = () => controller.abort();
                 if (callerSignal?.aborted) controller.abort();
                 else callerSignal?.addEventListener('abort', abortFromCaller, { once: true });
@@ -16567,6 +16790,19 @@ window._libcurlReady = true;
             function isRetryableResponse(status) {
                 return status === 408 || status === 425 || status === 429 || (status >= 500 && status <= 599);
             }
+            function isUnexpectedEmptyJsonResponse(response, opts = {}) {
+                if (String(opts.method || 'GET').toUpperCase() !== 'GET' ||
+                    response.status !== 200 || !response.buf || response.buf.byteLength !== 0) return false;
+                const accept = getCacheHeaderValue(opts.headers, 'accept').toLowerCase();
+                const mime = String(response.mime || getCacheHeaderValue(response.headers, 'content-type')).toLowerCase();
+                return accept.includes('json') || mime.includes('json');
+            }
+            function isUnexpectedEmptyDocumentResponse(response, opts = {}) {
+                return 'sourceURL' in opts &&
+                    String(opts.method || 'GET').toUpperCase() === 'GET' &&
+                    response.status === 200 &&
+                    (!response.buf || response.buf.byteLength === 0);
+            }
             function isRetryableNetworkError(error) {
                 const message = String(error?.message || '').toLowerCase();
                 return /\b(?:error )?code\s*(?:7|18|28|35|52|55|56|92)\b/.test(message) ||
@@ -16591,6 +16827,9 @@ window._libcurlReady = true;
             }
             async function doFetchWithPoolRetry(url, opts = {}) {
                 const requestStartedAt = Date.now();
+                const requestTimeoutMs = Number.isFinite(opts.__timeoutMs)
+                    ? Math.max(1, Math.min(120000, opts.__timeoutMs))
+                    : FETCH_TIMEOUT_MS;
                 let r;
                 let transferError = null;
                 let transferKind = '';
@@ -16607,14 +16846,16 @@ window._libcurlReady = true;
                     transferKind = isPartialTransfer ? 'partial transfer' : 'network failure';
                     r = { status: 404, mime: 'text/plain', buf: new ArrayBuffer(0), headers: {} };
                 }
+                const emptyJsonResponse = isUnexpectedEmptyJsonResponse(r, opts);
+                const emptyDocumentResponse = isUnexpectedEmptyDocumentResponse(r, opts);
                 const retryableStatus = r.status === 403 || r.status === 404 || r.status >= 500;
-                if ((!retryableStatus && !transferError) || opts.signal?.aborted) return r;
+                if ((!retryableStatus && !transferError && !emptyJsonResponse && !emptyDocumentResponse) || opts.signal?.aborted) return r;
                 let host;
                 try { host = new URL(url).hostname; } catch { if (transferError) throw transferError; return r; }
                 if (transferError || r.status === 403 || r.status >= 500) markWispFailed(WISP, host);
                 const poolOn = poolModeOn();
                 const fbWisp = (() => { try { return ls.getItem('gust:fallback:wisp') || DEFAULT_FALLBACK_WISP; } catch { return DEFAULT_FALLBACK_WISP; } })();
-                const candidates = (poolOn || transferError || r.status === 403 || r.status >= 500) ? rankPoolCandidates(host, WISP).slice(0, 3) : [];
+                const candidates = (poolOn || transferError || r.status === 403 || r.status >= 500 || emptyJsonResponse || emptyDocumentResponse) ? rankPoolCandidates(host, WISP).slice(0, 3) : [];
                 if (fbWisp && fbWisp !== WISP && !candidates.includes(fbWisp)) candidates.push(fbWisp);
                 if (!candidates.length) {
                     if (transferError) throw transferError;
@@ -16633,11 +16874,16 @@ window._libcurlReady = true;
                         }
                         for (const cand of candidates) {
                             if (opts.signal?.aborted) break;
-                            const remainingTimeout = Math.max(1, FETCH_TIMEOUT_MS - (Date.now() - requestStartedAt));
+                            const remainingTimeout = Math.max(1, requestTimeoutMs - (Date.now() - requestStartedAt));
                             const attempt = await trySwappedFetch(cand, url, { ...opts, __timeoutMs: remainingTimeout });
-                            if (attempt.status >= 200 && attempt.status < 400) {
+                            if (attempt.status >= 200 && attempt.status < 400 &&
+                                !(emptyJsonResponse && isUnexpectedEmptyJsonResponse(attempt, opts)) &&
+                                !(emptyDocumentResponse && isUnexpectedEmptyDocumentResponse(attempt, opts))) {
                                 const h = cand.replace(/^wss?:\/\//, '').split('/')[0];
-                                const reason = transferError ? `${transferKind} recovered via` : `${r.status} resolved via`;
+                                const reason = transferError ? `${transferKind} recovered via`
+                                    : emptyJsonResponse ? 'empty JSON response recovered via'
+                                    : emptyDocumentResponse ? 'empty document response recovered via'
+                                    : `${r.status} resolved via`;
                                 log(`<i class="fas fa-circle-check" style="color:var(--ok)"></i>${reason} <span style="color:var(--tx3);font-family:var(--mono)">${h}</span>: ${url.replace(/^https?:\/\//, '').slice(0, 50)}`, 'ok');
                                 return attempt;
                             }
@@ -16812,10 +17058,22 @@ window._libcurlReady = true;
                 }
             }
 
-            async function handleStreamFetch(id, url, opts, tabSignal) {
+            async function handleStreamFetch(id, url, opts = {}, tabSignal, tabId) {
                 streamCount++;
                 updateStats();
                 log(`<i class="fas fa-bolt" style="color: #c084fc;"></i> Stream: ${url.slice(0, 50)}`, "stream");
+                const streamKey = `${tabId}:${id}`;
+                const streamController = new AbortController();
+                const abortWithTab = () => streamController.abort();
+                if (tabSignal?.aborted) streamController.abort();
+                else tabSignal?.addEventListener('abort', abortWithTab, { once: true });
+                streamFetchControllers.set(streamKey, streamController);
+                const timeoutMs = Number.isFinite(opts.streamTimeoutMs)
+                    ? Math.max(1, Math.min(120000, opts.streamTimeoutMs))
+                    : 0;
+                const streamTimeout = timeoutMs
+                    ? setTimeout(() => streamController.abort(), timeoutMs)
+                    : null;
                 try {
                     const _stHeaders = { ...(opts.headers || {}) };
                     const _srcURL = opts.frameUrl || pageUrl;
@@ -16842,7 +17100,7 @@ window._libcurlReady = true;
                         method: _method,
                         headers: _stHeaders,
                         body: opts.body,
-                        signal: tabSignal || abortCtrl?.signal
+                        signal: streamController.signal
                     });
                     const hdrs = {};
                     resp.headers?.forEach?.((v, k) => hdrs[k.toLowerCase()] = v);
@@ -16890,6 +17148,9 @@ window._libcurlReady = true;
                         error: e.message
                     }, '*');
                 } finally {
+                    if (streamTimeout) clearTimeout(streamTimeout);
+                    tabSignal?.removeEventListener('abort', abortWithTab);
+                    if (streamFetchControllers.get(streamKey) === streamController) streamFetchControllers.delete(streamKey);
                     streamCount--;
                     updateStats();
                 }
@@ -16949,9 +17210,11 @@ const SPELLCHECK = ${JSON.stringify(!!spellcheck)};
 const INIT_COOKIES = ${JSON.stringify((() => { try { return getCookieHeader(baseUrl, { forDocument: true }); } catch (e) { return ''; } })())};
 const INIT_LS = ${JSON.stringify((() => { try { return getPageLS(new URL(baseUrl).origin); } catch (e) { return {}; } })())};
 
+${matchesNetworkFilter.toString()}
+
 function shouldSkip(url) {
   if (!BLOCK_ENABLED) return false;
-  try { const h = new URL(url).hostname.toLowerCase(); return SKIP.some(d => h.includes(d)); } catch { return false; }
+  return SKIP.some(rule => matchesNetworkFilter(url, rule));
 }
 
 const assetsPath = BASE.substring(0, BASE.lastIndexOf('/') + 1);
@@ -17433,14 +17696,29 @@ window.addEventListener('keydown', function (e) {
   }
 }, true);
 
+const GUST_MEDIA_TIMEOUT_MS = 120000;
+function isProxiedMediaRequest(url, headers = {}) {
+  const accept = Object.entries(headers).find(([name]) => name.toLowerCase() === 'accept')?.[1] || '';
+  return /(?:^|,)\\s*(?:video|audio)\\//i.test(String(accept)) ||
+    Object.keys(headers).some(name => name.toLowerCase() === 'range') ||
+    /[?&](?:mime_type|content_type|media_type)=(?:video|audio)(?:%2f|[\/_.-]|&|$)/i.test(url) ||
+    /\\.(mp4|m4v|mov|webm|m3u8|mpd|m4s|ts|aac|mp3|ogg|wav)(?:$|[?#])/i.test(url);
+}
+
 function req(url, opts = {}) {
   if (shouldSkip(url)) return Promise.resolve({ d: '', s: 200, h: {}, m: 'text/plain' });
   return new Promise((rs, rj) => {
     const i = ++rid;
     const key = requestSession + ':' + i;
     const signal = opts.signal;
+    const requestedTimeoutMs = Number.isFinite(opts.__gustTimeoutMs)
+      ? Math.max(1, Math.min(GUST_MEDIA_TIMEOUT_MS, opts.__gustTimeoutMs))
+      : null;
+    const timeoutMs = requestedTimeoutMs || 45000;
     const requestOpts = { ...opts };
     delete requestOpts.signal;
+    delete requestOpts.__gustTimeoutMs;
+    if (requestedTimeoutMs) requestOpts.__timeoutMs = requestedTimeoutMs;
     const cancel = error => {
       const p = pending.get(i);
       if (!p || p.key !== key) return;
@@ -17450,7 +17728,7 @@ function req(url, opts = {}) {
       parent.postMessage({ t: 'qcancel', i, k: key }, '*');
       rj(error);
     };
-    const tm = setTimeout(() => cancel(new Error('Timeout')), 45000);
+    const tm = setTimeout(() => cancel(new Error('Timeout')), timeoutMs);
     const onAbort = () => cancel(new DOMException('Aborted', 'AbortError'));
     pending.set(i, { rs, rj, tm, key, signal, onAbort });
     if (signal) {
@@ -17569,7 +17847,7 @@ function fulfillPendingImages(url, blobUrl) {
   }
 }
 
-async function fetchBlob(url, type, accept) {
+async function fetchBlob(url, type, accept, timeoutMs, signal) {
   if (shouldSkip(url)) return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   const acceptHeader = accept || 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8';
   const cacheKey = url + '|accept|' + acceptHeader;
@@ -17587,13 +17865,19 @@ async function fetchBlob(url, type, accept) {
     fulfillPendingImages(url, cachedUrl);
     return cachedUrl;
   }
-  if (blobPromises.has(cacheKey)) return blobPromises.get(cacheKey);
-  const urlPrefix = url + '|accept|';
-  for (const [key, pending] of blobPromises) {
-    if (key.startsWith(urlPrefix)) return pending;
+  if (!signal && blobPromises.has(cacheKey)) return blobPromises.get(cacheKey);
+  if (!signal) {
+    const urlPrefix = url + '|accept|';
+    for (const [key, pending] of blobPromises) {
+      if (key.startsWith(urlPrefix)) return pending;
+    }
   }
   const promise = (async () => {
-    const r = await req(url, { headers: { 'Accept': acceptHeader } });
+    const r = await req(url, {
+      headers: { 'Accept': acceptHeader },
+      ...(signal ? { signal } : {}),
+      ...(Number.isFinite(timeoutMs) && timeoutMs > 0 ? { __gustTimeoutMs: timeoutMs } : {})
+    });
     if (r.s >= 400 || (!r.b && !r.d)) return '';
     const arr_rd = responseBytes(r);
     const blob = new Blob([arr_rd], { type: r.m || type || 'application/octet-stream' });
@@ -17603,8 +17887,10 @@ async function fetchBlob(url, type, accept) {
     fulfillPendingImages(url, burl);
     return burl;
   })();
-  blobPromises.set(cacheKey, promise);
-  promise.then(() => blobPromises.delete(cacheKey), () => blobPromises.delete(cacheKey));
+  if (!signal) {
+    blobPromises.set(cacheKey, promise);
+    promise.then(() => blobPromises.delete(cacheKey), () => blobPromises.delete(cacheKey));
+  }
   return promise;
 }
 
@@ -17621,7 +17907,9 @@ window.fetch = async function(input, init = {}) {
   const method = init.method || (isRequest ? input.method : null) || 'GET';
   const mode = init.mode || (isRequest ? input.mode : 'cors');
   const frameUrl = fakeLoc.href;
+  const signal = init.signal || (isRequest ? input.signal : null);
   let body = init.body !== undefined ? init.body : (isRequest && !input.bodyUsed ? input.body : undefined);
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   const headers = {};
   if (isRequest) { try { input.headers.forEach((v, k) => { headers[k] = v; }); } catch(e) {} }
   if (init.headers) { if (init.headers instanceof Headers) init.headers.forEach((v,k) => headers[k] = v); else if (typeof init.headers === 'object') Object.assign(headers, init.headers); }
@@ -17638,11 +17926,77 @@ window.fetch = async function(input, init = {}) {
       setTimeout(() => { resolve(new Response(stream, { status, headers: new Headers(responseHeaders) })); }, 50);
     });
   }
+  if (/^(GET|HEAD)$/i.test(method) && isProxiedMediaRequest(url, headers)) {
+    return new Promise((resolve, reject) => {
+      const i = ++rid;
+      let controller;
+      let responseResolved = false;
+      let streamFinished = false;
+      const cleanup = () => signal?.removeEventListener('abort', abortStream);
+      const abortStream = () => {
+        const error = new DOMException('Aborted', 'AbortError');
+        if (streamFinished) return;
+        streamFinished = true;
+        streamHandlers.delete(i);
+        parent.postMessage({ t: 'streamCancel', i }, '*');
+        try { controller?.error(error); } catch {}
+        cleanup();
+        if (!responseResolved) reject(error);
+      };
+      const stream = new ReadableStream({
+        start(c) { controller = c; },
+        cancel() {
+          if (streamFinished) return;
+          streamFinished = true;
+          streamHandlers.delete(i);
+          parent.postMessage({ t: 'streamCancel', i }, '*');
+          cleanup();
+        }
+      });
+      streamHandlers.set(i, {
+        onstart: (status, responseHeaders) => {
+          if (streamFinished || responseResolved) return;
+          const body = method === 'HEAD' || [204, 205, 304].includes(status) ? null : stream;
+          const response = new Response(body, { status, headers: new Headers(responseHeaders || {}) });
+          responseResolved = true;
+          resolve(response);
+        },
+        ondata: (arr) => {
+          if (streamFinished) return;
+          controller?.enqueue(arr);
+        },
+        onend: () => {
+          if (streamFinished) return;
+          streamFinished = true;
+          try { controller?.close(); } catch {}
+          cleanup();
+        },
+        onerror: (error) => {
+          if (streamFinished) return;
+          streamFinished = true;
+          try { controller?.error(error); } catch {}
+          cleanup();
+          if (!responseResolved) reject(error);
+        }
+      });
+      if (signal) {
+        signal.addEventListener('abort', abortStream, { once: true });
+        if (signal.aborted) { abortStream(); return; }
+      }
+      parent.postMessage({
+        t: 'stream',
+        i,
+        url,
+        opts: { method, headers, body, mode, frameUrl, streamTimeoutMs: GUST_MEDIA_TIMEOUT_MS }
+      }, '*');
+    });
+  }
   // Honour AbortSignal (from init or the Request) so SPAs that cancel stale
   // fetches don't hang on a promise that only settles after the 45s req() timeout.
-  const signal = init.signal || (isRequest ? input.signal : null);
-  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-  const reqPromise = req(url, { method, headers, body, mode, frameUrl, signal, __pageFetch: true });
+  const reqPromise = req(url, {
+    method, headers, body, mode, frameUrl, signal, __pageFetch: true,
+    ...(isProxiedMediaRequest(url, headers) ? { __gustTimeoutMs: GUST_MEDIA_TIMEOUT_MS } : {})
+  });
   const r = await (signal
     ? Promise.race([reqPromise, new Promise((_, rj) => signal.addEventListener('abort', () => rj(new DOMException('Aborted', 'AbortError')), { once: true }))])
     : reqPromise);
@@ -17734,7 +18088,10 @@ window.XMLHttpRequest = function() {
     setReady(1);
     try {
       requestController = new AbortController();
-      const r = await req(url, { method, headers: reqH, body, mode: 'cors', frameUrl: fakeLoc.href, signal: requestController.signal }); status = r.s || 200; respH = r.h || {};
+      const r = await req(url, {
+        method, headers: reqH, body, mode: 'cors', frameUrl: fakeLoc.href, signal: requestController.signal,
+        ...(isProxiedMediaRequest(url, reqH) ? { __gustTimeoutMs: GUST_MEDIA_TIMEOUT_MS } : {})
+      }); status = r.s || 200; respH = r.h || {};
       setReady(2); setReady(3);
       const arr = responseBytes(r);
       fire('progress', { lengthComputable: true, loaded: arr.length, total: arr.length });
@@ -17760,14 +18117,14 @@ let pendingLoadCount = 0;
 const MAX_CONCURRENT_MEDIA = 24;
 const mediaSlotWaiters = new Set();
 
-function acquireMediaSlot(state) {
+function acquireMediaSlot(state, isPriority = false) {
   if (state.cancel) return Promise.resolve(false);
   if (pendingLoadCount < MAX_CONCURRENT_MEDIA) {
     pendingLoadCount++;
     return Promise.resolve(true);
   }
   return new Promise(resolve => {
-    const waiter = { state, resolve };
+    const waiter = { state, resolve, priority: isPriority ? 0 : 1 };
     mediaSlotWaiters.add(waiter);
     state.cancelWait = () => {
       if (!mediaSlotWaiters.delete(waiter)) return;
@@ -17780,7 +18137,12 @@ function acquireMediaSlot(state) {
 function releaseMediaSlot() {
   pendingLoadCount--;
   while (mediaSlotWaiters.size) {
-    const waiter = mediaSlotWaiters.values().next().value;
+    let waiter = null;
+    for (const candidate of mediaSlotWaiters) {
+      if (!waiter || candidate.priority < waiter.priority) waiter = candidate;
+      if (waiter.priority === 0) break;
+    }
+    if (!waiter) return;
     mediaSlotWaiters.delete(waiter);
     waiter.state.cancelWait = null;
     if (waiter.state.cancel) {
@@ -17814,27 +18176,31 @@ el.setAttribute('data-real-' + attr, absUrl);
 if (loadingEls.has(el)) {
   const previousState = loadingEls.get(el);
   previousState.cancel = true;
+  previousState.controller.abort();
   if (previousState.cancelWait) previousState.cancelWait();
 }
-const state = { cancel: false, cancelWait: null };
+const state = { cancel: false, cancelWait: null, controller: new AbortController() };
 loadingEls.set(el, state);
 registerPendingImage(absUrl, el);
 
 loadMedia();
-// Every element with this src calls its own loadMedia — fetchBlob() below
-// already dedupes concurrent fetches of the same URL (one network request,
-// shared promise), so each duplicate element (same avatar/icon used twice
-// on a page) still gets the resolved blob applied to itself. Gating on
+// Every element with this src calls its own loadMedia — fetchBlob() dedupes
+// image fetches, so duplicate elements (the same avatar/icon used twice on
+// a page) still get the resolved blob applied to each one. Gating on
 // "is this URL already loading" here (as a prior version did) meant only
 // the first of several identical <img> tags ever got its blob set — every
 // duplicate silently kept its original https src forever.
 async function loadMedia() {
-  if (!await acquireMediaSlot(state)) {
+  const tag = el.tagName;
+  const isVideoResource = attr !== 'poster' && (
+    tag === 'VIDEO' || tag === 'AUDIO' ||
+    (tag === 'SOURCE' && /^(VIDEO|AUDIO)$/.test(el.parentElement?.tagName || ''))
+  );
+  if (!await acquireMediaSlot(state, isVideoResource)) {
     if (loadingEls.get(el) === state) loadingEls.delete(el);
     return;
   }
   try {
-    const tag = el.tagName;
     let mediaAccept = 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8';
     if (attr !== 'poster') {
       if (tag === 'VIDEO' || (tag === 'SOURCE' && el.parentElement?.tagName === 'VIDEO')) {
@@ -17848,8 +18214,10 @@ async function loadMedia() {
     let burl = '';
     for (let attempt = 0; attempt < 3; attempt++) {
       if (state.cancel || el.getAttribute('data-blob-' + attr)) return;
-      try { burl = await fetchBlob(absUrl, undefined, mediaAccept); }
-      catch (e) { if (attempt === 2) burl = ''; }
+      try {
+        burl = await fetchBlob(absUrl, undefined, mediaAccept, isVideoResource ? GUST_MEDIA_TIMEOUT_MS : undefined, isVideoResource ? state.controller.signal : undefined);
+      }
+      catch (e) { if (state.cancel) return; if (attempt === 2) burl = ''; }
       if (burl || attempt === 2) break;
       await new Promise(r => setTimeout(r, attempt === 0 ? 300 : 1200));
     }
@@ -18141,7 +18509,7 @@ if (_iframeSrcDesc && _iframeSrcDesc.set) {
 // hand the <link> a blob: URL so it still loads and fires onload.
 let _linkHrefDesc = Object.getOwnPropertyDescriptor(HTMLLinkElement.prototype, 'href');
 function _proxyStylesheetLink(el, absUrl) {
-  req(absUrl).then(async r => {
+  req(absUrl, { __gustTimeoutMs: 12000 }).then(async r => {
     let css = new TextDecoder().decode(responseBytes(r));
     css = await rewriteCss(css, absUrl);
     const blobUrl = URL.createObjectURL(new Blob([css], { type: 'text/css;charset=utf-8' }));
@@ -18173,44 +18541,47 @@ async function rewriteCss(css, base, _depth) {
   if ((_depth || 0) > 4) return css;
   const importRe = /@import\\s+(?:url\\()?['"]?([^'")\\s;]+)['"]?\\)?[^;]*;/gi;
   const importMatches = [...css.matchAll(importRe)];
-  for (const im of importMatches) {
+  const importedStyles = await Promise.all(importMatches.map(async im => {
     try {
       const importUrl = resolve(im[1], base);
-      const r = await req(importUrl);
+      const r = await req(importUrl, { __gustTimeoutMs: 8000 });
       if (r.b || r.d) {
         const arr = responseBytes(r);
         let importCss = new TextDecoder().decode(arr);
         importCss = await rewriteCss(importCss, importUrl, (_depth || 0) + 1);
-        css = css.replace(im[0], importCss);
+        return [im[0], importCss];
       }
     } catch { }
+    return null;
+  }));
+  for (const imported of importedStyles) {
+    if (imported) css = css.replace(imported[0], imported[1]);
   }
   const regex = /url\\(\\s*(['"]?)([^'"\\)]+)\\1\\s*\\)/gi;
   const result_seen = new Set();
-  let result = css;
-  for (const m of [...css.matchAll(regex)]) {
-    if (/^(data:|blob:|#)/i.test(m[2]) || result_seen.has(m[0])) continue;
+  const replacements = new Map();
+  await Promise.all([...css.matchAll(regex)].map(async m => {
+    if (/^(data:|blob:|#)/i.test(m[2]) || result_seen.has(m[0])) return;
     result_seen.add(m[0]);
     const absUrl = resolve(m[2], base);
     const ext = absUrl.split('?')[0].split('.').pop().toLowerCase();
     const isFont = /woff2?|ttf|otf|eot/.test(ext);
     try {
       if (isFont) {
-       
-        const r = await req(absUrl);
+        const r = await req(absUrl, { __gustTimeoutMs: 5000 });
         if (r.b || r.d) {
           const fontMime = ext === 'woff2' ? 'font/woff2' : ext === 'woff' ? 'font/woff' : ext === 'ttf' ? 'font/ttf' : ext === 'otf' ? 'font/otf' : 'font/woff2';
-          result = result.split(m[0]).join('url("data:' + fontMime + ';base64,' + Base64.encode(responseBytes(r)) + '")');
+          replacements.set(m[0], 'url("data:' + fontMime + ';base64,' + Base64.encode(responseBytes(r)) + '")');
         } else {
-          result = result.split(m[0]).join('url("' + absUrl + '")');
+          replacements.set(m[0], 'url("' + absUrl + '")');
         }
       } else {
-        const _blobUrl = await fetchBlob(absUrl);
-        result = result.split(m[0]).join('url("' + _blobUrl + '")');
+        const _blobUrl = await fetchBlob(absUrl, undefined, undefined, 5000);
+        replacements.set(m[0], 'url("' + _blobUrl + '")');
       }
-    } catch { try { result = result.split(m[0]).join('url("' + absUrl + '")'); } catch {} }
-  }
-  return result;
+    } catch { replacements.set(m[0], 'url("' + absUrl + '")'); }
+  }));
+  return replacements.size ? css.replace(regex, full => replacements.get(full) || full) : css;
 }
 const cssPropList = ['background', 'backgroundImage', 'listStyleImage', 'borderImage', 'maskImage', 'content', 'cursor'];
 const styleProto = CSSStyleDeclaration.prototype;
@@ -18947,9 +19318,7 @@ if (OrigSharedWorker) {
     };
     const p = /^(data:|blob:)/i.test(absUrl)
       ? _fetch.call(window, absUrl).then(r => r.arrayBuffer()).then(buf => {
-          const arr = new Uint8Array(buf); let bin = '';
-          for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
-          return { d: Base64.encode(bin) };
+          return { d: Base64.encode(new Uint8Array(buf)) };
         })
       : req(absUrl);
     p.then(r => {
@@ -18986,7 +19355,29 @@ if (WEBRTC_BLOCK) {
   } catch(e) {}
 }
 
-['log', 'warn', 'error', 'info', 'debug'].forEach(m => { const orig = console[m]; console[m] = function(...args) { orig.apply(console, args); try { parent.postMessage({ t: 'c', m, a: args.slice(0, 3).map(a => { try { if (a instanceof Error || (a && typeof a === 'object' && typeof a.stack === 'string' && 'message' in a)) { return ((a.name || 'Error') + ': ' + (a.message || '') + (a.stack ? ' | ' + String(a.stack).replace(/\s+/g, ' ') : '')).slice(0, 400); } return typeof a === 'object' ? JSON.stringify(a).slice(0, 200) : String(a).slice(0, 200); } catch { return '[Object]'; } }) }, '*'); } catch {} }; });
+['log', 'warn', 'error', 'info', 'debug'].forEach(m => { const orig = console[m]; console[m] = function(...args) {
+  const isRoutineMediaAbort = m === 'warn' && args.some(arg => {
+    const message = typeof arg === 'string' ? arg : (arg && arg.name === 'AbortError' ? arg.message : '');
+    return String(message || '').includes('The fetching process for the media resource was aborted by the user agent');
+  });
+  const isKnownMissingI18nWarning = m === 'warn' && args.map(arg => {
+    if (typeof arg === 'string') return arg;
+    try { return JSON.stringify(arg); } catch { return ''; }
+  }).join(' ').includes('[i18n] missing key ["en"] Webapp Close_button Close_button');
+  if (isRoutineMediaAbort || isKnownMissingI18nWarning) return;
+  orig.apply(console, args);
+  try {
+    const formattedArgs = args.map(a => {
+      try {
+        if (a instanceof Error || (a && typeof a === 'object' && typeof a.stack === 'string' && 'message' in a)) {
+          return (a.name || 'Error') + ': ' + (a.message || '') + (a.stack ? ' | ' + String(a.stack).replace(/\s+/g, ' ') : '');
+        }
+        return typeof a === 'object' ? JSON.stringify(a) : String(a);
+      } catch { return '[Object]'; }
+    });
+    parent.postMessage({ t: 'c', m, a: formattedArgs }, '*');
+  } catch {}
+}; });
 window.addEventListener('error', e => parent.postMessage({ t: 'c', m: 'error', a: ['[Error] ' + (e.message || '')] }, '*'));
 window.addEventListener('unhandledrejection', e => parent.postMessage({ t: 'c', m: 'error', a: ['[Promise] ' + (e.reason?.message || e.reason || '')] }, '*'));
 
@@ -19293,35 +19684,37 @@ try { document.querySelectorAll('input, textarea').forEach(el => el.spellcheck =
 
     entry.promise = _swFetchText(scriptURL).then(function(src){
       // importScripts must act synchronous, but our proxy fetch is async.
-      // Replay trick: an unfetched import throws a sentinel, we fetch it and
-      // rerun from the top with all known imports prepended (shared scope).
-      // ponytail: imports run before the body, not exactly at the call site —
-      // fine for the top-of-file importScripts(workbox) pattern.
+      // Collect missing imports during evaluation so script-level try/catch
+      // blocks cannot mistake the proxy's fetch/replay signal for a real failure.
       const fetched = {}; const order = [];
       function attempt(n){
         if (n > 25) throw new Error('SW importScripts limit exceeded');
+        const missing = new Set();
         const impShim = function(){
           for (let a = 0; a < arguments.length; a++) {
             const u = resolve(String(arguments[a]));
-            if (fetched[u] == null) throw { __gustImport: u };
+            if (fetched[u] == null) missing.add(u);
           }
         };
         scopeSelf.importScripts = impShim;
         const body = order.map(function(u){ return fetched[u]; }).join('\\n;\\n');
+        let runError = null;
         try {
           const runner = new Function('self', 'globalThis', 'window', 'document', 'importScripts', 'caches', 'clients', 'registration', 'skipWaiting', 'fetch', 'location', 'origin',
-            body + '\\n;\\n' + src);
+            'with (self) { return eval(' + JSON.stringify(body + '\\n;\\n' + src) + '); }');
           runner.call(scopeSelf, scopeSelf, scopeSelf, undefined, undefined, impShim, window.caches, scopeSelf.clients, reg, scopeSelf.skipWaiting, scopeSelf.fetch, scopeSelf.location, ORIGIN);
         } catch(err) {
-          if (err && err.__gustImport) {
-            return _swFetchText(err.__gustImport).then(function(s2){
-              fetched[err.__gustImport] = s2;
-              order.push(err.__gustImport);
-              return attempt(n + 1);
-            });
-          }
-          throw err;
+          runError = err;
         }
+        if (missing.size) {
+          return Promise.all(Array.from(missing, function(u){
+            return _swFetchText(u).then(function(s2){
+              fetched[u] = s2;
+              order.push(u);
+            });
+          })).then(function(){ return attempt(n + 1); });
+        }
+        if (runError) throw runError;
         return null;
       }
       return Promise.resolve(attempt(0));
@@ -19375,10 +19768,7 @@ parent.postMessage({ t: 'ready' }, '*');
                 if (shouldSkip(iu)) return null;
                 let ir;
                 try {
-                    ir = await Promise.race([
-                        queueFetch(iu, signal ? { signal } : {}, PRIORITY.html),
-                        new Promise((_, rj) => setTimeout(() => rj(new Error('iframe fetch timeout')), 12000))
-                    ]);
+                    ir = await queueFetchWithTimeout(iu, signal ? { signal } : {}, PRIORITY.html, 12000);
                 } catch (e) { return null; }
                 const mime = (ir.mime || '').toLowerCase();
                 const html = (ir.buf && ir.buf.byteLength) ? new TextDecoder('utf-8').decode(new Uint8Array(ir.buf)) : '';
@@ -19663,7 +20053,10 @@ parent.postMessage({ t: 'ready' }, '*');
                         url,
                         opts
                     } = d;
-                    const priority = (opts?.method === 'POST') ? PRIORITY.html : getPriority(url, opts?.headers?.['Accept'] || opts?.headers?.['accept']);
+                    const priority = getPriority(url, opts?.headers?.['Accept'] || opts?.headers?.['accept'], opts?.headers);
+                    const requestTimeoutMs = Number.isFinite(opts?.__timeoutMs)
+                        ? Math.max(1, Math.min(120000, opts.__timeoutMs))
+                        : null;
                     const msgTabId = fromPageFrame ? frameTabId : activeTabId;
                     if (closedTabIds.has(msgTabId)) return;
                     const msgSignal = tabRequestControllers.get(msgTabId)?.signal || tabAbortControllers.get(msgTabId)?.signal || abortCtrl?.signal;
@@ -19681,6 +20074,7 @@ parent.postMessage({ t: 'ready' }, '*');
                             body: opts?.body,
                             mode: opts?.mode,
                             frameUrl: opts?.frameUrl,
+                            ...(requestTimeoutMs ? { __timeoutMs: requestTimeoutMs } : {}),
                             tabId: msgTabId,
                             __pageFetch: opts?.__pageFetch === true,
                             signal: requestController.signal
@@ -19748,12 +20142,16 @@ parent.postMessage({ t: 'ready' }, '*');
                         if (r.status < 200 || r.status >= 300) { _replyTo?.postMessage({ t: 'r', i, k: requestKey, e: 'HTTP ' + r.status }, '*'); return; }
                         if (r.skipped || !r.buf || !r.buf.byteLength) { _replyTo?.postMessage({ t: 'r', i, k: requestKey, e: 'empty' }, '*'); return; }
                         let jsText = new TextDecoder('utf-8').decode(new Uint8Array(r.buf));
-                        try { if (window.__gustRewriteJs) jsText = window.__gustRewriteJs(jsText); } catch (e) {}
+                        try {
+                            if (typeof window.__gustRewriteJsAsync === 'function') {
+                                jsText = await window.__gustRewriteJsAsync(jsText);
+                            } else if (window.__gustRewriteJs) {
+                                jsText = window.__gustRewriteJs(jsText);
+                            }
+                        } catch (e) {}
                         if (requestController.signal.aborted) return;
                         const bytes = new TextEncoder().encode(jsText);
-                        let bin = ''; const CH = 32768;
-                        for (let j = 0; j < bytes.length; j += CH) bin += String.fromCharCode.apply(null, bytes.subarray(j, j + CH));
-                        const dataUrl = 'data:text/javascript;charset=utf-8;base64,' + Base64.encode(bin);
+                        const dataUrl = 'data:text/javascript;charset=utf-8;base64,' + Base64.encode(bytes);
                         log(`<i class="fas fa-code" style="color:#a78bfa"></i> dyn-js ${url.slice(0, 40)} (${(bytes.length / 1024).toFixed(0)}K)`, "ok");
                         _replyTo?.postMessage({ t: 'r', i, k: requestKey, d: dataUrl }, '*');
                     } catch (e) {
@@ -19814,7 +20212,12 @@ parent.postMessage({ t: 'ready' }, '*');
                 }
                 if (d.t === "stream") {
                     const msgTabId = fromPageFrame ? frameTabId : activeTabId;
-                    handleStreamFetch(d.i, d.url, d.opts, tabRequestControllers.get(msgTabId)?.signal || tabAbortControllers.get(msgTabId)?.signal || abortCtrl?.signal);
+                    handleStreamFetch(d.i, d.url, d.opts, tabRequestControllers.get(msgTabId)?.signal || tabAbortControllers.get(msgTabId)?.signal || abortCtrl?.signal, msgTabId);
+                    return;
+                }
+                if (d.t === "streamCancel") {
+                    const msgTabId = fromPageFrame ? frameTabId : activeTabId;
+                    streamFetchControllers.get(`${msgTabId}:${d.i}`)?.abort();
                     return;
                 }
                 if (d.t === "ws") {
@@ -19968,7 +20371,7 @@ parent.postMessage({ t: 'ready' }, '*');
                         info: "info"
                     }[d.m] || "";
                     // Escape page-controlled console output before it hits innerHTML in log()
-                    const _safeConsole = String((d.a || []).join(" ")).slice(0, 300)
+                    const _safeConsole = String((d.a || []).join(" "))
                         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                     log("[Page] " + _safeConsole, cls);
                 }
@@ -20112,11 +20515,7 @@ parent.postMessage({ t: 'ready' }, '*');
             // ── Build viewer HTML pages ────────────────────────────────────
             function makePdfViewer(buf, filename, origUrl) {
                 const arr = new Uint8Array(buf);
-                let bin = '';
-                const CHUNK = 32768;
-                for (let i = 0; i < arr.length; i += CHUNK)
-                    bin += String.fromCharCode.apply(null, arr.subarray(i, i + CHUNK));
-                const b64 = Base64.encode(bin);
+                const b64 = Base64.encode(arr);
                 const jB64      = JSON.stringify(b64);
                 const jFilename = JSON.stringify(filename);
 
@@ -20275,11 +20674,7 @@ _VIEWER_BASE_CSS +
 
             function makeImageViewer(buf, filename, mime) {
                 const arr = new Uint8Array(buf);
-                let bin = '';
-                const CHUNK = 32768;
-                for (let i = 0; i < arr.length; i += CHUNK)
-                    bin += String.fromCharCode.apply(null, arr.subarray(i, i + CHUNK));
-                const dataUri   = 'data:' + (mime || 'image/png') + ';base64,' + Base64.encode(bin);
+                const dataUri   = 'data:' + (mime || 'image/png') + ';base64,' + Base64.encode(arr);
                 const jDataUri  = JSON.stringify(dataUri);
                 const jFilename = JSON.stringify(filename);
                 const jMime     = JSON.stringify(mime || '');
@@ -20337,11 +20732,7 @@ _VIEWER_DL_JS +
 
             function makeVideoViewer(buf, filename, mime) {
                 const arr = new Uint8Array(buf);
-                let bin = '';
-                const CHUNK = 32768;
-                for (let i = 0; i < arr.length; i += CHUNK)
-                    bin += String.fromCharCode.apply(null, arr.subarray(i, i + CHUNK));
-                const dataUri   = 'data:' + (mime || 'video/mp4') + ';base64,' + Base64.encode(bin);
+                const dataUri   = 'data:' + (mime || 'video/mp4') + ';base64,' + Base64.encode(arr);
                 const jDataUri  = JSON.stringify(dataUri);
                 const jFilename = JSON.stringify(filename);
 
@@ -20366,11 +20757,7 @@ _VIEWER_DL_JS +
 
             function makeAudioViewer(buf, filename, mime) {
                 const arr = new Uint8Array(buf);
-                let bin = '';
-                const CHUNK = 32768;
-                for (let i = 0; i < arr.length; i += CHUNK)
-                    bin += String.fromCharCode.apply(null, arr.subarray(i, i + CHUNK));
-                const dataUri   = 'data:' + (mime || 'audio/mpeg') + ';base64,' + Base64.encode(bin);
+                const dataUri   = 'data:' + (mime || 'audio/mpeg') + ';base64,' + Base64.encode(arr);
                 const jDataUri  = JSON.stringify(dataUri);
                 const jFilename = JSON.stringify(filename);
                 const jMime     = JSON.stringify(mime || '');
@@ -20527,11 +20914,7 @@ _VIEWER_DL_JS +
                 const bytes = buf.byteLength;
                 const size = bytes > 1048576 ? (bytes/1048576).toFixed(1)+' MB' : bytes > 1024 ? (bytes/1024).toFixed(1)+' KB' : bytes+' B';
                 const arr = new Uint8Array(buf);
-                let bin = '';
-                const CHUNK = 32768;
-                for (let i = 0; i < arr.length; i += CHUNK)
-                    bin += String.fromCharCode.apply(null, arr.subarray(i, i + CHUNK));
-                const dataUri   = 'data:' + (mime || 'application/octet-stream') + ';base64,' + Base64.encode(bin);
+                const dataUri   = 'data:' + (mime || 'application/octet-stream') + ';base64,' + Base64.encode(arr);
                 const jDataUri  = JSON.stringify(dataUri);
                 const jFilename = JSON.stringify(filename);
                 const esc_mime  = (mime || 'application/octet-stream').replace(/</g,'&lt;');
@@ -20588,6 +20971,7 @@ _VIEWER_DL_JS +
                 _blobLoadPending = true;
                 ensureTabRequestController(initiatorTabId);
                 frameTabId = initiatorTabId;
+                pendingFrameLoads.set(initiatorTabId, blobUrl);
                 frame.src = blobUrl;
                 frame.onload = () => {
                     const loadedTab = tabs.find(t => t.id === initiatorTabId);
@@ -20625,6 +21009,9 @@ _VIEWER_DL_JS +
                 if (!url) {
                     log("Invalid URL", "err");
                     return;
+                }
+                if (activeTabId === initiatorTabId && !/^https?:/i.test(url)) {
+                    pendingFrameLoads.delete(initiatorTabId);
                 }
                 // chrome-extension:// pages live in GUST's IndexedDB, never on the
                 // network — routing one to WISP fails with "Unsupported protocol"
@@ -20828,6 +21215,7 @@ _VIEWER_DL_JS +
                     cachedHits = 0;
                     streamCount = 0;
                     inFlight.clear();
+                    pendingFrameLoads.set(initiatorTabId, null);
                     setStatus("active", "Loading...");
 
                     if (push) {
@@ -20882,6 +21270,11 @@ _VIEWER_DL_JS +
 
                     const r = await queueFetch(url, opts, PRIORITY.html);
                     if (activeTabId !== initiatorTabId) return;
+                    if (r.status !== 204 && r.status !== 205 && (!r.buf || r.buf.byteLength === 0)) {
+                        const emptyResponseError = new Error(`Empty document response (HTTP ${r.status || 0})`);
+                        emptyResponseError.status = r.status;
+                        throw emptyResponseError;
+                    }
 
                     // If the server redirected us, update url to the final landing URL.
                     // This keeps the URL bar, <base href>, and makeProxyScript(BASE) correct.
@@ -21218,10 +21611,10 @@ _VIEWER_DL_JS +
                                 const isImg = /^(avif|bmp|gif|ico|jpe?g|png|svg|webp)$/.test(ext);
                                 if (isFont || isImg) {
                                     try {
-                                        const r = await queueFetch(absUrl, {
+                                        const r = await queueFetchWithTimeout(absUrl, {
                                             signal: tabCtrl.signal,
                                             ...(isImg ? { headers: { Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' } } : {})
-                                        }, isImg ? PRIORITY.image : PRIORITY.font);
+                                        }, isImg ? PRIORITY.image : PRIORITY.font, 5000);
                                         if (r.buf && r.buf.byteLength > 0) {
                                             const fontMime = ext === 'woff2' ? 'font/woff2'
                                                 : ext === 'woff' ? 'font/woff'
@@ -21230,10 +21623,7 @@ _VIEWER_DL_JS +
                                                             : r.mime || 'font/woff2';
                                             const mime = isFont ? fontMime : (r.mime || 'image/png');
                                             const arr = new Uint8Array(r.buf);
-                                            let bin = '';
-                                            const chunk = 32768;
-                                            for (let j = 0; j < arr.length; j += chunk) bin += String.fromCharCode.apply(null, arr.subarray(j, j + chunk));
-                                            const dataUri = `data:${mime};base64,${Base64.encode(bin)}`;
+                                            const dataUri = `data:${mime};base64,${Base64.encode(arr)}`;
                                             replacements.set(m[0], `url("${dataUri}")`);
                                         } else {
                                             replacements.set(m[0], `url("${absUrl}")`);
@@ -21263,9 +21653,9 @@ _VIEWER_DL_JS +
                             if (!href || /^(data:|blob:)/i.test(href) || shouldSkip(href)) continue;
                             try {
                                 const cssUrl = new URL(href, url).href;
-                                const cssR = await queueFetch(cssUrl, {
+                                const cssR = await queueFetchWithTimeout(cssUrl, {
                                     signal: tabCtrl.signal
-                                }, PRIORITY.css);
+                                }, PRIORITY.css, 12000);
                                 if (activeTabId !== initiatorTabId) return;
                                 const _cssKb = (cssR.buf.byteLength / 1024).toFixed(1);
                                 if (!cssR.fromCache) log(`<i class="fas fa-palette" style="color:${cssR.status >= 400 ? 'var(--err)' : 'var(--tx2)'}"></i>CSS ${cssR.status || 200} · ${_cssKb}KB · ${cssUrl.replace(/^https?:\/\//, '').slice(0, 45)}`, cssR.status >= 400 ? "err" : "");
@@ -21275,7 +21665,7 @@ _VIEWER_DL_JS +
                                 const importedStyles = await Promise.all(importMatches.map(async im => {
                                     try {
                                         const importUrl = new URL(im[1], cssUrl).href;
-                                        const importR = await queueFetch(importUrl, { signal: tabCtrl.signal }, PRIORITY.css);
+                                        const importR = await queueFetchWithTimeout(importUrl, { signal: tabCtrl.signal }, PRIORITY.css, 8000);
                                         if (importR.status >= 400 || /html/i.test(importR.mime || '')) {
                                             return { match: im[0], css: '' };
                                         }
@@ -21324,14 +21714,11 @@ _VIEWER_DL_JS +
                                     const ext = absUrl.split('?')[0].split('.').pop().toLowerCase();
                                     const isFont = /woff2?|ttf|otf|eot/.test(ext);
                                     if (isFont) {
-                                        const r = await queueFetch(absUrl, { signal: tabCtrl.signal }, PRIORITY.font);
+                                        const r = await queueFetchWithTimeout(absUrl, { signal: tabCtrl.signal }, PRIORITY.font, 5000);
                                         if (r.buf && r.buf.byteLength > 0) {
                                             const fontMime = ext === 'woff2' ? 'font/woff2' : ext === 'woff' ? 'font/woff' : ext === 'ttf' ? 'font/ttf' : ext === 'otf' ? 'font/otf' : 'font/woff2';
                                             const arr = new Uint8Array(r.buf);
-                                            let bin = '';
-                                            const chunk = 32768;
-                                            for (let j = 0; j < arr.length; j += chunk) bin += String.fromCharCode.apply(null, arr.subarray(j, j + chunk));
-                                            result = result.split(m[0]).join(`url("data:${fontMime};base64,${Base64.encode(bin)}")`);
+                                            result = result.split(m[0]).join(`url("data:${fontMime};base64,${Base64.encode(arr)}")`);
                                         } else {
                                             result = result.split(m[0]).join(`url("${absUrl}")`);
                                         }
@@ -21541,6 +21928,7 @@ _VIEWER_DL_JS +
                         }
                         return rewriteLocationRefs(text);
                     }
+                    try { window.__gustRewriteJsAsync = rewriteJsTextAsync; } catch (e) {}
                     async function jsBufToDataUrl(buf, scriptUrl) {
                         if (buf.byteLength >= 16384) {
                             gustJsWorkerPool.init(rewriteLocationRefs);
@@ -21636,10 +22024,7 @@ _VIEWER_DL_JS +
                             _esmBlobCache.set(absUrl, null);   // in-progress → cycle back-edges resolve to real URL
                             let src;
                             try {
-                                const r = await Promise.race([
-                                    queueFetch(absUrl, { signal: tabCtrl.signal }, PRIORITY.js),
-                                    new Promise((_, rj) => setTimeout(() => rj(new Error('module fetch timeout')), 12000))
-                                ]);
+                                const r = await queueFetchWithTimeout(absUrl, { signal: tabCtrl.signal }, PRIORITY.js, 12000);
                                 if (r.status < 200 || r.status >= 300) throw new Error('HTTP ' + r.status);
                                 if (!r.buf || !r.buf.byteLength) throw new Error('empty');
                                 src = new TextDecoder('utf-8').decode(new Uint8Array(r.buf));
@@ -21731,19 +22116,11 @@ _VIEWER_DL_JS +
                     });
                     const _scriptFetchPool = _mapLimited(_criticalScriptUrls, _scriptConcurrency, async jsUrl => {
                         const deferred = _scriptFetchResolvers.get(jsUrl);
-                        let timer;
                         try {
-                            const response = await Promise.race([
-                                queueFetch(jsUrl, { signal: tabCtrl.signal }, PRIORITY.js),
-                                new Promise((_, reject) => {
-                                    timer = setTimeout(() => reject(new Error('script fetch timeout')), 12000);
-                                })
-                            ]);
+                            const response = await queueFetchWithTimeout(jsUrl, { signal: tabCtrl.signal }, PRIORITY.js, 12000);
                             deferred.resolve(response);
                         } catch (e) {
                             deferred.reject(e);
-                        } finally {
-                            clearTimeout(timer);
                         }
                     });
                     _scriptFetchPool.catch(() => {});
@@ -21822,7 +22199,7 @@ _VIEWER_DL_JS +
                             ? { Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8' }
                             : {};
                         try {
-                            await queueFetch(hintUrl, { signal: tabCtrl.signal, headers }, priority);
+                            await queueFetchWithTimeout(hintUrl, { signal: tabCtrl.signal, headers }, priority, 5000);
                         } catch (e) {
                             if (e.name !== 'AbortError') log("Preload err: " + e.message, "warn");
                         }
@@ -21954,6 +22331,7 @@ _VIEWER_DL_JS +
                     _blobLoadPending = true;
                     ensureTabRequestController(initiatorTabId);
                     frameTabId = initiatorTabId;
+                    pendingFrameLoads.set(initiatorTabId, newBlobUrl);
                     frame.src = newBlobUrl;
                     frame.onload = () => {
                         // Re-apply mute state after new content loads
@@ -22107,6 +22485,7 @@ _VIEWER_DL_JS +
                     // ─────────────────────────────────────────────────────────
 
                     log("Failed: " + e.message, "err");
+                    pendingFrameLoads.delete(initiatorTabId);
                     progressBar.classList.add("error");
                     hideOverlay();
                     setStatus("error", "Error");
@@ -22437,6 +22816,7 @@ _VIEWER_DL_JS +
                     abortCtrl.abort();
                     abortAllRequests();
                     closeAllSockets();
+                    pendingFrameLoads.delete(activeTabId);
                     hideOverlay();
                     setStatus("idle", "Stopped");
                     log("Stopped", "warn");
@@ -23258,6 +23638,8 @@ _VIEWER_DL_JS +
             };
             const ntGithubBtn = $("ntGithubBtn");
             if (ntGithubBtn) ntGithubBtn.onclick = () => window.open("https://github.com/nautilus-os/GUST", "_blank", "noopener,noreferrer");
+            const ntDiscordBtn = $("ntDiscordBtn");
+            if (ntDiscordBtn) ntDiscordBtn.onclick = () => window.open("https://discord.gg/Vvwf4rT5uF", "_blank", "noopener,noreferrer");
 
             ntWallpaperBtn.onclick = () => {
                 $("wallpaperUrlInput").value = "";
@@ -25168,6 +25550,14 @@ _VIEWER_DL_JS +
                     icon: '<i class="fab fa-github"></i>',
                     title: 'GitHub',
                     body: 'GUST is open source. Click to view the repository, report issues, or contribute.',
+                    pos: 'above',
+                    requiresNewTab: true
+                },
+                {
+                    target: '#ntDiscordBtn',
+                    icon: '<i class="fab fa-discord"></i>',
+                    title: 'Join the GUST Discord',
+                    body: 'Join the GUST community on Discord to chat with other users, get help, and stay up to date.',
                     pos: 'above',
                     requiresNewTab: true
                 },
@@ -30052,7 +30442,7 @@ _VIEWER_DL_JS +
                 const MIME = { js: 'application/javascript', mjs: 'application/javascript', css: 'text/css', html: 'text/html', htm: 'text/html', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp', ico: 'image/x-icon', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf' };
                 const mimeOf = p => MIME[(p.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
                 async function readBlobURL(id, path) { const b = await readFile(id, path); return b ? URL.createObjectURL(new Blob([b], { type: mimeOf(path) })) : null; }
-                async function readDataURL(id, path) { const b = await readFile(id, path); if (!b) return null; let bin = '', a = new Uint8Array(b), CH = 32768; for (let i = 0; i < a.length; i += CH) bin += String.fromCharCode.apply(null, a.subarray(i, i + CH)); return 'data:' + mimeOf(path) + ';base64,' + Base64.encode(a); }
+                async function readDataURL(id, path) { const b = await readFile(id, path); if (!b) return null; const a = new Uint8Array(b); return 'data:' + mimeOf(path) + ';base64,' + Base64.encode(a); }
 
                 // ── manifest helpers ────────────────────────────────────────────
                 const mv = m => Number(m.manifest_version) || 2;
