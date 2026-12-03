@@ -9943,9 +9943,17 @@ class WispWebSocket extends EventTarget {
     
     //parse the wsproxy url
     let url_split = this.url.split("/");
-    let wsproxy_path = url_split.pop().split(":");
-    this.host = wsproxy_path[0];
-    this.port = parseInt(wsproxy_path[1]);
+    let wsproxy_target = url_split.pop() || "";
+    let port_separator = wsproxy_target.lastIndexOf(":");
+    let port_text = wsproxy_target.slice(port_separator + 1);
+    this.host = wsproxy_target.slice(0, port_separator);
+    if (this.host.startsWith("[") && this.host.endsWith("]")) {
+      this.host = this.host.slice(1, -1);
+    }
+    this.port = Number(port_text);
+    if (port_separator <= 0 || !/^\d+$/.test(port_text) || this.port < 1 || this.port > 65535) {
+      throw new SyntaxError("invalid WISP target address");
+    }
     this.real_url = url_split.join("/") + "/";
 
     this.init_connection();
@@ -10718,6 +10726,7 @@ Several C libraries are used, and their licenses are listed below:
     this.onclose = () => {};
 
     this.connected = false;
+    this.closed = false;
     this.recv_loop = null;
     this.http_handle = null;
     this.recv_buffer = [];
@@ -10728,31 +10737,50 @@ Several C libraries are used, and their licenses are listed below:
       this.connect();
     }
     catch (e) {
-      this.cleanup(true);
+      this.cleanup();
       throw e;
     }
   }
 
   connect() {
     let data_callback = () => {};
-    let headers_callback = () => {};
+    let response_status = 0;
+    let response_header_buffer = "";
+    const response_header_decoder = new TextDecoder();
+    let headers_callback = (header_chunk) => {
+      response_header_buffer += response_header_decoder.decode(header_chunk, { stream: true });
+      const status_lines = response_header_buffer.match(/(?:^|\r?\n)HTTP\/\S+\s+(\d{3})/gi);
+      if (status_lines?.length) {
+        const status_match = status_lines[status_lines.length - 1].match(/HTTP\/\S+\s+(\d{3})/i);
+        if (status_match) response_status = Number(status_match[1]);
+      }
+      if (/\r?\n\r?\n/.test(response_header_buffer)) response_header_buffer = "";
+      else if (response_header_buffer.length > 65536) response_header_buffer = "";
+    };
     let finish_callback = (error) => {
       if (error === 0) {
+        if (response_status && response_status !== 101) {
+          this.cleanup(`WebSocket handshake returned HTTP ${response_status}`);
+          return;
+        }
         this.connected = true;
         this.recv_loop = setInterval(() => {
           let data = this.recv();
           if (data !== null) this.onmessage(data);
-        }, 0);
+        }, 4);
         this.onopen();
       }
       else {
-        this.cleanup(error);
+        const detail = response_status && response_status !== 101
+          ? `WebSocket handshake returned HTTP ${response_status} (${get_error_str(error)})`
+          : error;
+        this.cleanup(detail);
       }
     };
     let request_options = {
       headers: this.options.headers || {}
     };
-    if (this.protocols) {
+    if (this.protocols && this.protocols.length) {
       if (typeof this.protocols === "string")
         this.protocols = [this.protocols];
       request_options.headers["Sec-Websocket-Protocol"] = this.protocols.join(", ");
@@ -10814,8 +10842,8 @@ Several C libraries are used, and their licenses are listed below:
   }
 
   cleanup(error=0) {
-    if (!this.connected)
-      return;
+    if (this.closed) return;
+    this.closed = true;
     if (this.recv_loop) 
       clearInterval(this.recv_loop);
     
@@ -10823,7 +10851,10 @@ Several C libraries are used, and their licenses are listed below:
     this.connected = false;
 
     if (error) {
-      error_msg(`Websocket "${this.url}" encountered error code ${error}: ${get_error_str(error)}`);
+      const detail = Number.isFinite(error)
+        ? `error code ${error}: ${get_error_str(error)}`
+        : String(error);
+      error_msg(`Websocket "${this.url}" ${detail}`);
       this.onerror(error);
     }
     else {
@@ -10894,6 +10925,8 @@ class FakeWebSocket extends EventTarget {
     this.socket.onerror = (error) => {
       this.status = this.CLOSED;
       let error_event = new Event("error");
+      error_event.code = Number.isFinite(error) ? error : 0;
+      error_event.message = error_event.code ? get_error_str(error_event.code) : String(error || "");
       this.dispatchEvent(error_event);
       this.onerror(error_event);
     }
@@ -11430,7 +11463,6 @@ window._libcurlReady = true;
                 lastWorkingWisp = url;
             }
             // WebSocket handshake speed alone does not establish that a relay can
-            // proxy page assets; use Vertx's known working relay unless pinned.
             const DEFAULT_WISP = "wss://wisp.freewisp.org/";
             const LEGACY_DEFAULT_WISPS = new Set(["wss://freewisp.org/", "wss://wisp.mercurywork.shop/"]);
             let WISP = (function () {
@@ -13516,6 +13548,7 @@ window._libcurlReady = true;
 
             let wsSeq = 0;
             const wsMap = new Map();
+            const wsConnectStates = new Map();
 
             let MAX_CONCURRENT = (function () { try { return parseInt(ls.getItem('gust:idlethreads:v1'), 10) || 10; } catch { return 10; } })();
             let MAX_CONCURRENT_ACTIVE = (function () { try { return parseInt(ls.getItem('gust:activethreads:v1'), 10) || 10; } catch { return 10; } })();
@@ -16306,7 +16339,7 @@ window._libcurlReady = true;
                         reject(timeoutError);
                     }, Math.max(1, timeoutMs));
                 });
-                const requestPromise = queueFetch(url, { ...opts, signal: controller.signal }, priority);
+                const requestPromise = queueFetch(url, { ...opts, signal: controller.signal, __timeoutMs: timeoutMs }, priority);
                 const promises = abortPromise
                     ? [requestPromise, timeoutPromise, abortPromise]
                     : [requestPromise, timeoutPromise];
@@ -16563,16 +16596,9 @@ window._libcurlReady = true;
                 } catch (curlErr) {
                     const msg = (curlErr.message || '').toLowerCase();
                     const isAborted = curlErr.name === 'AbortError' || (opts.signal?.aborted);
-                    // Expanded kill-pattern list — catches Lightspeed mid-stream resets,
-                    // RST packets, TLS termination, and generic WebSocket drops
-                    const isWispDrop = !isAborted && (
-                        msg.includes('aborted') || msg.includes('operation') ||
-                        msg.includes('network') || msg.includes('wisp') ||
-                        msg.includes('socket') || msg.includes('closed') ||
-                        msg.includes('reset') || msg.includes('interrupted') ||
-                        msg.includes('connection') || msg.includes('failed') ||
-                        msg.includes('error') || msg.includes('tls') ||
-                        msg.includes('ssl') || msg.includes('eof')
+                    const isHttpStatusError = /^(?:http\s+)?response code said error\b/.test(msg);
+                    const isWispDrop = !isAborted && !isHttpStatusError && (
+                        /could not connect|failed to connect|connection (?:reset|closed|timed out|refused)|network (?:error|changed)|socket (?:closed|error|hang up)|operation timed out|timeout was reached|timed out|tls handshake|ssl connect|empty reply from server|server returned nothing|stream error|partial file|incomplete transfer|wisp.*(?:closed|error|failed)/.test(msg)
                     );
                     if (isWispDrop) {
                         log('WISP connection lost, reconnecting...', 'warn');
@@ -16830,11 +16856,22 @@ window._libcurlReady = true;
                 const requestTimeoutMs = Number.isFinite(opts.__timeoutMs)
                     ? Math.max(1, Math.min(120000, opts.__timeoutMs))
                     : FETCH_TIMEOUT_MS;
+                const method = String(opts.method || 'GET').toUpperCase();
+                let hasAlternateWisp = false;
+                try {
+                    const host = new URL(url).hostname;
+                    const fallbackWisp = ls.getItem('gust:fallback:wisp') || DEFAULT_FALLBACK_WISP;
+                    hasAlternateWisp = rankPoolCandidates(host, WISP).length > 0 ||
+                        (fallbackWisp && fallbackWisp !== WISP);
+                } catch {}
+                const initialAttemptTimeoutMs = hasAlternateWisp && (method === 'GET' || method === 'HEAD')
+                    ? Math.max(1, Math.floor(requestTimeoutMs / 2))
+                    : requestTimeoutMs;
                 let r;
                 let transferError = null;
                 let transferKind = '';
                 try {
-                    r = await doFetch(url, opts);
+                    r = await doFetch(url, { ...opts, __timeoutMs: initialAttemptTimeoutMs });
                 } catch (e) {
                     if (opts.signal?.aborted || e?.name === 'AbortError') throw e;
                     const message = (e.message || '').toLowerCase();
@@ -16911,47 +16948,163 @@ window._libcurlReady = true;
             }
 
             function closeAllSockets() {
+                for (const state of wsConnectStates.values()) {
+                    state.cancelled = true;
+                    state.resolveAttempt?.(false);
+                }
                 for (const ws of wsMap.values()) {
                     try {
                         ws.close(1000, "Navigation");
                     } catch { }
                 }
                 wsMap.clear();
+                wsConnectStates.clear();
             }
 
-            function handleWsOpen(id, url, protocols) {
-                try {
-                    const ws = new libcurl.WebSocket(url, protocols || undefined);
+            function handleWsOpen(id, url, protocols, origin) {
+                const wsShort = url.replace(/^wss?:\/\//, '').slice(0, 50);
+                let host = '';
+                try { host = new URL(url).hostname; } catch {}
+                const candidates = host ? rankPoolCandidates(host, WISP).slice(0, 2) : [];
+                const fallbackWisp = (() => { try { return ls.getItem('gust:fallback:wisp') || DEFAULT_FALLBACK_WISP; } catch { return DEFAULT_FALLBACK_WISP; } })();
+                if (fallbackWisp && fallbackWisp !== WISP && !candidates.includes(fallbackWisp) && candidates.length < 2) {
+                    candidates.push(fallbackWisp);
+                }
+                const state = { cancelled: false, connected: false, retrying: false, candidates, candidateIndex: 0, current: null, resolveAttempt: null, lastError: null };
+                wsConnectStates.set(id, state);
+
+                const postError = error => {
+                    if (state.cancelled) return;
+                    const message = error?.message || String(error || 'WebSocket connection failed');
+                    const detail = message ? ` (${escapeHtml(message)})` : error?.code ? ` (libcurl ${error.code})` : "";
+                    log(`<i class="fas fa-plug-circle-xmark" style="color:var(--err)"></i><span style="color:var(--err)">WS error:</span> ${wsShort}${detail}`, "err");
+                    frame.contentWindow?.postMessage({ t: "ws", i: id, a: "error", code: error?.code, message }, "*");
+                    if (wsConnectStates.get(id) === state) wsConnectStates.delete(id);
+                    if (wsMap.get(id) === state.current) wsMap.delete(id);
+                };
+                const wireSocket = (ws, viaWisp, attemptResolver) => {
+                    state.current = ws;
                     ws.binaryType = "arraybuffer";
                     wsMap.set(id, ws);
-                    const wsShort = url.replace(/^wss?:\/\//, '').slice(0, 50);
-                    log(`<i class="fas fa-plug" style="color:#c084fc"></i><span style="color:#c084fc">WS</span> ${wsShort}`, "stream");
                     ws.onopen = () => {
+                        if (state.cancelled) { try { ws.close(); } catch {} return; }
+                        state.connected = true;
+                        if (viaWisp) {
+                            const relayHost = viaWisp.replace(/^wss?:\/\//, '').split('/')[0];
+                            log(`<i class="fas fa-circle-check" style="color:var(--ok)"></i>WS recovered via <span style="font-family:var(--mono)">${escapeHtml(relayHost)}</span>`, "ok");
+                        }
+                        attemptResolver?.(true);
                         frame.contentWindow?.postMessage({ t: "ws", i: id, a: "open", protocol: ws.protocol }, "*");
                     };
                     ws.onmessage = async e => {
-                        if (!frame.contentWindow) return;
+                        if (!frame.contentWindow || state.cancelled) return;
                         if (typeof e.data === "string") {
                             frame.contentWindow.postMessage({ t: "ws", i: id, a: "message", d: e.data }, "*");
                         } else if (e.data instanceof ArrayBuffer) {
                             frame.contentWindow.postMessage({ t: "ws", i: id, a: "message", b64: 1, d: toB64(e.data) }, "*");
                         } else if (e.data instanceof Blob) {
                             const buf = await e.data.arrayBuffer();
-                            frame.contentWindow.postMessage({ t: "ws", i: id, a: "message", b64: 1, d: toB64(buf) }, "*");
+                            frame.contentWindow?.postMessage({ t: "ws", i: id, a: "message", b64: 1, d: toB64(buf) }, "*");
                         }
                     };
-                    ws.onerror = () => {
-                        log(`<i class="fas fa-plug-circle-xmark" style="color:var(--err)"></i><span style="color:var(--err)">WS error:</span> ${wsShort}`, "err");
-                        frame.contentWindow?.postMessage({ t: "ws", i: id, a: "error" }, "*");
+                    ws.onerror = error => {
+                        state.lastError = error;
+                        if (!state.connected) {
+                            if (attemptResolver) {
+                                if (host && /WebSocket handshake returned HTTP 403\b/.test(String(error?.message || error || ''))) {
+                                    markWispFailed(viaWisp, host);
+                                }
+                                attemptResolver(false);
+                                return;
+                            }
+                            if (!state.retrying && /WebSocket handshake returned HTTP 403\b/.test(String(error?.message || error || '')) && state.candidates.length) {
+                                state.retrying = true;
+                                if (host) markWispFailed(WISP, host);
+                                void retryWsOnAlternate(state, id, url, protocols, origin, wsShort, postError, wireSocket);
+                                return;
+                            }
+                        }
+                        postError(error);
                     };
                     ws.onclose = e => {
-                        frame.contentWindow?.postMessage({ t: "ws", i: id, a: "close", code: e.code, reason: e.reason, wasClean: e.wasClean }, "*");
-                        wsMap.delete(id);
+                        state.resolveAttempt?.(false);
+                        if (state.connected || (!state.retrying && !state.cancelled)) {
+                            frame.contentWindow?.postMessage({ t: "ws", i: id, a: "close", code: e.code, reason: e.reason, wasClean: e.wasClean }, "*");
+                        }
+                        if (wsMap.get(id) === ws) wsMap.delete(id);
+                        if (state.current === ws) state.current = null;
+                        if ((state.connected || state.cancelled || !state.retrying) && wsConnectStates.get(id) === state) {
+                            wsConnectStates.delete(id);
+                        }
                     };
-                } catch (e) {
-                    log(`<i class="fas fa-plug-circle-xmark" style="color:var(--err)"></i><span style="color:var(--err)">WS failed:</span> ${e.message}`, "err");
-                    frame.contentWindow?.postMessage({ t: "ws", i: id, a: "error", message: e.message }, "*");
+                };
+                try {
+                    const ws = new libcurl.WebSocket(url, protocols || undefined, {
+                        headers: origin ? { Origin: origin } : {}
+                    });
+                    wireSocket(ws, null, null);
+                    log(`<i class="fas fa-plug" style="color:#c084fc"></i><span style="color:#c084fc">WS</span> ${wsShort}`, "stream");
+                } catch (error) {
+                    postError(error);
                 }
+            }
+
+            async function retryWsOnAlternate(state, id, url, protocols, origin, wsShort, postError, wireSocket) {
+                while (!state.cancelled && state.candidateIndex < state.candidates.length) {
+                    const candidate = state.candidates[state.candidateIndex++];
+                    let connected = false;
+                    try {
+                        connected = await withWispSwapLock(async () => {
+                            _queueDispatchPaused = true;
+                            const previousWisp = WISP;
+                            let ws = null;
+                            try {
+                                if (!await waitForQueueQuiet() || state.cancelled) return false;
+                                await libcurl.load_wasm();
+                                WISP = candidate;
+                                libcurl.set_websocket(candidate);
+                                ws = new libcurl.WebSocket(url, protocols || undefined, {
+                                    headers: origin ? { Origin: origin } : {}
+                                });
+                                const opened = await new Promise(resolve => {
+                                    let finished = false;
+                                    const finish = value => {
+                                        if (finished) return;
+                                        finished = true;
+                                        clearTimeout(timeout);
+                                        if (state.resolveAttempt === finish) state.resolveAttempt = null;
+                                        resolve(value);
+                                    };
+                                    const timeout = setTimeout(() => {
+                                        state.lastError = new Error('Alternate WISP WebSocket handshake timed out');
+                                        finish(false);
+                                    }, 6000);
+                                    state.resolveAttempt = finish;
+                                    wireSocket(ws, candidate, finish);
+                                });
+                                if (!opened) {
+                                    state.lastError = state.lastError || new Error('Alternate WISP WebSocket handshake timed out');
+                                    try { ws.close(); } catch {}
+                                    if (wsMap.get(id) === ws) wsMap.delete(id);
+                                }
+                                return opened;
+                            } catch (error) {
+                                state.lastError = error;
+                                try { ws?.close(); } catch {}
+                                return false;
+                            } finally {
+                                WISP = previousWisp;
+                                try { await libcurl.load_wasm(); libcurl.set_websocket(previousWisp); } catch {}
+                                _queueDispatchPaused = false;
+                                runQueue();
+                            }
+                        });
+                    } catch (error) {
+                        state.lastError = error;
+                    }
+                    if (connected || state.cancelled) return;
+                }
+                if (!state.cancelled) postError(state.lastError || new Error(`WebSocket handshake rejected: ${wsShort}`));
             }
 
             function handleWsSend(id, data, isB64) {
@@ -16966,6 +17119,12 @@ window._libcurlReady = true;
             }
 
             function handleWsClose(id, code, reason) {
+                const state = wsConnectStates.get(id);
+                if (state) {
+                    state.cancelled = true;
+                    state.resolveAttempt?.(false);
+                    wsConnectStates.delete(id);
+                }
                 const ws = wsMap.get(id);
                 if (!ws) return;
                 try {
@@ -18044,7 +18203,7 @@ window.WebSocket = class extends EventTarget {
     this.binaryType = "blob";
     this._id = ++rid;
     wsClients.set(this._id, this);
-    parent.postMessage({ t: 'ws', a: 'open', i: this._id, url: this.url, protocols }, '*');
+    parent.postMessage({ t: 'ws', a: 'open', i: this._id, url: this.url, protocols, origin: fakeLoc.origin }, '*');
   }
   send(data) {
     if (this.readyState !== 1) return;
@@ -20221,7 +20380,7 @@ parent.postMessage({ t: 'ready' }, '*');
                     return;
                 }
                 if (d.t === "ws") {
-                    if (d.a === "open") handleWsOpen(d.i, d.url, d.protocols);
+                    if (d.a === "open") handleWsOpen(d.i, d.url, d.protocols, d.origin);
                     else if (d.a === "send") handleWsSend(d.i, d.d, d.b64);
                     else if (d.a === "close") handleWsClose(d.i, d.code, d.reason);
                     return;
