@@ -365,6 +365,18 @@
             pointer-events: none;
             flex-shrink: 0;
         }
+        .tab-link-drop-slot {
+            flex: 0 0 var(--link-slot-w, 110px);
+            width: var(--link-slot-w, 110px);
+            min-width: var(--link-slot-w, 110px);
+            max-width: var(--link-slot-w, 110px);
+            height: 38px;
+            border: 2px dotted var(--ac);
+            border-radius: var(--radius-md);
+            background: rgba(157, 229, 255, .06);
+            pointer-events: none;
+            flex-shrink: 0;
+        }
         /* .tab-drag-slot.slot-open { already full width — no animation needed since tabs are frozen } */
 
         /* Floating ghost that follows the cursor */
@@ -13495,6 +13507,83 @@ window._libcurlReady = true;
             const tabScrollLeft = $('tabScrollLeft');
             const tabScrollRight = $('tabScrollRight');
             const tabStripEl = $('tabStrip');
+
+            function hasLinkDragData(dataTransfer) {
+                return Array.from(dataTransfer?.types || []).some(type =>
+                    ['text/uri-list', 'text/html', 'text/x-moz-url', 'url'].includes(String(type).toLowerCase())
+                );
+            }
+
+            function getDroppedLinkUrl(dataTransfer) {
+                if (!dataTransfer) return '';
+                let rawUrl = '';
+                const uriList = dataTransfer.getData('text/uri-list');
+                if (uriList) {
+                    rawUrl = uriList.split(/\r?\n/).map(line => line.trim()).find(line => line && !line.startsWith('#')) || '';
+                }
+                if (!rawUrl) {
+                    const mozUrl = dataTransfer.getData('text/x-moz-url') || dataTransfer.getData('URL');
+                    if (mozUrl) rawUrl = mozUrl.split(/\r?\n/, 1)[0].trim();
+                }
+                if (!rawUrl) {
+                    const html = dataTransfer.getData('text/html');
+                    if (html) {
+                        try {
+                            rawUrl = new DOMParser().parseFromString(html, 'text/html').querySelector('a[href]')?.getAttribute('href') || '';
+                        } catch {}
+                    }
+                }
+                if (!rawUrl) {
+                    const plainText = dataTransfer.getData('text/plain').split(/\r?\n/, 1)[0].trim();
+                    if (/^https?:\/\//i.test(plainText)) rawUrl = plainText;
+                }
+                if (!rawUrl) return '';
+                try {
+                    const url = new URL(rawUrl, getActiveTab()?.url || pageUrl);
+                    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+                } catch {
+                    return '';
+                }
+            }
+
+            function clearLinkDropState() {
+                tabStripEl.querySelector('.tab-link-drop-slot')?.remove();
+            }
+
+            function showLinkDropSlot() {
+                const addBtn = document.getElementById('newTab');
+                if (!addBtn) return;
+                let slot = tabStripEl.querySelector('.tab-link-drop-slot');
+                if (!slot) {
+                    slot = document.createElement('div');
+                    slot.className = 'tab-link-drop-slot';
+                    slot.setAttribute('aria-hidden', 'true');
+                }
+                const tabEls = tabStripEl.querySelectorAll('.tab[data-tab-id]');
+                const lastTab = tabEls[tabEls.length - 1];
+                const width = lastTab ? Math.round(lastTab.getBoundingClientRect().width) : 110;
+                slot.style.setProperty('--link-slot-w', Math.max(100, Math.min(160, width)) + 'px');
+                if (slot.nextElementSibling !== addBtn) tabStripEl.insertBefore(slot, addBtn);
+            }
+
+            tabStripEl.addEventListener('dragover', e => {
+                if (!hasLinkDragData(e.dataTransfer)) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'link';
+                showLinkDropSlot();
+            });
+            tabStripEl.addEventListener('dragleave', e => {
+                if (!tabStripEl.contains(e.relatedTarget)) clearLinkDropState();
+            });
+            tabStripEl.addEventListener('drop', e => {
+                clearLinkDropState();
+                const url = getDroppedLinkUrl(e.dataTransfer);
+                if (!url) return;
+                e.preventDefault();
+                e.stopPropagation();
+                createTab(url);
+            });
+            window.addEventListener('dragend', clearLinkDropState);
 
             function updateTabScrollBtns() {
                 if (!tabStripEl) return;
