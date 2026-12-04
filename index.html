@@ -215,19 +215,6 @@
             scrollbar-width: none;
         }
 
-        .tab-link-drop-slot {
-            flex: 0 0 var(--link-slot-w, 110px);
-            width: var(--link-slot-w, 110px);
-            min-width: var(--link-slot-w, 110px);
-            max-width: var(--link-slot-w, 110px);
-            height: 38px;
-            border: 2px dotted var(--ac);
-            border-radius: var(--radius-md);
-            background: rgba(157, 229, 255, .06);
-            pointer-events: none;
-            flex-shrink: 0;
-        }
-
         .tab-strip::-webkit-scrollbar {
             display: none;
         }
@@ -3039,101 +3026,6 @@
             box-shadow: 0 12px 40px rgba(0, 0, 0, .55);
             width: 320px;
             overflow: hidden;
-        }
-
-        #historyList {
-            max-height: min(55vh, 360px);
-            overflow-y: auto;
-        }
-
-        #historyList .history-entry {
-            display: flex;
-            align-items: flex-start;
-            gap: 4px;
-            width: 100%;
-            padding: 3px 4px;
-            border-radius: 8px;
-            opacity: 0;
-            transform: translateY(6px);
-            transition: background .1s, transform .15s, opacity .15s;
-        }
-
-        #historyList .history-entry:hover,
-        #historyList .history-entry.expanded {
-            background: var(--surface2);
-        }
-
-        #historyList .history-entry-open {
-            display: flex;
-            align-items: flex-start;
-            gap: 8px;
-            flex: 1;
-            min-width: 0;
-            padding: 4px;
-            border: 0;
-            background: transparent;
-            color: var(--tx2);
-            font: inherit;
-            font-size: 12px;
-            text-align: left;
-            cursor: pointer;
-        }
-
-        #historyList .history-entry-icon {
-            width: 14px;
-            margin-top: 2px;
-            color: var(--tx3);
-            text-align: center;
-            flex-shrink: 0;
-        }
-
-        #historyList .history-entry-url {
-            flex: 1;
-            min-width: 0;
-            overflow: hidden;
-            color: var(--tx2);
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        #historyList .history-entry.expanded .history-entry-url {
-            overflow: visible;
-            overflow-wrap: anywhere;
-            text-overflow: clip;
-            white-space: normal;
-        }
-
-        #historyList .history-entry-time {
-            padding-top: 2px;
-            color: var(--tx3);
-            font-size: 10px;
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
-
-        #historyList .history-entry-expand {
-            width: 26px;
-            height: 26px;
-            padding: 0;
-            border: 0;
-            border-radius: 6px;
-            background: transparent;
-            color: var(--tx3);
-            cursor: pointer;
-            flex-shrink: 0;
-        }
-
-        #historyList .history-entry-expand:hover {
-            background: var(--bg3);
-            color: var(--tx);
-        }
-
-        #historyList .history-entry-expand i {
-            transition: transform .15s;
-        }
-
-        #historyList .history-entry.expanded .history-entry-expand i {
-            transform: rotate(180deg);
         }
 
         .site-info-header {
@@ -6967,7 +6859,7 @@
                     </div>
                 </div>
 
-                
+
                 <div class="newtab" id="settingsPage" style="display:none;">
                     <div class="nt-bg"
                         style="background: linear-gradient(135deg, #0d0f12 0%, #1a1f2e 50%, #0d0f12 100%);"></div>
@@ -11774,8 +11666,6 @@ window._libcurlReady = true;
                     return pinned || DEFAULT_WISP;
                 } catch { return DEFAULT_WISP; }
             })();
-            let _navWispGeneration = 0;
-            let _navWispBase = null;
             // Default fallback relay used when the primary WISP is unreachable
             // (e.g. the primary is down or blocking the client's network). The
             // fallback path is enabled by default but previously shipped with no
@@ -13023,7 +12913,7 @@ window._libcurlReady = true;
                 let removedQueued = false;
                 for (let i = 0; i < fetchQueue.length; i++) {
                     const job = fetchQueue[i];
-                    if ((closing && job.tabId === tabId) || job.opts?.signal?.aborted) {
+                    if (((closing || !!ctrl) && job.tabId === tabId) || job.opts?.signal?.aborted) {
                         job.opts?.signal?.removeEventListener('abort', job.abortListener);
                         job.rej(new DOMException('Aborted', 'AbortError'));
                         settlePendingRequest(job.navId);
@@ -13605,83 +13495,6 @@ window._libcurlReady = true;
             const tabScrollLeft = $('tabScrollLeft');
             const tabScrollRight = $('tabScrollRight');
             const tabStripEl = $('tabStrip');
-
-            function hasLinkDragData(dataTransfer) {
-                return Array.from(dataTransfer?.types || []).some(type =>
-                    ['text/uri-list', 'text/html', 'text/x-moz-url', 'url'].includes(String(type).toLowerCase())
-                );
-            }
-
-            function getDroppedLinkUrl(dataTransfer) {
-                if (!dataTransfer) return '';
-                let rawUrl = '';
-                const uriList = dataTransfer.getData('text/uri-list');
-                if (uriList) {
-                    rawUrl = uriList.split(/\r?\n/).map(line => line.trim()).find(line => line && !line.startsWith('#')) || '';
-                }
-                if (!rawUrl) {
-                    const mozUrl = dataTransfer.getData('text/x-moz-url') || dataTransfer.getData('URL');
-                    if (mozUrl) rawUrl = mozUrl.split(/\r?\n/, 1)[0].trim();
-                }
-                if (!rawUrl) {
-                    const html = dataTransfer.getData('text/html');
-                    if (html) {
-                        try {
-                            rawUrl = new DOMParser().parseFromString(html, 'text/html').querySelector('a[href]')?.getAttribute('href') || '';
-                        } catch {}
-                    }
-                }
-                if (!rawUrl) {
-                    const plainText = dataTransfer.getData('text/plain').split(/\r?\n/, 1)[0].trim();
-                    if (/^https?:\/\//i.test(plainText)) rawUrl = plainText;
-                }
-                if (!rawUrl) return '';
-                try {
-                    const url = new URL(rawUrl, getActiveTab()?.url || pageUrl);
-                    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
-                } catch {
-                    return '';
-                }
-            }
-
-            function clearLinkDropState() {
-                tabStripEl.querySelector('.tab-link-drop-slot')?.remove();
-            }
-
-            function showLinkDropSlot() {
-                const addBtn = document.getElementById('newTab');
-                if (!addBtn) return;
-                let slot = tabStripEl.querySelector('.tab-link-drop-slot');
-                if (!slot) {
-                    slot = document.createElement('div');
-                    slot.className = 'tab-link-drop-slot';
-                    slot.setAttribute('aria-hidden', 'true');
-                }
-                const tabEls = tabStripEl.querySelectorAll('.tab[data-tab-id]');
-                const lastTab = tabEls[tabEls.length - 1];
-                const width = lastTab ? Math.round(lastTab.getBoundingClientRect().width) : 110;
-                slot.style.setProperty('--link-slot-w', Math.max(100, Math.min(160, width)) + 'px');
-                if (slot.nextElementSibling !== addBtn) tabStripEl.insertBefore(slot, addBtn);
-            }
-
-            tabStripEl.addEventListener('dragover', e => {
-                if (!hasLinkDragData(e.dataTransfer)) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'link';
-                showLinkDropSlot();
-            });
-            tabStripEl.addEventListener('dragleave', e => {
-                if (!tabStripEl.contains(e.relatedTarget)) clearLinkDropState();
-            });
-            tabStripEl.addEventListener('drop', e => {
-                clearLinkDropState();
-                const url = getDroppedLinkUrl(e.dataTransfer);
-                if (!url) return;
-                e.preventDefault();
-                e.stopPropagation();
-                createTab(url);
-            });
-            window.addEventListener('dragend', clearLinkDropState);
 
             function updateTabScrollBtns() {
                 if (!tabStripEl) return;
@@ -14377,7 +14190,7 @@ window._libcurlReady = true;
                 updateBookmarksHeight();
             }
 
-            function getPriority(url, mime, headers, isProgrammaticRequest = false) {
+            function getPriority(url, mime, headers) {
                 if (mime?.includes('html')) return PRIORITY.html;
                 if (mime?.includes('css') || url.endsWith('.css')) return PRIORITY.css;
                 if (mime?.includes('javascript') || url.endsWith('.js')) return PRIORITY.js;
@@ -14391,7 +14204,6 @@ window._libcurlReady = true;
                 if (mime?.includes('json') || String(contentType).toLowerCase().includes('json') ||
                     /\.json$/.test(urlPath) || /(?:^|\/)(?:api|graphql|gql|rpc|v\d+)(?:\/|$)/.test(urlPath)) return PRIORITY.api;
                 if (mime?.includes('image') || /\.(png|jpe?g|gif|webp|svg|ico)$/i.test(url)) return PRIORITY.image;
-                if (isProgrammaticRequest) return PRIORITY.api;
                 return PRIORITY.other;
             }
 
@@ -16349,16 +16161,8 @@ window._libcurlReady = true;
 
             const fetchQueue = [];
             let fetchQueueSequence = 0;
-            const FETCH_PRIORITY_AGE_INTERVAL_MS = 2000;
-            function effectiveFetchPriority(job, now = Date.now()) {
-                if (job.priority <= PRIORITY.api) return job.priority;
-                const ageSteps = Math.floor(Math.max(0, now - job.queuedAt) / FETCH_PRIORITY_AGE_INTERVAL_MS);
-                return Math.max(PRIORITY.api, job.priority - ageSteps);
-            }
             function fetchJobBefore(a, b) {
-                const aPriority = effectiveFetchPriority(a);
-                const bPriority = effectiveFetchPriority(b);
-                return aPriority < bPriority || (aPriority === bPriority && a.sequence < b.sequence);
+                return a.priority < b.priority || (a.priority === b.priority && a.sequence < b.sequence);
             }
             function enqueueFetchJob(job) {
                 job.sequence = fetchQueueSequence++;
@@ -16533,7 +16337,6 @@ window._libcurlReady = true;
                 const cookieBearingRequest = hasExplicitCookie || !!cookieHeader;
                 const requestCachePolicy = getRequestCachePolicy(opts);
                 const isPageFetch = opts.__pageFetch === true;
-                const isProgrammaticRequest = isPageFetch || opts.__pageXHR === true;
                 const isPageFetchGet = isPageFetch && String(opts.method || 'GET').toUpperCase() === 'GET';
                 const canSharePageFetch = isPageFetchGet && !rangeRequest && opts.body == null;
                 const pageFetchKey = canSharePageFetch ? pageFetchFlightKey(url, opts, cookieHeader) : null;
@@ -16693,9 +16496,8 @@ window._libcurlReady = true;
                     pendingRequests++;
                     updateStats();
 
-                    const _mergedOpts = { ...opts, signal: sharedController.signal, __programmaticRequest: isProgrammaticRequest };
+                    const _mergedOpts = { ...opts, signal: sharedController.signal };
                     delete _mergedOpts.__pageFetch;
-                    delete _mergedOpts.__pageXHR;
 
                     const job = {
                         url,
@@ -16704,7 +16506,6 @@ window._libcurlReady = true;
                         res,
                         rej,
                         priority,
-                        queuedAt: Date.now(),
                         navId: myNavId,
                         tabId: requestTabId
                     };
@@ -16812,7 +16613,6 @@ window._libcurlReady = true;
                 while (!_queueDispatchPaused && fetching < _queueSlots() && fetchQueue.length) {
                     let job = null;
                     while (fetchQueue.length) {
-                        if (fetchQueue.length > 1) rebuildFetchQueue();
                         const candidate = dequeueFetchJob();
                         candidate.opts?.signal?.removeEventListener('abort', candidate.abortListener);
                         const tabCtrl = candidate.tabId != null ? tabAbortControllers.get(candidate.tabId) : null;
@@ -17319,9 +17119,7 @@ window._libcurlReady = true;
                     ? Math.max(1, Math.min(120000, opts.__timeoutMs))
                     : FETCH_TIMEOUT_MS;
                 const method = String(opts.method || 'GET').toUpperCase();
-                const requestPriority = getPriority(url, opts.headers?.Accept || opts.headers?.accept, opts.headers, opts.__programmaticRequest === true);
-                const isNavigationFetch = 'sourceURL' in opts;
-                const useFastFailover = requestPriority < PRIORITY.other || isNavigationFetch;
+                const requestPriority = getPriority(url, opts.headers?.Accept || opts.headers?.accept, opts.headers);
                 let hasAlternateWisp = false;
                 try {
                     const host = new URL(url).hostname;
@@ -17330,7 +17128,7 @@ window._libcurlReady = true;
                         (fallbackWisp && fallbackWisp !== WISP);
                 } catch {}
                 const initialAttemptTimeoutMs = hasAlternateWisp && (method === 'GET' || method === 'HEAD')
-                    ? Math.max(1, Math.min(Math.floor(requestTimeoutMs / 2), useFastFailover ? 12000 : requestTimeoutMs))
+                    ? Math.max(1, Math.min(Math.floor(requestTimeoutMs / 2), requestPriority === PRIORITY.api ? 12000 : requestTimeoutMs))
                     : requestTimeoutMs;
                 let r;
                 let transferError = null;
@@ -17353,14 +17151,14 @@ window._libcurlReady = true;
                 const emptyJsonResponse = isUnexpectedEmptyJsonResponse(r, opts);
                 const emptyDocumentResponse = isUnexpectedEmptyDocumentResponse(r, opts);
                 const isRateLimitedRead = r.status === 429 && (method === 'GET' || method === 'HEAD');
-                const retryableStatus = r.status >= 500 || isRateLimitedRead;
+                const retryableStatus = r.status === 403 || r.status === 404 || r.status >= 500 || isRateLimitedRead;
                 if ((!retryableStatus && !transferError && !emptyJsonResponse && !emptyDocumentResponse) || opts.signal?.aborted) return r;
                 let host;
                 try { host = new URL(url).hostname; } catch { if (transferError) throw transferError; return r; }
-                if (transferError || r.status >= 500) markWispFailed(WISP, host);
+                if (transferError || r.status === 403 || r.status >= 500) markWispFailed(WISP, host);
                 const poolOn = poolModeOn();
                 const fbWisp = (() => { try { return ls.getItem('gust:fallback:wisp') || DEFAULT_FALLBACK_WISP; } catch { return DEFAULT_FALLBACK_WISP; } })();
-                const candidates = (poolOn || transferError || r.status >= 500 || emptyJsonResponse || emptyDocumentResponse) ? rankPoolCandidates(host, WISP).slice(0, 3) : [];
+                const candidates = (poolOn || transferError || r.status === 403 || r.status >= 500 || emptyJsonResponse || emptyDocumentResponse) ? rankPoolCandidates(host, WISP).slice(0, 3) : [];
                 if (fbWisp && fbWisp !== WISP && !candidates.includes(fbWisp) && (r.status !== 429 || poolOn)) candidates.push(fbWisp);
                 if (!candidates.length) {
                     if (transferError) throw transferError;
@@ -17393,7 +17191,7 @@ window._libcurlReady = true;
                                 log(`<i class="fas fa-circle-check" style="color:var(--ok)"></i>${reason} <span style="color:var(--tx3);font-family:var(--mono)">${h}</span>: ${url.replace(/^https?:\/\//, '').slice(0, 50)}`, 'ok');
                                 return attempt;
                             }
-                            if (transferError || attempt.status >= 500) markWispFailed(cand, host);
+                            if (transferError || attempt.status === 403 || attempt.status >= 500) markWispFailed(cand, host);
                         }
                         if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
                         if (transferError) throw transferError;
@@ -17811,32 +17609,6 @@ window._libcurlReady = true;
                 return candidates;
             }
 
-            function selectSrcsetCandidate(candidates, displayWidth, devicePixelRatio) {
-                if (!candidates.length) return null;
-                const widths = candidates
-                    .map(candidate => {
-                        const match = /^(\d+(?:\.\d+)?)w$/i.exec(candidate.descriptor);
-                        return match ? { ...candidate, value: Number(match[1]) } : null;
-                    })
-                    .filter(Boolean)
-                    .sort((a, b) => a.value - b.value);
-                if (widths.length) {
-                    const targetWidth = displayWidth > 0 ? displayWidth * devicePixelRatio : Infinity;
-                    return widths.find(candidate => candidate.value >= targetWidth) || widths[widths.length - 1];
-                }
-                const densities = candidates
-                    .map(candidate => {
-                        const match = /^(\d+(?:\.\d+)?)x$/i.exec(candidate.descriptor);
-                        return match ? { ...candidate, value: Number(match[1]) } : null;
-                    })
-                    .filter(Boolean)
-                    .sort((a, b) => a.value - b.value);
-                if (densities.length) {
-                    return densities.find(candidate => candidate.value >= devicePixelRatio) || densities[densities.length - 1];
-                }
-                return candidates[0];
-            }
-
             function makeProxyScript(baseUrl, blockEnabled = true, webrtcBlock = false, pageUA = null, spellcheck = false) {
                 const proxySkipList = [
                     ...SITE_POLICIES.filter(policy => policy.action === 'block').map(policy => policy.match),
@@ -17862,7 +17634,6 @@ const parent = {
   }
 };
 ${parseSrcsetCandidates.toString()}
-${selectSrcsetCandidate.toString()}
 
 const Base64=(()=>{const C='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';const E=new Uint8Array(256);for(let i=0;i<C.length;i++)E[C.charCodeAt(i)]=i;E['='.charCodeAt(0)]=0;function encode(input){let bytes=typeof input==='string'?(()=>{const b=new Uint8Array(input.length);for(let i=0;i<input.length;i++)b[i]=input.charCodeAt(i)&0xff;return b;})():input instanceof ArrayBuffer?new Uint8Array(input):input;const len=bytes.length,rem=len%3,end=len-rem,out=new Array((Math.floor(len/3)*4)+(rem?4:0));let o=0;for(let i=0;i<end;i+=3){const b0=bytes[i],b1=bytes[i+1],b2=bytes[i+2];out[o++]=C[b0>>2];out[o++]=C[(b0&3)<<4|b1>>4];out[o++]=C[(b1&15)<<2|b2>>6];out[o++]=C[b2&63];}if(rem===1){const b0=bytes[end];out[o++]=C[b0>>2];out[o++]=C[(b0&3)<<4];out[o++]='=';out[o++]='=';}else if(rem===2){const b0=bytes[end],b1=bytes[end+1];out[o++]=C[b0>>2];out[o++]=C[(b0&3)<<4|b1>>4];out[o++]=C[(b1&15)<<2];out[o++]='=';}return out.join('');}function decode(b64){if(!b64)return new Uint8Array(0);b64=b64.replace(/\\s/g,'');const r=b64.length%4;if(r===2)b64+='==';else if(r===3)b64+='=';const len=b64.length;let bl=(len/4)*3;if(b64[len-1]==='=')bl--;if(b64[len-2]==='=')bl--;const out=new Uint8Array(bl);let o=0;for(let i=0;i<len;i+=4){const e0=E[b64.charCodeAt(i)],e1=E[b64.charCodeAt(i+1)],e2=E[b64.charCodeAt(i+2)],e3=E[b64.charCodeAt(i+3)];out[o++]=(e0<<2)|(e1>>4);if(o<bl)out[o++]=((e1&15)<<4)|(e2>>2);if(o<bl)out[o++]=((e2&3)<<6)|e3;}return out;}function decodeToString(b64){const bytes=decode(b64);let s='';const CH=32768;for(let i=0;i<bytes.length;i+=CH)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));return s;}return{encode,decode,decodeToString};})();
 
@@ -18804,7 +18575,7 @@ window.XMLHttpRequest = function() {
     try {
       requestController = new AbortController();
       const r = await req(url, {
-        method, headers: reqH, body, mode: 'cors', frameUrl: fakeLoc.href, signal: requestController.signal, __pageXHR: true
+        method, headers: reqH, body, mode: 'cors', frameUrl: fakeLoc.href, signal: requestController.signal
       }); status = r.s || 200; respH = r.h || {};
       setReady(2); setReady(3);
       const arr = responseBytes(r);
@@ -18929,7 +18700,7 @@ async function loadMedia() {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (state.cancel || el.getAttribute('data-blob-' + attr)) return;
       try {
-        burl = await fetchBlob(absUrl, undefined, mediaAccept, isVideoResource ? undefined : 15000, isVideoResource ? state.controller.signal : undefined);
+        burl = await fetchBlob(absUrl, undefined, mediaAccept, undefined, isVideoResource ? state.controller.signal : undefined);
       }
       catch (e) { if (state.cancel) return; if (attempt === 2) burl = ''; }
       if (burl || attempt === 2) break;
@@ -19000,18 +18771,20 @@ async function loadMedia() {
 
 [HTMLImageElement.prototype, HTMLSourceElement.prototype].forEach(p => { const desc = Object.getOwnPropertyDescriptor(p, 'srcset'); if (!desc) return; Object.defineProperty(p, 'srcset', { get() { return this.getAttribute('srcset') || ''; }, async set(val) { if (!val) { this.setAttribute('srcset', ''); return; } if (this.getAttribute('data-srcset-loading') === val) return; this.setAttribute('data-srcset-loading', val); const parts = parseSrcsetCandidates(val);
 try {
-const displayWidth = this.getBoundingClientRect ? this.getBoundingClientRect().width : this.clientWidth;
-const candidate = selectSrcsetCandidate(parts, displayWidth || 0, window.devicePixelRatio || 1);
-if (!candidate) { if (this.getAttribute('data-srcset-loading') === val) this.setAttribute('srcset', ''); return; }
-const { url, descriptor } = candidate;
-const suffix = descriptor ? ' ' + descriptor : '';
-let resolvedUrl = /^(data:|blob:)/i.test(url) ? url : '';
-for (let attempt = 0; !resolvedUrl && attempt < 3; attempt++) {
-  try { resolvedUrl = await fetchBlob(resolve(url), 'image/*', undefined, 15000); }
-  catch {}
-  if (!resolvedUrl && attempt < 2) await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 300 : 1200));
-}
-if (this.getAttribute('data-srcset-loading') === val) this.setAttribute('srcset', resolvedUrl ? resolvedUrl + suffix : '');
+const rewritten = await Promise.all(parts.map(async candidate => {
+  const { url, descriptor } = candidate;
+  const suffix = descriptor ? ' ' + descriptor : '';
+  if (/^(data:|blob:)/i.test(url)) return url + suffix;
+  let burl = '';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { burl = await fetchBlob(resolve(url), 'image/*'); }
+    catch {}
+    if (burl || attempt === 2) break;
+    await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 300 : 1200));
+  }
+  return burl ? burl + suffix : '';
+}));
+if (this.getAttribute('data-srcset-loading') === val) this.setAttribute('srcset', rewritten.filter(Boolean).join(', '));
 } finally {
   if (this.getAttribute('data-srcset-loading') === val) this.removeAttribute('data-srcset-loading');
 } }, configurable: true }); });
@@ -20819,7 +20592,7 @@ parent.postMessage({ t: 'ready' }, '*');
                         url,
                         opts
                     } = d;
-                    const priority = getPriority(url, opts?.headers?.['Accept'] || opts?.headers?.['accept'], opts?.headers, opts?.__pageFetch === true || opts?.__pageXHR === true);
+                    const priority = getPriority(url, opts?.headers?.['Accept'] || opts?.headers?.['accept'], opts?.headers);
                     const requestTimeoutMs = Number.isFinite(opts?.__timeoutMs)
                         ? Math.max(1, Math.min(120000, opts.__timeoutMs))
                         : null;
@@ -20843,7 +20616,6 @@ parent.postMessage({ t: 'ready' }, '*');
                             ...(requestTimeoutMs ? { __timeoutMs: requestTimeoutMs } : {}),
                             tabId: msgTabId,
                             __pageFetch: opts?.__pageFetch === true,
-                            __pageXHR: opts?.__pageXHR === true,
                             signal: requestController.signal
                         }, priority);
                         if (requestController.signal.aborted) return;
@@ -21993,9 +21765,6 @@ _VIEWER_DL_JS +
                     return;
                 }
 
-                const _navWispToken = _isRetry ? null : ++_navWispGeneration;
-                if (!_isRetry && _navWispBase === null) _navWispBase = WISP;
-
                 if (activeTabId === initiatorTabId) {
                     hideNewTab();
                     hideSettingsPage();
@@ -22045,7 +21814,8 @@ _VIEWER_DL_JS +
                 // sticky primary back once this navigation (doc + inline resource
                 // loading) is fully done — WISP must never drift permanently to
                 // whatever the rotation last picked.
-                const _origWisp = _navWispBase || WISP;
+                const _origWisp = WISP;
+                let _navWispSwapped = false;
                 if (!_isRetry && typeof curl !== 'undefined' && curl) {
                     try {
                         const _poolOn = poolModeOn();
@@ -22056,6 +21826,7 @@ _VIEWER_DL_JS +
                                 await libcurl.load_wasm();
                                 _gustNewCurl(_picked, MAX_CONCURRENT_ACTIVE);
                                 WISP = _picked;
+                                _navWispSwapped = true;
                             }
                         }
                     } catch {}
@@ -23467,16 +23238,12 @@ _VIEWER_DL_JS +
                     // Retry passes (_isRetry) never swap in the first place, and the
                     // Phase 2 cascade above already restores WISP itself before it
                     // returns, so this only fires for the original top-level call.
-                    if (!_isRetry && _navWispToken === _navWispGeneration) {
-                        const restoreWisp = _navWispBase || _origWisp;
-                        _navWispBase = null;
-                        if (WISP !== restoreWisp) {
-                            try {
-                                WISP = restoreWisp;
-                                await libcurl.load_wasm();
-                                _gustNewCurl(restoreWisp, MAX_CONCURRENT);
-                            } catch {}
-                        }
+                    if (_navWispSwapped && !_isRetry && WISP !== _origWisp) {
+                        try {
+                            WISP = _origWisp;
+                            await libcurl.load_wasm();
+                            _gustNewCurl(_origWisp, MAX_CONCURRENT);
+                        } catch {}
                     }
                 }
             }
@@ -24065,45 +23832,17 @@ _VIEWER_DL_JS +
                     list.innerHTML = '<div style="padding:12px 8px; font-size:12px; color:var(--tx3); text-align:center;">No history yet</div>';
                 } else {
                     items.forEach((entry, idx) => {
-                        const url = String(entry.url || '');
+                        const url = entry.url;
                         const ts = entry.time || Date.now();
-                        const row = document.createElement('div');
-                        row.className = 'history-entry';
-                        const openButton = document.createElement('button');
-                        openButton.type = 'button';
-                        openButton.className = 'history-entry-open';
-                        openButton.setAttribute('aria-label', `Open ${url}`);
-                        const icon = document.createElement('i');
-                        icon.className = 'fas fa-globe history-entry-icon';
-                        icon.setAttribute('aria-hidden', 'true');
-                        const urlText = document.createElement('span');
-                        urlText.className = 'history-entry-url';
-                        urlText.textContent = url;
-                        urlText.title = url;
-                        const time = document.createElement('span');
-                        time.className = 'history-entry-time';
-                        time.textContent = formatHistoryTime(ts);
-                        openButton.append(icon, urlText, time);
-                        openButton.onclick = () => { hideHistoryPopup(); go(url); };
-
-                        const expandButton = document.createElement('button');
-                        expandButton.type = 'button';
-                        expandButton.className = 'history-entry-expand';
-                        expandButton.setAttribute('aria-label', 'Expand URL');
-                        expandButton.setAttribute('aria-expanded', 'false');
-                        expandButton.title = 'Expand URL';
-                        const expandIcon = document.createElement('i');
-                        expandIcon.className = 'fas fa-chevron-down';
-                        expandIcon.setAttribute('aria-hidden', 'true');
-                        expandButton.appendChild(expandIcon);
-                        expandButton.onclick = () => {
-                            const expanded = row.classList.toggle('expanded');
-                            expandButton.setAttribute('aria-expanded', String(expanded));
-                            expandButton.setAttribute('aria-label', expanded ? 'Collapse URL' : 'Expand URL');
-                            expandButton.title = expanded ? 'Collapse URL' : 'Expand URL';
-                        };
-
-                        row.append(openButton, expandButton);
+                        let display;
+                        try { const u = new URL(url); display = u.hostname + (u.pathname !== '/' ? u.pathname : ''); } catch { display = url; }
+                        if (display.length > 30) display = display.slice(0, 27) + '…';
+                        const row = document.createElement('button');
+                        row.style.cssText = 'display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;background:transparent;border:none;border-radius:8px;cursor:pointer;color:var(--tx2);font-size:12px;text-align:left;transition:background .1s, transform .15s, opacity .15s;opacity:0;transform:translateY(6px);';
+                        row.innerHTML = `<i class="fas fa-globe" style="color:var(--tx3);width:14px;text-align:center;flex-shrink:0;transition:transform .2s cubic-bezier(.34,1.56,.64,1);"></i><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(display)}</span><span style="font-size:10px;color:var(--tx3);flex-shrink:0;white-space:nowrap;">${formatHistoryTime(ts)}</span>`;
+                        row.onmouseenter = () => { row.style.background = 'var(--surface2)'; };
+                        row.onmouseleave = () => { row.style.background = 'transparent'; };
+                        row.onclick = () => { hideHistoryPopup(); go(url); };
                         list.appendChild(row);
                         // staggered fade-slide in
                         setTimeout(() => {
@@ -25093,8 +24832,6 @@ _VIEWER_DL_JS +
                 const wispStatus = $("settingsWispStatus");
 
                 async function applyWispUrl(val) {
-                    _navWispGeneration++;
-                    _navWispBase = null;
                     WISP = val;
                     try {
                         await libcurl.load_wasm();
