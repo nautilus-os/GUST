@@ -5998,7 +5998,7 @@
         html.ext-side-open .app>main { padding-right:calc(var(--ext-panel-width,380px) + 10px); }
         #extPopupHost { position: fixed; inset: 0; z-index: 100003; display: none; }
 
-        /* ── GUST-native Chrome Web Store ── */
+        /* ── GUST-native extension store ── */
         #extStorePage { display: none; position: absolute; inset: 0; z-index: 50; overflow-y: auto; background: var(--bg0, #0d0f12); color: var(--tx, #e6e6e6); font-family: var(--ui); }
         #extStorePage .xs-wrap { max-width: 1080px; margin: 0 auto; padding: 28px 24px 60px; }
         #extStorePage .xs-head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
@@ -6837,7 +6837,6 @@
                     </div>
                 </div>
 
-                
                 <div class="gust-update-toast" id="gustUpdateToast" role="status" aria-live="polite">
                     <div class="gust-update-head">
                         <div class="gust-update-icon"><i class="fas fa-cloud-arrow-down"></i></div>
@@ -6859,6 +6858,7 @@
                         <button class="gust-update-btn-secondary" id="gustUpdateSkipBtn" title="Skip this version">Skip</button>
                     </div>
                 </div>
+
 
                 <div class="newtab" id="settingsPage" style="display:none;">
                     <div class="nt-bg"
@@ -8767,7 +8767,7 @@ const avatarUrl=(u)=> u.avatar ? `${CDN}/avatars/${u.id}/${u.avatar}.${u.avatar.
                               : `${CDN}/embed/avatars/${Number((BigInt(u.id||'0')>>22n)%6n)}.png`;
 const guildIconUrl=g=>g.icon?`${CDN}/icons/${g.id}/${g.icon}.png?size=96`:null;
 
-/* ============ Discord-flavored markdown ============ */
+/* ============ Rich-message markdown ============ */
 const UNI_JUMBO=/^(\s*(\p{Emoji_Presentation}|\p{Extended_Pictographic}|<a?:\w+:\d+>)\s*){1,3}$/u;
 function renderMarkdown(text, big){
   if(!text) return '';
@@ -9160,7 +9160,7 @@ function buildMsg(m, prev){
     replyHtml=`<div class="reply-ctx">${imgTag(avatarUrl(ref.author),'av',initials(ref.author.username))}<span class="nm">${esc(ref.author.global_name||ref.author.username)}</span><span>${esc((ref.content||'[attachment]').slice(0,80))}</span></div>`;
   } else if(m.message_reference && !ref){ replyHtml=`<div class="reply-ctx"><span><i class="fa-solid fa-reply"></i> replying to a message</span></div>`; }
   const big = UNI_JUMBO.test(m.content||'');
-  // Discord hides the raw URL when a message is just a GIF/image link that produced an embed
+  // Embedded content can replace a standalone media URL in the message body.
   const soleEmbedUrl=(m.embeds||[]).some(e=>['gifv','image','video'].includes(e.type)&&e.url&&(m.content||'').trim()===e.url.trim());
   let content = soleEmbedUrl ? '' : renderMarkdown(m.content, big);
   if(content && m.edited_timestamp) content+=`<span class="edited" title="${esc(fmtTime(m.edited_timestamp))}">(edited)</span>`;
@@ -9180,7 +9180,7 @@ function buildMsg(m, prev){
     if(e.type==='gifv'&&e.video){
       embeds+=`<div class="att"><video src="${e.video.url}" autoplay loop muted playsinline ${e.thumbnail?`poster="${e.thumbnail.url}"`:''} onclick="this.paused?this.play():this.pause()"></video></div>`; continue;
     }
-    // real video files (not youtube-style player embeds)
+    // real video files (not third-party player embeds)
     if(e.type==='video'&&e.video&&/\.(mp4|webm|mov)(\?|$)/i.test(e.video.url||'')){
       embeds+=`<div class="att"><video src="${e.video.url}" controls ${e.thumbnail?`poster="${e.thumbnail.url}"`:''}></video></div>`; continue;
     }
@@ -9188,7 +9188,7 @@ function buildMsg(m, prev){
     if(e.type==='image'&&(e.image||e.thumbnail)){
       embeds+=`<div class="att">${imgTag((e.image||e.thumbnail).url,'',' ')}</div>`.replace('<img ','<img onclick="window.__lightbox(this.src)" '); continue;
     }
-    // rich embeds (link previews, youtube, articles) — skip if truly empty
+    // rich embeds (link previews, videos, articles) — skip if truly empty
     if(e.title||e.description||e.image||e.thumbnail){
       embeds+=`<div class="embed">${e.title?`<div class="etitle">${e.url?`<a href="${e.url}" target="_blank">${esc(e.title)}</a>`:esc(e.title)}</div>`:''}${e.description?`<div class="edesc">${renderMarkdown(e.description)}</div>`:''}${(e.image||e.thumbnail)?`<div style="margin-top:6px">${imgTag((e.image||e.thumbnail).url,'',' ')}</div>`:''}</div>`;
     }
@@ -9473,7 +9473,7 @@ $('#btn-pins').onclick=async()=>{
       res.appendChild(el('div','sr',`<div class="h">${esc(m.author.global_name||m.author.username)} · ${esc(fmtTime(m.timestamp))}</div><div>${renderMarkdown(m.content)}</div>`)); }
   }catch(e){ box.querySelector('#pres').innerHTML='Failed: '+esc(e.message); }
 };
-/* threads */
+/* thread lists */
 $('#btn-threads').onclick=async()=>{
   const box=modal(`<h2>Threads <span class="x"><i class="fa-solid fa-xmark"></i></span></h2><div class="searchres" id="tres">Loading…</div>`);
   box.querySelector('.x').onclick=closeModal;
@@ -11823,7 +11823,7 @@ window._libcurlReady = true;
             }
             const $ = s => document.getElementById(s);
             const frame = $('frame');
-            // Persistent Discord Anywhere iframe; see renderDiscordPage.
+            // Persistent embedded-client iframe; see renderDiscordPage.
             let dframe = null;
             const pendingFrameLoads = new Map();
             const hideDiscordFrame = () => { if (dframe) dframe.style.display = 'none'; };
@@ -11836,7 +11836,7 @@ window._libcurlReady = true;
 
             // ── Native navigation escape interceptor ──────────────────────
             // If a proxied page causes the iframe to navigate natively
-            // (e.g. Brave search redirect links that bypass the postMessage
+            // (for example, a redirect link that bypasses the postMessage
             // click intercept), catch the load event, read the landed URL,
             // and re-route it through the proxy immediately.
             frame.addEventListener('load', () => {
@@ -13067,7 +13067,7 @@ window._libcurlReady = true;
                         } catch (e) {}
                         // Save scroll position and blob URL
                         try { currentTab.scrollY = frame.contentWindow?.scrollY || 0; } catch(e) {}
-                        // The Discord tab renders in its own frame, so #frame still holds
+                        // The embedded-client tab renders in its own frame, so #frame still holds
                         // some other tab's blob — don't stamp it onto this tab.
                         const src = currentTab.url === DISCORD_INTERNAL ? '' : frame.src;
                         if (src && src.startsWith('blob:')) currentTab.blobSrc = src;
@@ -13153,7 +13153,7 @@ window._libcurlReady = true;
                         };
                         _blobLoadPending = true;
                         pendingFrameLoads.set(tabId, tab.blobSrc);
-                        // srcdoc (Discord page, error pages) overrides src — clear it or the
+                        // srcdoc (embedded content, error pages) overrides src — clear it or the
                         // old document keeps rendering on top of every restored blob tab
                         frame.removeAttribute('srcdoc');
                         frame.src = tab.blobSrc;
@@ -13859,12 +13859,12 @@ window._libcurlReady = true;
             })();
 
             const SKIP_DOMAINS = [
-                // Google
+                // Search and advertising providers
                 'google-analytics.com', 'googletagmanager.com', 'doubleclick.net',
                 'googlesyndication.com', 'googleadservices.com', 'adservice.google.',
                 'pagead2.googlesyndication.com', 'adwords.google.com', 'afs.google.com',
                 'afs.googlesyndication.com',
-                // Facebook / Meta
+                // Social-network advertising providers
                 'facebook.net', 'fbcdn.net', 'an.facebook.com', 'pixel.facebook.com',
                 'connect.facebook.net',
                 // Analytics / tracking generic
@@ -13878,7 +13878,7 @@ window._libcurlReady = true;
                 'mgid.com', 'bidswitch.net', 'smartadserver.com', 'advertising.com',
                 'ads.yahoo.com', 'geo.yahoo.com', 'udcm.yahoo.com', 'log.fc.yahoo.com',
                 'gemini.yahoo.com', 'adtech.yahooinc.com',
-                // TikTok / ByteDance ads
+                // Ad network filters
                 'ads-api.tiktok.com', 'analytics-sg.tiktok.com', 'ads-sg.tiktok.com',
                 'business-api.tiktok.com', 'log.byteoversea.com',
                 // Twitter/X ads
@@ -14058,7 +14058,7 @@ window._libcurlReady = true;
                 if (url === DISCORD_INTERNAL) url = 'https://discord.com/';
                 try {
                     const u = new URL(url);
-                    // Always route favicons through the proxy (WISP). Fetching Google's
+                    // Always route favicons through the proxy (WISP). Fetching a remote
                     // favicon service directly from the top-level GUST page would leak
                     // every visited domain to the network filter and defeat the whole
                     // "only through the proxy" guarantee. resolveFaviconSrc() turns this
@@ -14200,7 +14200,9 @@ window._libcurlReady = true;
                     /[?&](?:mime_type|content_type|media_type)=(?:video|audio)(?:%2f|[\\/_.-]|&|$)/i.test(url) ||
                     /\.(mp4|m4v|mov|webm|m3u8|mpd|m4s|ts|aac|mp3|ogg|wav)(?:$|[?#])/i.test(url)) return PRIORITY.media;
                 const contentType = Object.entries(headers || {}).find(([name]) => name.toLowerCase() === 'content-type')?.[1] || '';
-                if (mime?.includes('json') || String(contentType).toLowerCase().includes('json')) return PRIORITY.api;
+                const urlPath = String(url).split(/[?#]/, 1)[0].toLowerCase();
+                if (mime?.includes('json') || String(contentType).toLowerCase().includes('json') ||
+                    /\.json$/.test(urlPath) || /(?:^|\/)(?:api|graphql|gql|rpc)(?:\/|$)/.test(urlPath)) return PRIORITY.api;
                 if (mime?.includes('image') || /\.(png|jpe?g|gif|webp|svg|ico)$/i.test(url)) return PRIORITY.image;
                 return PRIORITY.other;
             }
@@ -16097,9 +16099,9 @@ window._libcurlReady = true;
                 updateFindControlState();
             }
 
-            // DuckDuckGo's no-JS search lives on the html./lite. subdomains. The apex
-            // duckduckgo.com/html/ homepage serves a form that POSTs to itself, but that
-            // POST 302-redirects to html.duckduckgo.com and DROPS the query — a 302 turns
+            // Some search engines expose a no-JavaScript fallback on a separate host.
+            // Preserve form query parameters when following a POST redirect, since a
+            // 302 may discard them when changing the request method.
             // POST into GET and discards the body, and the redirect Location carries no
             // query — so you land back on the homepage instead of results. Canonicalizing
             // to the subdomain up front makes the native form POST same-origin (202 results,
@@ -16130,7 +16132,8 @@ window._libcurlReady = true;
                 if (/^gust:\/\/settings(\/.*)?$/i.test(u)) return u.toLowerCase().startsWith("gust://settings/") ? u : SETTINGS_INTERNAL;
                 if (/^gust:\/\/newtab$/i.test(u) || /^about:newtab$/i.test(u)) return HOME_INTERNAL;
                 if (/^gust:\/\/discord$/i.test(u) || /^about:discord$/i.test(u)) return DISCORD_INTERNAL;
-                // gust://extensions = native fallback store; the REAL Chrome Web Store
+                // The built-in extensions route is the native fallback store; an external
+                // extension store is loaded as a regular proxied page.
                 // loads directly through the proxy (boq works since the dynamic-script
                 // execution-order fix) and is never intercepted.
                 if (/^gust:\/\/extensions(\/.*)?$/i.test(u) || /^about:extensions$/i.test(u)) return u.toLowerCase().startsWith('gust://extensions/') ? u : EXTSTORE_INTERNAL;
@@ -16942,42 +16945,9 @@ window._libcurlReady = true;
 
                 const ct = resp.headers?.get?.("content-type") || "";
                 const mime = ct.split(";")[0].trim() || "application/octet-stream";
-                // Handle partial content (206) for range requests - return only the requested slice
-                let buf;
-                const rangeHeader = getCacheHeaderValue(headers, 'range');
-                const rangeReq = mediaPref('gust:media:range:v1') && rangeHeader;
-                const isPartial = resp.status === 206;
-                let rangeSliced = '';
-                if (isPartial || rangeReq) {
-                    buf = await resp.arrayBuffer();
-                    // If server didn't honour range (returned 200 with full body), slice manually
-                    if (resp.status === 200 && rangeReq) {
-                        const m = rangeReq.match(/bytes=(\d+)-(\d*)/);
-                        if (m) {
-                            const total = buf.byteLength;
-                            const start = parseInt(m[1], 10);
-                            const end = Math.min(m[2] ? parseInt(m[2], 10) : total - 1, total - 1);
-                            if (start < total && end >= start) {
-                                buf = buf.slice(start, end + 1);
-                                rangeSliced = 'bytes ' + start + '-' + end + '/' + total;
-                            }
-                        }
-                    }
-                } else {
-                    buf = await resp.arrayBuffer();
-                }
+                const buf = await resp.arrayBuffer();
                 const hdrs = {};
                 resp.headers?.forEach?.((v, k) => hdrs[k.toLowerCase()] = v);
-                // Ensure Content-Range is forwarded for 206
-                if (isPartial && !hdrs['content-range']) {
-                    const cr = resp.headers?.get?.('content-range');
-                    if (cr) hdrs['content-range'] = cr;
-                }
-                if (rangeSliced) {
-                    hdrs['content-range'] = rangeSliced;
-                    hdrs['content-length'] = String(buf.byteLength);
-                }
-                const finalStatus = (isPartial || rangeSliced) ? 206 : resp.status;
                 const challengeHeader = /challenge/i.test(hdrs['cf-mitigated'] || '');
                 const challengeMarkup = [403, 429, 503].includes(resp.status) && /html/i.test(mime)
                     ? new TextDecoder('utf-8').decode(new Uint8Array(buf, 0, Math.min(buf.byteLength, 262144)))
@@ -16992,7 +16962,7 @@ window._libcurlReady = true;
                     log(`<i class="fas fa-circle-xmark" style="color:var(--err)"></i><span style="color:var(--err)">${resp.status}</span> <span style="color:var(--tx3)">${shortUrl}</span>`, "err");
                 }
                 return {
-                    status: finalStatus,
+                    status: resp.status,
                     mime,
                     buf,
                     headers: hdrs,
@@ -17008,7 +16978,7 @@ window._libcurlReady = true;
             //
             // set_websocket()/curl are process-global (libcurl.js has no per-request
             // proxy target), so swapping mid-page while OTHER concurrent fetches are
-            // in flight corrupts them — this is what broke DuckDuckGo (a live results
+            // in flight corrupts them — concurrent fetches can corrupt page responses
             // POST got its response mangled by an unrelated 404 retry). The fix:
             // pause new dispatch and wait for the queue to actually go quiet (only
             // this job left) before touching shared state, bounded by a short
@@ -17646,6 +17616,7 @@ window._libcurlReady = true;
                 const siteWebrtcBlock = !!webrtcBlock;
                 return `(function(){
 if(window.__P) return;
+try { document.currentScript?.remove(); } catch {}
 window.__P = true;
 window.__perr = window.__perr || [];
 addEventListener('error', e => { try { if (e.target && e.target !== window && (e.target.src||e.target.href)) window.__perr.push('RESLOAD-FAIL: '+String(e.target.src||e.target.href).slice(-55)); else window.__perr.push((e.message||'')+' @ '+((e.filename||'').slice(0,60))+':'+e.lineno); } catch(_){} }, true);
@@ -17887,9 +17858,8 @@ try { Object.defineProperty(window, 'sessionStorage', {value: mkStore(() => sess
 
 // ── Storage-access API stubs ────────────────────────────────────────────────
 // Proxied pages run in a blob-origin iframe where navigator.cookieEnabled is
-// false and document.hasStorageAccess() rejects. Sites like Brave Search gate
-// their cookie/token flow behind these checks and bail out with a "browser
-// does not support storing data" error when they return false/rejected.
+// false and document.hasStorageAccess() rejects. Pages that gate cookie/token
+// flows behind these checks may stop when they return false or reject.
 // Our cookie and localStorage shims ARE functional, so we tell the page so.
 try {
   Object.defineProperty(navigator, 'cookieEnabled', { get: () => true, configurable: true });
@@ -18272,15 +18242,6 @@ window.addEventListener('keydown', function (e) {
   }
 }, true);
 
-const GUST_MEDIA_TIMEOUT_MS = 120000;
-function isProxiedMediaRequest(url, headers = {}) {
-  const accept = Object.entries(headers).find(([name]) => name.toLowerCase() === 'accept')?.[1] || '';
-  return /(?:^|,)\\s*(?:video|audio)\\//i.test(String(accept)) ||
-    Object.keys(headers).some(name => name.toLowerCase() === 'range') ||
-    /[?&](?:mime_type|content_type|media_type)=(?:video|audio)(?:%2f|[\/_.-]|&|$)/i.test(url) ||
-    /\\.(mp4|m4v|mov|webm|m3u8|mpd|m4s|ts|aac|mp3|ogg|wav)(?:$|[?#])/i.test(url);
-}
-
 function req(url, opts = {}) {
   if (shouldSkip(url)) return Promise.resolve({ d: '', s: 200, h: {}, m: 'text/plain' });
   return new Promise((rs, rj) => {
@@ -18288,7 +18249,7 @@ function req(url, opts = {}) {
     const key = requestSession + ':' + i;
     const signal = opts.signal;
     const requestedTimeoutMs = Number.isFinite(opts.__gustTimeoutMs)
-      ? Math.max(1, Math.min(GUST_MEDIA_TIMEOUT_MS, opts.__gustTimeoutMs))
+      ? Math.max(1, Math.min(120000, opts.__gustTimeoutMs))
       : null;
     const timeoutMs = requestedTimeoutMs || 45000;
     const requestOpts = { ...opts };
@@ -18373,7 +18334,7 @@ function resolve(url, base) {
   let b = base;
   if (!b) {
     // Honor the page's own <base href> (the parent rewriter preserves it):
-    // the Chrome Web Store ships <base href="/"> and uses ./relative links
+    // a page sets <base href="/"> and uses root-relative links
     // that must resolve against the origin root, not the current page path —
     // resolving ./detail/x against /category/extensions gave /category/detail/x,
     // which the store answers by bouncing to its homepage.
@@ -18419,7 +18380,6 @@ function fulfillPendingImages(url, blobUrl) {
     if (el.getAttribute('data-real-src') !== url || el.getAttribute('data-blob-src')) continue;
     el.setAttribute('data-blob-src', blobUrl);
     el.src = blobUrl;
-    el.dispatchEvent(new Event('load'));
   }
 }
 
@@ -18491,7 +18451,7 @@ window.fetch = async function(input, init = {}) {
   url = resolve(url);
   if (shouldSkip(url)) return makeFetchResponse('', 200, new Headers(), url);
   // Handle Request objects: extract method/headers/body from the Request,
-  // then let init override (per fetch spec). This fixes sites like YouTube
+  // then let init override (per Fetch spec), preserving caller-supplied options
   // that call fetch(new Request(url, {method:'POST', headers:{...}, body:...})).
   const isRequest = typeof Request !== 'undefined' && input instanceof Request;
   const method = init.method || (isRequest ? input.method : null) || 'GET';
@@ -18517,76 +18477,10 @@ window.fetch = async function(input, init = {}) {
       setTimeout(() => { resolve(makeFetchResponse(stream, status, new Headers(responseHeaders), responseUrl)); }, 50);
     });
   }
-  if (/^(GET|HEAD)$/i.test(method) && isProxiedMediaRequest(url, headers)) {
-    return new Promise((resolve, reject) => {
-      const i = ++rid;
-      let controller;
-      let responseResolved = false;
-      let streamFinished = false;
-      const cleanup = () => signal?.removeEventListener('abort', abortStream);
-      const abortStream = () => {
-        const error = new DOMException('Aborted', 'AbortError');
-        if (streamFinished) return;
-        streamFinished = true;
-        streamHandlers.delete(i);
-        parent.postMessage({ t: 'streamCancel', i }, '*');
-        try { controller?.error(error); } catch {}
-        cleanup();
-        if (!responseResolved) reject(error);
-      };
-      const stream = new ReadableStream({
-        start(c) { controller = c; },
-        cancel() {
-          if (streamFinished) return;
-          streamFinished = true;
-          streamHandlers.delete(i);
-          parent.postMessage({ t: 'streamCancel', i }, '*');
-          cleanup();
-        }
-      });
-      streamHandlers.set(i, {
-        onstart: (status, responseHeaders) => {
-          if (streamFinished || responseResolved) return;
-          const body = method === 'HEAD' || [204, 205, 304].includes(status) ? null : stream;
-          const response = makeFetchResponse(body, status, new Headers(responseHeaders || {}), url);
-          responseResolved = true;
-          resolve(response);
-        },
-        ondata: (arr) => {
-          if (streamFinished) return;
-          controller?.enqueue(arr);
-        },
-        onend: () => {
-          if (streamFinished) return;
-          streamFinished = true;
-          try { controller?.close(); } catch {}
-          cleanup();
-        },
-        onerror: (error) => {
-          if (streamFinished) return;
-          streamFinished = true;
-          try { controller?.error(error); } catch {}
-          cleanup();
-          if (!responseResolved) reject(error);
-        }
-      });
-      if (signal) {
-        signal.addEventListener('abort', abortStream, { once: true });
-        if (signal.aborted) { abortStream(); return; }
-      }
-      parent.postMessage({
-        t: 'stream',
-        i,
-        url,
-        opts: { method, headers, body, mode, frameUrl, streamTimeoutMs: GUST_MEDIA_TIMEOUT_MS }
-      }, '*');
-    });
-  }
   // Honour AbortSignal (from init or the Request) so SPAs that cancel stale
   // fetches don't hang on a promise that only settles after the 45s req() timeout.
   const reqPromise = req(url, {
-    method, headers, body, mode, frameUrl, signal, __pageFetch: true,
-    ...(isProxiedMediaRequest(url, headers) ? { __gustTimeoutMs: GUST_MEDIA_TIMEOUT_MS } : {})
+    method, headers, body, mode, frameUrl, signal, __pageFetch: true
   });
   const r = await (signal
     ? Promise.race([reqPromise, new Promise((_, rj) => signal.addEventListener('abort', () => rj(new DOMException('Aborted', 'AbortError')), { once: true }))])
@@ -18680,8 +18574,7 @@ window.XMLHttpRequest = function() {
     try {
       requestController = new AbortController();
       const r = await req(url, {
-        method, headers: reqH, body, mode: 'cors', frameUrl: fakeLoc.href, signal: requestController.signal,
-        ...(isProxiedMediaRequest(url, reqH) ? { __gustTimeoutMs: GUST_MEDIA_TIMEOUT_MS } : {})
+        method, headers: reqH, body, mode: 'cors', frameUrl: fakeLoc.href, signal: requestController.signal
       }); status = r.s || 200; respH = r.h || {};
       setReady(2); setReady(3);
       const arr = responseBytes(r);
@@ -18806,7 +18699,7 @@ async function loadMedia() {
     for (let attempt = 0; attempt < 3; attempt++) {
       if (state.cancel || el.getAttribute('data-blob-' + attr)) return;
       try {
-        burl = await fetchBlob(absUrl, undefined, mediaAccept, isVideoResource ? GUST_MEDIA_TIMEOUT_MS : undefined, isVideoResource ? state.controller.signal : undefined);
+        burl = await fetchBlob(absUrl, undefined, mediaAccept, undefined, isVideoResource ? state.controller.signal : undefined);
       }
       catch (e) { if (state.cancel) return; if (attempt === 2) burl = ''; }
       if (burl || attempt === 2) break;
@@ -18821,6 +18714,8 @@ async function loadMedia() {
     }
     el.setAttribute('data-blob-' + attr, burl);
     failedMediaRetries.delete(el);
+    // Let the browser dispatch IMG load after the blob has decoded; an early synthetic
+    // event can make image consumers draw from an empty canvas or image.
     if (desc.set) desc.set.call(el, burl);
     else el.setAttribute(attr, burl);
     // <source> is a leaf: setting its src doesn't make the parent <video>/<audio>
@@ -18853,7 +18748,7 @@ async function loadMedia() {
             }
         } catch (e) {}
     }
-    el.dispatchEvent(new Event('load'));
+    if (el.tagName !== 'IMG') el.dispatchEvent(new Event('load'));
   } catch (e) {
     if (!state.cancel) el.dispatchEvent(new Event('error'));
   } finally {
@@ -18874,17 +18769,24 @@ async function loadMedia() {
 }, configurable: true }); }); });
 
 [HTMLImageElement.prototype, HTMLSourceElement.prototype].forEach(p => { const desc = Object.getOwnPropertyDescriptor(p, 'srcset'); if (!desc) return; Object.defineProperty(p, 'srcset', { get() { return this.getAttribute('srcset') || ''; }, async set(val) { if (!val) { this.setAttribute('srcset', ''); return; } if (this.getAttribute('data-srcset-loading') === val) return; this.setAttribute('data-srcset-loading', val); const parts = parseSrcsetCandidates(val);
+try {
 const rewritten = await Promise.all(parts.map(async candidate => {
   const { url, descriptor } = candidate;
   const suffix = descriptor ? ' ' + descriptor : '';
   if (/^(data:|blob:)/i.test(url)) return url + suffix;
-  try {
-    const burl = await fetchBlob(resolve(url), 'image/*');
-    return burl ? burl + suffix : '';
-  } catch { return ''; }
+  let burl = '';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { burl = await fetchBlob(resolve(url), 'image/*'); }
+    catch {}
+    if (burl || attempt === 2) break;
+    await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 300 : 1200));
+  }
+  return burl ? burl + suffix : '';
 }));
-this.setAttribute('srcset', rewritten.filter(Boolean).join(', '));
-this.removeAttribute('data-srcset-loading'); }, configurable: true }); });
+if (this.getAttribute('data-srcset-loading') === val) this.setAttribute('srcset', rewritten.filter(Boolean).join(', '));
+} finally {
+  if (this.getAttribute('data-srcset-loading') === val) this.removeAttribute('data-srcset-loading');
+} }, configurable: true }); });
 
 // Initial HTML retains media attributes through hydration; CSP blocks direct loads.
 // The runtime leaves site-owned lazy-load attributes intact until proxying starts.
@@ -18892,7 +18794,7 @@ this.removeAttribute('data-srcset-loading'); }, configurable: true }); });
 // Dynamically-injected external <script src> (set at runtime via el.src) bypass
 // the render pipeline, so their location refs never get AST-rewritten. An SPA that
 // ships its router in a runtime-loaded bundle then reads the raw blob:null origin
-// and mounts the wrong/no route (why YouTube's app boots but /results, /watch etc.
+// and mounts the wrong/no route in single-page apps when their visible URL is lost.
 // never render). Route them through the proxy: the parent AST-rewrites location and
 // returns a data: URL (NOT blob: — an opaque iframe can't load parent blob: URLs;
 // that was the earlier attempt's real failure, not the rewrite itself). .src reads
@@ -18914,8 +18816,8 @@ function proxyDynamicScriptWithRetry(realUrl) {
   return proxyDynamicScript(realUrl).catch(() => null).then(result =>
     result || proxyDynamicScript(realUrl).catch(() => null));
 }
-// Dynamic scripts must EXECUTE in insertion order: module loaders (Google boq's
-// chunk loader on chromewebstore, webpack with script.async=false) insert
+// Dynamic scripts must EXECUTE in insertion order: module loaders and bundlers
+// insert
 // chunk A then B and rely on A defining what B calls. Our swap sets each src
 // when its own proxy fetch resolves — fetch-completion order, not insertion
 // order — so B could run first ("_.VH is not a function", boq service graph
@@ -19117,8 +19019,7 @@ if (_scriptSrcDesc && _scriptSrcDesc.set) {
   });
 }
 // ── Route runtime-created/modified <iframe src> through WISP ────────────────
-// A page that builds an iframe at runtime (DuckDuckGo's post3.html POST relay +
-// its no-JS html.duckduckgo.com results fallback, ad/embeds, oauth popups…) sets
+// A page that builds an iframe at runtime for forms, embeds, or OAuth popups sets
 // .src to a real URL. From the opaque blob origin that loads DIRECTLY — bypassing
 // the tunnel (real-IP leak) AND getting X-Frame-Options-refused ("site refused to
 // connect"). We fetch+proxy the frame via the parent and load the proxied HTML as
@@ -19266,7 +19167,7 @@ function scheduleInitialProxy(el) {
 }
 // SVG sprite <use> proxying. Sites render <use href="/assets/sprite.svg#icon">;
 // from the opaque iframe that cross-origin sprite can't load, so every icon
-// vanishes (ChatGPT sidebar/composer, GitHub octicons, …). Fetch each sprite once
+// vanishes when a cross-origin SVG sprite is not inlined. Fetch each sprite once
 // through WISP, inline its <symbol>s into the document, and repoint the <use> at a
 // local #id (a same-document reference always resolves). Cached per sprite URL.
 const _spriteCache = new Map();   // spriteUrl -> Promise<void> (symbols injected)
@@ -19590,14 +19491,10 @@ document.addEventListener('click', e => {
   parent.postMessage({ t: 'n', u: resolve(href) }, '*');
 }, true);
 document.addEventListener('auxclick', e => { if (e.button !== 1) return; const a = e.target?.closest?.('a, area'); if (!a) return; const href = a._gustHref || a.getAttribute('href'); if (!href || /^(javascript:|#)/i.test(href)) return; e.preventDefault(); e.stopPropagation(); parent.postMessage({ t: 'n', u: resolve(href) }, '*'); }, true);
-// ── Chrome Web Store nav unbreaker ──────────────────────────────────
-// The store's top nav ("Discover/Extensions/Themes") are <button role=tab>
-// with no href, and its search box submits via JS — all driven by Google's
-// boq framework, whose service graph can't initialize through the proxy, so
-// those controls silently do nothing (this is "clicking Extensions does
-// nothing"). Extension tiles ARE real <a href> and already navigate via the
-// handler above; here we wire the JS-only controls to the real server-rendered
-// category/search URLs (which GUST proxies fine), turning the dead SPA back
+// ── Preserve form navigation semantics ──────────────────────────────
+// Some page controls trigger navigation through JavaScript without an href.
+// Keep their destinations inside the proxy by converting them to ordinary
+// document navigations; links with href are already handled above.
 // into a working multi-page store. window-capture so we run before boq.
 if (fakeLoc.hostname === 'chromewebstore.google.com') {
   const CWS = 'https://chromewebstore.google.com';
@@ -19837,7 +19734,7 @@ const _open = window.open;
 window.open = function(url, target, features) { if (!url || url === 'about:blank') return null; const resolved = resolve(url); parent.postMessage({ t: 'n', u: resolved }, '*'); return { closed: false, close: () => {}, focus: () => {}, blur: () => {}, postMessage: () => {}, location: { href: resolved }, document: { write: () => {}, close: () => {} } }; };
 
 // Intercept the Navigation API (window.navigation) — used by Chromium-based SPAs
-// like Brave Search to navigate without touching location or firing a click event.
+// to navigate without touching location or firing a click event.
 // Without this, result-link clicks bypass every other intercept and navigate natively.
 try {
   if (window.navigation) {
@@ -19846,7 +19743,7 @@ try {
       if (!dest || /^(about:|blob:|javascript:)/i.test(dest)) return;
       // Only intercept real forward navigations (link clicks, programmatic navigate()).
       // 'replace' and 'reload' are used by SPAs for state management — intercepting
-      // them causes pages like YouTube to reload mid-initialization.
+      // them can cause single-page apps to reload mid-initialization.
       const navType = e.navigationType;
       if (navType === 'replace' || navType === 'reload' || navType === 'traverse') return;
       // Don't intercept navigations to the exact same URL (minus hash) — these
@@ -19910,12 +19807,6 @@ const origReplace = history.replaceState;
 history.pushState = function(s, t, u) { if (u) { try { Object.assign(fakeLoc, new URL(resolve(u))); } catch {} parent.postMessage({ t: 'uc', u: fakeLoc.href }, '*'); } return origPush.call(this, s, t, null); };
 history.replaceState = function(s, t, u) { if (u) { try { Object.assign(fakeLoc, new URL(resolve(u))); } catch {} parent.postMessage({ t: 'uc', u: fakeLoc.href }, '*'); } return origReplace.call(this, s, t, null); };
 
-try {
-  if (window.MediaSource && MediaSource.canConstructInDedicatedWorker) {
-    Object.defineProperty(MediaSource, 'canConstructInDedicatedWorker', { get: function () { return false; }, configurable: true });
-  }
-} catch (e) {}
-const _mseWorkerShim = 'try{if(self.MediaSource&&self.MediaSource.canConstructInDedicatedWorker)Object.defineProperty(self.MediaSource,"canConstructInDedicatedWorker",{get:function(){return false;},configurable:true});}catch(e){}' + String.fromCharCode(10);
 const OrigWorker = window.Worker;
 if (OrigWorker) {
   window.Worker = function(url, opts) {
@@ -19927,13 +19818,7 @@ if (OrigWorker) {
     p.then(r => {
       const arr = responseBytes(r);
       const source = new TextDecoder().decode(arr);
-      const lineEnd = source.startsWith('#!') ? source.indexOf(String.fromCharCode(10)) : -1;
-      const workerSource = lineEnd >= 0
-        ? [source.slice(0, lineEnd + 1), _mseWorkerShim, source.slice(lineEnd + 1)]
-        : source.startsWith('#!')
-          ? [source + String.fromCharCode(10), _mseWorkerShim]
-          : [_mseWorkerShim, source];
-      const blob = new Blob(workerSource, { type: 'application/javascript' });
+      const blob = new Blob([source], { type: 'application/javascript' });
       const real = new OrigWorker(URL.createObjectURL(blob), opts);
       w.postMessage = m => real.postMessage(m);
       w.terminate = () => real.terminate();
@@ -20069,49 +19954,6 @@ try {
 } catch(e) {}
 
 try { document.querySelectorAll('input, textarea').forEach(el => el.spellcheck = SPELLCHECK); } catch(e) {}
-
-// ── Cache API shim ──────────────────────────────────────────────────────────
-// window.caches in the blob:null frame rejects with SecurityError on open() —
-// same opaque-origin family as the localStorage/IDB shims. In-memory Cache +
-// CacheStorage so pages and the SW emulator below get a working cache layer.
-// ponytail: not persistent — becomes IDB/parent-backed only if a site needs it.
-(function(){
-  function _ck(r){ try { return resolve(typeof r === 'string' ? r : ((r && r.url) || String(r))).split('#')[0]; } catch(e) { return String(r); } }
-  function GCache(){ this._m = new Map(); }
-  GCache.prototype.match = function(r, o){
-    const q = _ck(r);
-    let hit = this._m.get(q);
-    if (!hit && o && o.ignoreSearch) {
-      const base = q.split('?')[0];
-      for (const k of this._m.keys()) { if (k.split('?')[0] === base) { hit = this._m.get(k); break; } }
-    }
-    return Promise.resolve(hit ? hit.clone() : undefined);
-  };
-  GCache.prototype.matchAll = function(r, o){
-    if (!r) return Promise.resolve(Array.from(this._m.values()).map(function(x){ return x.clone(); }));
-    return this.match(r, o).then(function(x){ return x ? [x] : []; });
-  };
-  GCache.prototype.put = function(r, res){ try { this._m.set(_ck(r), res.clone()); } catch(e) { this._m.set(_ck(r), res); } return Promise.resolve(); };
-  GCache.prototype.add = function(r){
-    const c = this;
-    return window.fetch(typeof r === 'string' ? r : r.url).then(function(res){
-      if (!res.ok && res.status !== 0) throw new TypeError('cache add failed: ' + res.status);
-      return c.put(r, res);
-    });
-  };
-  GCache.prototype.addAll = function(list){ const c = this; return Promise.all((list || []).map(function(r){ return c.add(r); })).then(function(){}); };
-  GCache.prototype['delete'] = function(r){ return Promise.resolve(this._m['delete'](_ck(r))); };
-  GCache.prototype.keys = function(){ return Promise.resolve(Array.from(this._m.keys()).map(function(u){ try { return new Request(u); } catch(e) { return { url: u }; } })); };
-  const _stores = new Map();
-  const gCaches = {
-    open: function(n){ if (!_stores.has(n)) _stores.set(n, new GCache()); return Promise.resolve(_stores.get(n)); },
-    has: function(n){ return Promise.resolve(_stores.has(n)); },
-    'delete': function(n){ return Promise.resolve(_stores['delete'](n)); },
-    keys: function(){ return Promise.resolve(Array.from(_stores.keys())); },
-    match: function(r, o){ let p = Promise.resolve(undefined); _stores.forEach(function(c){ p = p.then(function(hit){ return hit || c.match(r, o); }); }); return p; }
-  };
-  try { Object.defineProperty(window, 'caches', { get: function(){ return gCaches; }, configurable: true }); } catch(e) {}
-})();
 
 // ── Notification shim ───────────────────────────────────────────────────────
 // The opaque frame can never be granted Notification permission; GUST is the
@@ -20820,7 +20662,7 @@ parent.postMessage({ t: 'ready' }, '*');
                     // Dynamically-injected external script: fetch through the proxy, run the
                     // AST location-rewrite (via the iframe-exposed __gustRewriteJs), return a
                     // data: URL. Mirrors the initial-HTML classic-script path so a runtime app
-                    // bundle (e.g. YouTube's desktop_polymer) gets its router's location reads
+                    // bundle gets its router's location reads
                     // rewritten instead of hitting the raw blob:null origin.
                     const { i, url } = d;
                     const msgTabId = fromPageFrame ? frameTabId : activeTabId;
@@ -20841,9 +20683,9 @@ parent.postMessage({ t: 'ready' }, '*');
                         let jsText = new TextDecoder('utf-8').decode(new Uint8Array(r.buf));
                         try {
                             if (typeof window.__gustRewriteJsAsync === 'function') {
-                                jsText = await window.__gustRewriteJsAsync(jsText);
+                                jsText = await window.__gustRewriteJsAsync(jsText, url);
                             } else if (window.__gustRewriteJs) {
-                                jsText = window.__gustRewriteJs(jsText);
+                                jsText = window.__gustRewriteJs(jsText, url);
                             }
                         } catch (e) {}
                         if (requestController.signal.aborted) return;
@@ -20933,7 +20775,7 @@ parent.postMessage({ t: 'ready' }, '*');
                 if (d.t === "lsClear") { if (d.origin) clearPageLS(d.origin); return; }
                 if (d.t === 'extinstall') {
                     if (inactivePageFrame) return;
-                    // In-page "Add to GUST" button on Chrome Web Store detail pages.
+                    // In-page "Add to GUST" button on proxied extension detail pages.
                     try { if (typeof GustExt !== 'undefined' && GustExt._installUI) GustExt._installUI(d.u || pageUrl, _replyTo); } catch (e) {}
                     return;
                 }
@@ -20983,7 +20825,7 @@ parent.postMessage({ t: 'ready' }, '*');
                     }
                     _pendingNavHint = null;
                     // Guard: don't full-reload for same-origin/same-path navigations
-                    // (YouTube SPA calls location.assign/replace with its own URL or adds
+                    // (a single-page app calls location.assign/replace with its own URL or adds
                     // query params via pushState — these must not trigger a new go()).
                     // Skip this guard for form submissions (d.form=1) since changing the
                     // query string IS the user's intent (e.g. editing a search query).
@@ -20991,7 +20833,7 @@ parent.postMessage({ t: 'ready' }, '*');
                         try {
                             const _du = new URL(normUrl(d.u)); const _pu = new URL(pageUrl || '');
                             // Compare origin + pathname + search — SPAs that change ?q= ARE
-                            // real navigations (Brave Search, GitHub search, etc.).
+                            // real navigations (for example, submitted search forms).
                             if (_du.origin === _pu.origin && _du.pathname === _pu.pathname && _du.search === _pu.search) {
                                 log('[nav] same-page nav ignored: ' + d.u.slice(0, 60), 'info');
                                 return;
@@ -21038,7 +20880,7 @@ parent.postMessage({ t: 'ready' }, '*');
                         return;
                     }
                     // Throttle: ignore location.reload() calls within 15s of page load
-                    // to stop SPAs like YouTube from reloading mid-initialization.
+                    // to stop SPAs from reloading mid-initialization.
                     const _now = Date.now();
                     if (!_lastPageLoadTime || (_now - _lastPageLoadTime) > 15000) {
                         log('[nav] location.reload()' + cookieFlag + ' → reloading', 'info');
@@ -21187,7 +21029,7 @@ parent.postMessage({ t: 'ready' }, '*');
 
             // ── Detect file type from MIME + URL extension ─────────────────
             // Hostnames that intentionally serve raw source text — never render as HTML.
-            // Covers: GitHub raw files & gists, GitLab raw, Bitbucket raw, Pastebin raw,
+            // Covers raw files and gists from source-hosting services, as well as paste sites,
             //         Hastebin, sourcehut plain, paste.mozilla.org, dpaste, etc.
             const RAW_SOURCE_HOSTS = /^(raw\.githubusercontent\.com|gist\.githubusercontent\.com|gitlab\.com|raw\.gitlab\.com|bitbucket\.org|pastebin\.com|hastebin\.com|haste\.znc\.in|paste\.mozilla\.org|dpaste\.com|dpaste\.org|sourcehut\.org|git\.sr\.ht|paste\.ee|termbin\.com|ghostbin\.co|controlc\.com|privatebin\.net)$/i;
 
@@ -22099,8 +21941,8 @@ _VIEWER_DL_JS +
                         // DOMParser parses with scripting DISABLED, so <noscript> children are
                         // real elements here — but in the live JS-enabled iframe they're inert
                         // text a browser would never act on. Following a noscript meta-refresh
-                        // sent Google searches to /httpservice/retry/enablejs ("turn on JS")
-                        // before Google's JS challenge ever ran.
+                        // sent searches to a JavaScript-required endpoint before the
+                        // original destination's client-side checks could run.
                         if (m.closest('noscript')) return;
                         const val = (m.getAttribute('http-equiv') || '').toLowerCase().trim();
                         if (val === 'content-security-policy' ||
@@ -22149,7 +21991,7 @@ _VIEWER_DL_JS +
                     doc.querySelectorAll('base[target]').forEach(b => b.removeAttribute('target'));
 
                     // Set base href before proxy script injection. If the page ships its
-                    // own <base href> (the Chrome Web Store uses <base href="/"> with
+                    // own <base href> (root-relative base URLs with
                     // ./relative links), honor it — overwriting it with the page path
                     // broke relative resolution on any page below the root.
                     let base = doc.querySelector('base');
@@ -22191,7 +22033,7 @@ _VIEWER_DL_JS +
                             // the JS-enabled proxy frame. Moving it into a live div re-animates
                             // its directives — most importantly <meta http-equiv="refresh">,
                             // which fires natively and navigates the frame DIRECTLY to the real
-                            // URL (DuckDuckGo's noscript refresh → html.duckduckgo.com → X-Frame
+                            // URL (a cross-host noscript refresh → X-Frame
                             // "refused to connect"). Strip meta/script from the visible placeholder.
                             placeholder.querySelectorAll('meta, script').forEach(m => m.remove());
                             n.parentNode.replaceChild(placeholder, n);
@@ -22629,21 +22471,22 @@ _VIEWER_DL_JS +
                     // Expose the AST rewriter to the parent-scope message handler so
                     // dynamically-injected <script src> (fetched at runtime, not in the
                     // initial HTML) get the same location rewrite. See the 'qjs' handler.
-                    try { window.__gustRewriteJs = rewriteLocationRefs; } catch (e) {}
+                    try { window.__gustRewriteJs = (text, moduleUrl = url) => rewriteDynamicImports(rewriteLocationRefs(text), moduleUrl); } catch (e) {}
                     // Used only when Acorn cannot parse a newer module syntax.
                     const _esmFallbackPatterns = [
                         /((?:^|[^.\w$])(?:import|export)\b[^'"()]*?\bfrom\s*)(['"])([^'"\n]+)(\2)/g,
                         /((?:^|[^.\w$])import\s*)(['"])([^'"\n]+)(\2)/g,
                         /((?:^|[^.\w$])import\s*\(\s*)(['"])([^'"\n]+)(\2)/g,
                     ];
-                    const _GUST_DYNIMP_RE = /\bimport\s*\(\s*(?:[^'"\s)]|(['"])[^'"\n]*\1\s*[^\s)])/;
-                    function rewriteComputedDynamicImports(src, moduleUrl) {
+                    const _GUST_DYNIMP_RE = /\bimport\s*\(/;
+                    // Classic scripts need their real base URL to load dynamic imports through the proxy.
+                    function rewriteDynamicImports(src, moduleUrl) {
                         if (!_GUST_DYNIMP_RE.test(src)) return src;
                         try {
-                            const ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true, allowAwaitOutsideFunction: true });
+                            const ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true, allowAwaitOutsideFunction: true, allowReturnOutsideFunction: true });
                             const edits = [];
                             acorn.walk.full(ast, n => {
-                                if (n.type !== 'ImportExpression' || !n.source || n.source.type === 'Literal') return;
+                                if (n.type !== 'ImportExpression' || !n.source) return;
                                 edits.push({ start: n.source.end, end: n.source.end, text: ',' + JSON.stringify(moduleUrl) });
                                 edits.push({ start: n.start, end: n.source.start, text: '__gustDynImp(' });
                             });
@@ -22656,23 +22499,36 @@ _VIEWER_DL_JS +
                         } catch (e) {}
                         return src;
                     }
-                    async function rewriteJsTextAsync(text) {
-                        if (!text || text.length < 16384 || text.indexOf('location') === -1) return rewriteLocationRefs(text);
-                        gustJsWorkerPool.init(rewriteLocationRefs);
-                        if (gustJsWorkerPool.ready) {
-                            try { return await gustJsWorkerPool.run({ text, mode: 'text' }, text.length); } catch (e) {}
+                    async function rewriteJsTextAsync(text, moduleUrl = url) {
+                        let rewritten = text || '';
+                        if (rewritten.length >= 16384 && rewritten.indexOf('location') !== -1) {
+                            gustJsWorkerPool.init(rewriteLocationRefs);
+                            if (gustJsWorkerPool.ready) {
+                                try { rewritten = await gustJsWorkerPool.run({ text: rewritten, mode: 'text' }, rewritten.length); }
+                                catch (e) { rewritten = rewriteLocationRefs(rewritten); }
+                            } else {
+                                rewritten = rewriteLocationRefs(rewritten);
+                            }
+                        } else {
+                            rewritten = rewriteLocationRefs(rewritten);
                         }
-                        return rewriteLocationRefs(text);
+                        return rewriteDynamicImports(rewritten, moduleUrl);
                     }
                     try { window.__gustRewriteJsAsync = rewriteJsTextAsync; } catch (e) {}
                     async function jsBufToDataUrl(buf, scriptUrl) {
+                        let sourceText = new TextDecoder('utf-8').decode(new Uint8Array(buf));
                         if (buf.byteLength >= 16384) {
                             gustJsWorkerPool.init(rewriteLocationRefs);
                             if (gustJsWorkerPool.ready) {
-                                try { return await gustJsWorkerPool.run({ buf: buf.slice(0), url: scriptUrl }, buf.byteLength); } catch (e) {}
+                                try {
+                                    if (!_GUST_DYNIMP_RE.test(sourceText)) {
+                                        return await gustJsWorkerPool.run({ buf: buf.slice(0), url: scriptUrl }, buf.byteLength);
+                                    }
+                                    sourceText = await gustJsWorkerPool.run({ text: sourceText, mode: 'text' }, sourceText.length);
+                                } catch (e) {}
                             }
                         }
-                        const text = rewriteLocationRefs(new TextDecoder('utf-8').decode(new Uint8Array(buf))) + '\n//# sourceURL=' + scriptUrl;
+                        const text = rewriteDynamicImports(rewriteLocationRefs(sourceText), scriptUrl) + '\n//# sourceURL=' + scriptUrl;
                         return 'data:text/javascript;charset=utf-8;base64,' + Base64.encode(new TextEncoder().encode(text));
                     }
                     async function transformModuleSource(src, moduleUrl) {
@@ -22750,8 +22606,8 @@ _VIEWER_DL_JS +
                             }
                             moduleSource = moduleSource.replace(/\bimport\.meta\.url\b/g, JSON.stringify(moduleUrl));
                         }
-                        const out = await rewriteJsTextAsync(moduleSource);
-                        return rewriteComputedDynamicImports(out, moduleUrl);
+                        const out = await rewriteJsTextAsync(moduleSource, moduleUrl);
+                        return rewriteDynamicImports(out, moduleUrl);
                     }
                     async function proxyEsmModule(absUrl) {
                         if (_esmBlobCache.has(absUrl)) { const v = _esmBlobCache.get(absUrl); return v === null ? absUrl : v; }
@@ -22807,8 +22663,8 @@ _VIEWER_DL_JS +
                         const t = (scr.getAttribute('type') || '').toLowerCase();
                         if (t && t !== 'text/javascript' && t !== 'application/javascript' && t !== 'module') return;
                         const code = scr.textContent;
-                        if (!code || code.indexOf('location') === -1) return;
-                        try { scr.textContent = rewriteLocationRefs(code); } catch {}
+                        if (!code || (code.indexOf('location') === -1 && !_GUST_DYNIMP_RE.test(code))) return;
+                        try { scr.textContent = rewriteDynamicImports(rewriteLocationRefs(code), url); } catch {}
                     });
 
                     // Process every script through the proxy. The concurrency setting bounds
@@ -24702,11 +24558,10 @@ _VIEWER_DL_JS +
                 if (storeEl) storeEl.style.display = "none";
             }
 
-            // ── GUST-native Chrome Web Store ──────────────────────────────────
-            // The real store loads but its Google boq framework can't initialize
-            // through the proxy (service-graph RPCs fail), so tiles are dead. This
-            // native store parent-fetches store HTML (the initial load works), pulls
-            // out real extension IDs, and installs the actual CRX by ID.
+            // ── Native extension-store fallback ──────────────────────────────
+            // Some extension listings depend on client-side module federation that
+            // cannot initialize in this proxy context. Render the listing in GUST,
+            // then install the actual package by ID.
             const EXT_STORE_SEED = [
                 { id: 'ddkjiahejlhfcafbddmgiahcphecmpfh', name: 'uBlock Origin Lite', meta: 'Content blocker' },
                 { id: 'eimadpbcbfnmbkopoojfekhnkhdbieeh', name: 'Dark Reader', meta: 'Dark mode for every site' },
@@ -26895,480 +26750,6 @@ _VIEWER_DL_JS +
             }, 400);
             // ─────────────────────────────────────────────────────────────────
 
-            // ── GUST Self-Updater (preserves GUST Patcher & all settings) ──────
-            (() => {
-                const GUST_UPDATE_REPO = 'nautilus-os/GUST';
-                const GUST_BUILD_DATE = '2026-12-03T23:18:56Z';
-                const GUST_COMMITS_API = 'https://api.github.com/repos/' + GUST_UPDATE_REPO + '/commits?path=index.html&per_page=1';
-                const GUST_RAW_URLS = [
-                    'https://raw.githubusercontent.com/' + GUST_UPDATE_REPO + '/main/index.html',
-                    'https://cdn.jsdelivr.net/gh/' + GUST_UPDATE_REPO + '@main/index.html'
-                ];
-                const LS_AUTO_KEY      = 'gust:update:auto:v1';
-                const LS_INSTALLED_KEY = 'gust:update:installed_sha:v1';
-                const LS_DISMISSED_KEY = 'gust:update:dismissed_sha:v1';
-                const LS_LAST_CHK_KEY  = 'gust:update:last_check:v1';
-                const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
-
-                let _latestUpdateInfo = null;
-                let _updateInProgress = false;
-
-                async function fetchUpdateResource(url, asJson = false) {
-                    // 1. Try direct fetch first (works on file:// and unblocked networks)
-                    try {
-                        const ctrl = new AbortController();
-                        const timer = setTimeout(() => ctrl.abort(), 9000);
-                        const resp = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
-                        clearTimeout(timer);
-                        if (resp.ok) {
-                            return asJson ? await resp.json() : await resp.text();
-                        }
-                    } catch (e) {}
-
-                    // 2. Fallback to GUST's WISP/libcurl tunnel if available
-                    if (typeof curl !== 'undefined' && curl !== null && typeof queueFetch === 'function') {
-                        const res = await queueFetch(url, {
-                            internal: true,
-                            headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'GUST-Updater' }
-                        });
-                        if (res && res.status >= 200 && res.status < 300 && res.buf) {
-                            const text = new TextDecoder('utf-8').decode(res.buf);
-                            return asJson ? JSON.parse(text) : text;
-                        }
-                    }
-                    throw new Error('Could not reach GitHub');
-                }
-
-                function extractPatcherData() {
-                    let stampComment = '';
-                    let isLite = false;
-                    try {
-                        for (let i = 0; i < document.childNodes.length; i++) {
-                            const n = document.childNodes[i];
-                            if (n && n.nodeType === 8 && n.nodeValue && n.nodeValue.indexOf('GUST Patcher') !== -1) {
-                                stampComment = '<!--' + n.nodeValue + '-->';
-                                if (n.nodeValue.indexOf('preset:lite') !== -1) isLite = true;
-                                break;
-                            }
-                        }
-                    } catch (e) {}
-
-                    let patchBlock = '';
-                    let hasPatcher = false;
-                    try {
-                        const head = document.head;
-                        if (head) {
-                            const scripts = head.querySelectorAll('script');
-                            for (let i = 0; i < scripts.length; i++) {
-                                const sc = scripts[i];
-                                const txt = sc.textContent || '';
-                                if (txt.indexOf('[GUST Patcher] patch failed:') !== -1) {
-                                    hasPatcher = true;
-                                    patchBlock = '<!-- GUST Patcher patch -->\n<script>\n' + txt.trim() + '\n<\/script>';
-                                    break;
-                                }
-                            }
-                        }
-                    } catch (e) {}
-
-                    return { stampComment, patchBlock, hasPatcher, isLite };
-                }
-
-                function buildSettingsSnapshotBlock(extraOverrides = {}) {
-                    const instData = {};
-                    try {
-                        for (let i = 0; i < ls.length; i++) {
-                            const k = ls.key(i);
-                            if (k != null) {
-                                const v = ls.getItem(k);
-                                if (v !== null) instData[k] = v;
-                            }
-                        }
-                    } catch (e) {}
-                    Object.keys(extraOverrides).forEach(k => {
-                        if (extraOverrides[k] === null) delete instData[k];
-                        else instData[k] = String(extraOverrides[k]);
-                    });
-
-                    const sharedData = {};
-                    ['gust:cookies:v1', 'gust:pagels:v1'].forEach(k => {
-                        try {
-                            const v = localStorage.getItem(k);
-                            if (v !== null) sharedData[k] = v;
-                        } catch (e) {}
-                    });
-
-                    const seedId = 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
-                    const payloadObj = { seedId, instData, sharedData };
-                    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payloadObj))));
-
-                    const runner = [
-                        '(function(){',
-                        '  try {',
-                        '    var data = JSON.parse(decodeURIComponent(escape(atob(' + JSON.stringify(b64) + '))));',
-                        '    var id = null;',
-                        '    try { id = sessionStorage.getItem("__gust_inst__") || window._sessionInstId; } catch(e) {}',
-                        '    if (!id) {',
-                        '      id = "gi_" + Math.random().toString(36).slice(2) + Date.now().toString(36);',
-                        '      try { sessionStorage.setItem("__gust_inst__", id); } catch(e) {}',
-                        '      window._sessionInstId = id;',
-                        '    }',
-                        '    var marker = id + ":__gust_seed_" + data.seedId;',
-                        '    if (!localStorage.getItem(marker)) {',
-                        '      var inst = data.instData || {};',
-                        '      Object.keys(inst).forEach(function(k){',
-                        '        try { localStorage.setItem(id + ":" + k, inst[k]); } catch(e) {}',
-                        '      });',
-                        '      var shared = data.sharedData || {};',
-                        '      Object.keys(shared).forEach(function(k){',
-                        '        try { if (localStorage.getItem(k) === null) localStorage.setItem(k, shared[k]); } catch(e) {}',
-                        '      });',
-                        '      try { localStorage.setItem(marker, "1"); } catch(e) {}',
-                        '    }',
-                        '  } catch(e) { console.error("[GUST Updater] settings restore failed:", e); }',
-                        '})();'
-                    ].join('\n');
-
-                    return '<!-- GUST Settings Snapshot -->\n<script id="gust-settings-snapshot">\n' + runner + '\n<\/script>';
-                }
-
-                function escapeHtmlSimple(s) {
-                    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-                }
-
-                function updateAboutInfoUI() {
-                    const infoEl = document.getElementById('settingsUpdateCurrentInfo');
-                    if (!infoEl) return;
-                    const installedSha = (() => { try { return ls.getItem(LS_INSTALLED_KEY); } catch { return null; } })();
-                    const patcher = extractPatcherData();
-                    const buildLabel = installedSha
-                        ? '<span style="font-family:var(--mono);color:var(--ac);">' + escapeHtmlSimple(installedSha.slice(0, 7)) + '</span>'
-                        : '<span style="font-family:var(--mono);color:var(--tx);">' + escapeHtmlSimple(GUST_BUILD_DATE.slice(0, 10)) + '</span>';
-                    const patchLabel = patcher.hasPatcher
-                        ? (patcher.isLite ? 'GUST Patcher (Lite)' : 'GUST Patcher (Custom)')
-                        : 'Base GUST';
-                    infoEl.innerHTML =
-                        '<div>Current build: ' + buildLabel + ' &middot; <span style="color:var(--tx3);">' + escapeHtmlSimple(patchLabel) + '</span></div>' +
-                        '<div>Repository: <a href="https://github.com/' + GUST_UPDATE_REPO + '" target="_blank" rel="noopener" style="color:var(--ac);">https://github.com/' + GUST_UPDATE_REPO + '</a></div>';
-                }
-
-                function showUpdateToast(info) {
-                    const toast = document.getElementById('gustUpdateToast');
-                    const meta  = document.getElementById('gustUpdateMeta');
-                    const link  = document.getElementById('gustUpdateViewLink');
-                    const badge = document.getElementById('gustUpdatePreserveBadge');
-                    if (!toast || !meta) return;
-
-                    const shortSha = (info.sha || '').slice(0, 7);
-                    const dateStr  = info.date ? new Date(info.date).toLocaleDateString() : '';
-                    const firstLine = (info.message || 'New update available').split('\n')[0].slice(0, 90);
-                    meta.innerHTML = '<span class="gust-update-sha">' + escapeHtmlSimple(shortSha) + '</span>' +
-                        (dateStr ? '<span style="color:var(--tx3);font-size:11px;margin-right:6px;">' + escapeHtmlSimple(dateStr) + '</span>' : '') +
-                        '<span>' + escapeHtmlSimple(firstLine) + '</span>';
-
-                    if (link && info.htmlUrl) link.href = info.htmlUrl;
-                    if (badge) {
-                        const patcher = extractPatcherData();
-                        badge.querySelector('span').textContent = patcher.hasPatcher
-                            ? 'Replaces in-place · keeps settings & GUST Patcher patches'
-                            : 'Replaces in-place · keeps all settings';
-                    }
-                    toast.style.display = 'flex';
-                }
-
-                // Store/retrieve FileSystemFileHandle in IndexedDB so future updates replace in 1 click
-                function openUpdaterHandleDB() {
-                    return new Promise((resolve, reject) => {
-                        const req = indexedDB.open('gust_updater_handles', 1);
-                        req.onupgradeneeded = () => {
-                            try { req.result.createObjectStore('handles'); } catch (e) {}
-                        };
-                        req.onsuccess = () => resolve(req.result);
-                        req.onerror   = () => reject(req.error);
-                    });
-                }
-                async function getSavedFileHandle() {
-                    try {
-                        const db = await openUpdaterHandleDB();
-                        return await new Promise((resolve) => {
-                            const tx = db.transaction('handles', 'readonly');
-                            const r  = tx.objectStore('handles').get('self_file_handle');
-                            r.onsuccess = () => resolve(r.result || null);
-                            r.onerror   = () => resolve(null);
-                        });
-                    } catch (e) { return null; }
-                }
-                async function saveFileHandle(handle) {
-                    try {
-                        const db = await openUpdaterHandleDB();
-                        await new Promise((resolve) => {
-                            const tx = db.transaction('handles', 'readwrite');
-                            tx.objectStore('handles').put(handle, 'self_file_handle');
-                            tx.oncomplete = () => resolve();
-                            tx.onerror    = () => resolve();
-                        });
-                    } catch (e) {}
-                }
-
-                async function writeUpdatedFile(html, filename) {
-                    // Try File System Access API first to overwrite the local file in-place
-                    if (typeof window.showSaveFilePicker === 'function') {
-                        let handle = await getSavedFileHandle();
-                        if (handle) {
-                            try {
-                                const perm = await handle.requestPermission({ mode: 'readwrite' });
-                                if (perm !== 'granted') handle = null;
-                            } catch (e) { handle = null; }
-                        }
-                        if (!handle) {
-                            try {
-                                handle = await window.showSaveFilePicker({
-                                    suggestedName: filename,
-                                    types: [{ description: 'HTML Document', accept: { 'text/html': ['.html', '.htm'] } }]
-                                });
-                                await saveFileHandle(handle);
-                            } catch (e) {
-                                if (e && e.name === 'AbortError') return 'aborted';
-                                handle = null;
-                            }
-                        }
-                        if (handle) {
-                            const writable = await handle.createWritable();
-                            await writable.write(html);
-                            await writable.close();
-                            return 'replaced-disk';
-                        }
-                    }
-
-                    // Fallback for browsers without showSaveFilePicker (Firefox/Safari): download file
-                    const blob = new Blob([html], { type: 'text/html' });
-                    const url  = URL.createObjectURL(blob);
-                    const a    = document.createElement('a');
-                    a.href     = url;
-                    a.download = filename;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(url), 5000);
-                    return 'downloaded';
-                }
-
-                async function applyGustUpdate(info) {
-                    if (_updateInProgress) return;
-                    _updateInProgress = true;
-                    const toastBtn = document.getElementById('gustUpdateDownloadBtn');
-                    const aboutBtn = document.getElementById('settingsApplyUpdateBtn');
-                    const aboutStatus = document.getElementById('settingsUpdateStatus');
-
-                    const setBusy = (busy, label, iconClass = 'fa-arrows-rotate') => {
-                        if (toastBtn) {
-                            toastBtn.disabled = busy;
-                            toastBtn.innerHTML = busy
-                                ? '<i class="fas fa-spinner fa-spin"></i><span>' + label + '</span>'
-                                : '<i class="fas ' + iconClass + '"></i><span>' + label + '</span>';
-                        }
-                        if (aboutBtn) {
-                            aboutBtn.disabled = busy;
-                            aboutBtn.innerHTML = busy
-                                ? '<i class="fas fa-spinner fa-spin"></i><span>' + label + '</span>'
-                                : '<i class="fas ' + iconClass + '"></i><span>' + label + '</span>';
-                        }
-                    };
-
-                    setBusy(true, 'Updating...');
-                    if (aboutStatus) showStatusMsg(aboutStatus, 'Fetching latest GUST from GitHub...', '');
-
-                    try {
-                        let html = null;
-                        for (const rawUrl of GUST_RAW_URLS) {
-                            try {
-                                const candidate = await fetchUpdateResource(rawUrl, false);
-                                if (candidate && /<!doctype\s+html/i.test(candidate) && candidate.indexOf('</html>') !== -1) {
-                                    html = candidate;
-                                    break;
-                                }
-                            } catch (e) {}
-                        }
-                        if (!html) throw new Error('Failed to download valid index.html');
-
-                        // Strip any previous settings snapshot if somehow present upstream
-                        html = html.replace(/<!--\s*GUST Settings Snapshot\s*-->\s*<script[^>]*id="gust-settings-snapshot"[^>]*>[\s\S]*?<\/script>\s*/gi, '');
-
-                        const patcher = extractPatcherData();
-                        const snapshotBlock = buildSettingsSnapshotBlock({
-                            [LS_INSTALLED_KEY]: info && info.sha ? info.sha : '',
-                            [LS_DISMISSED_KEY]: null
-                        });
-
-                        const headInjection = '\n' + snapshotBlock + (patcher.patchBlock ? '\n' + patcher.patchBlock : '') + '\n';
-                        if (html.indexOf('</head>') !== -1) {
-                            html = html.replace('</head>', headInjection + '</head>');
-                        } else {
-                            const firstScript = html.indexOf('<script');
-                            if (firstScript !== -1) {
-                                html = html.slice(0, firstScript) + headInjection + html.slice(firstScript);
-                            }
-                        }
-
-                        if (patcher.stampComment) {
-                            html = html.replace(/<!doctype\s+html>/i, '$&\n' + patcher.stampComment);
-                        }
-
-                        const filename = patcher.isLite ? 'GUST-Lite.html' : (patcher.hasPatcher ? 'GUST-Patched.html' : 'GUST.html');
-                        const result = await writeUpdatedFile(html, filename);
-                        if (result === 'aborted') {
-                            setBusy(false, 'Update & Replace');
-                            if (aboutStatus) showStatusMsg(aboutStatus, 'Update cancelled.', '');
-                            return;
-                        }
-
-                        if (info && info.sha) {
-                            try {
-                                ls.setItem(LS_INSTALLED_KEY, info.sha);
-                                ls.removeItem(LS_DISMISSED_KEY);
-                            } catch (e) {}
-                        }
-                        updateAboutInfoUI();
-
-                        if (result === 'replaced-disk') {
-                            setBusy(false, 'Updated! Reloading...', 'fa-check');
-                            if (aboutStatus) showStatusMsg(aboutStatus, 'Replaced ' + filename + ' in-place! Reloading...', 'ok');
-                            setTimeout(() => {
-                                if (location.protocol === 'file:') {
-                                    location.reload();
-                                } else {
-                                    document.open();
-                                    document.write(html);
-                                    document.close();
-                                }
-                            }, 700);
-                        } else {
-                            setBusy(false, 'Downloaded! Applying...', 'fa-check');
-                            if (aboutStatus) showStatusMsg(aboutStatus, 'Downloaded ' + filename + ' & applying update now...', 'ok');
-                            setTimeout(() => {
-                                document.open();
-                                document.write(html);
-                                document.close();
-                            }, 900);
-                        }
-                    } catch (err) {
-                        setBusy(false, 'Retry Update');
-                        if (aboutStatus) showStatusMsg(aboutStatus, 'Update failed: ' + (err && err.message ? err.message : 'Unknown error'), 'err');
-                    } finally {
-                        _updateInProgress = false;
-                    }
-                }
-
-                async function checkForGustUpdates(manual = false) {
-                    try {
-                        if (!manual) {
-                            const autoPref = ls.getItem(LS_AUTO_KEY);
-                            if (autoPref === '0') return;
-                            const lastChk = parseInt(ls.getItem(LS_LAST_CHK_KEY) || '0', 10);
-                            if (Date.now() - lastChk < AUTO_CHECK_INTERVAL_MS) return;
-                        }
-                        ls.setItem(LS_LAST_CHK_KEY, String(Date.now()));
-                    } catch (e) {}
-
-                    const aboutStatus = document.getElementById('settingsUpdateStatus');
-                    const checkBtn    = document.getElementById('settingsCheckUpdateBtn');
-                    const applyBtn    = document.getElementById('settingsApplyUpdateBtn');
-
-                    if (manual && checkBtn) {
-                        checkBtn.disabled = true;
-                        checkBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Checking...</span>';
-                    }
-
-                    try {
-                        const commits = await fetchUpdateResource(GUST_COMMITS_API, true);
-                        if (!Array.isArray(commits) || !commits.length) throw new Error('No commit info returned');
-                        const latest = commits[0];
-                        const sha    = latest.sha || '';
-                        const date   = (latest.commit && (latest.commit.committer?.date || latest.commit.author?.date)) || '';
-                        const msg    = (latest.commit && latest.commit.message) || '';
-                        const htmlUrl = latest.html_url || ('https://github.com/' + GUST_UPDATE_REPO + '/commits/main');
-
-                        const installedSha = (() => { try { return ls.getItem(LS_INSTALLED_KEY); } catch { return null; } })();
-                        const dismissedSha = (() => { try { return ls.getItem(LS_DISMISSED_KEY); } catch { return null; } })();
-
-                        let isNewer = false;
-                        if (installedSha) {
-                            isNewer = !!sha && sha !== installedSha;
-                        } else if (date) {
-                            isNewer = (new Date(date).getTime() - new Date(GUST_BUILD_DATE).getTime()) > 5 * 60 * 1000;
-                        }
-
-                        if (isNewer) {
-                            _latestUpdateInfo = { sha, date, message: msg, htmlUrl };
-                            if (applyBtn) applyBtn.style.display = 'inline-flex';
-                            if (manual && aboutStatus) {
-                                showStatusMsg(aboutStatus, 'Update available: ' + sha.slice(0, 7) + ' — ' + msg.split('\n')[0], 'ok');
-                            }
-                            if (manual || sha !== dismissedSha) {
-                                showUpdateToast(_latestUpdateInfo);
-                            }
-                        } else {
-                            _latestUpdateInfo = null;
-                            if (applyBtn) applyBtn.style.display = 'none';
-                            if (manual && aboutStatus) showStatusMsg(aboutStatus, 'You are on the latest version of GUST.', 'ok');
-                        }
-                    } catch (err) {
-                        if (manual && aboutStatus) {
-                            showStatusMsg(aboutStatus, 'Could not check for updates: ' + (err && err.message ? err.message : 'Network error'), 'err');
-                        }
-                    } finally {
-                        if (manual && checkBtn) {
-                            checkBtn.disabled = false;
-                            checkBtn.innerHTML = '<i class="fas fa-rotate"></i><span>Check for Updates</span>';
-                        }
-                    }
-                }
-
-                window._checkGustUpdates = checkForGustUpdates;
-
-                // Wire up Update UI controls
-                setTimeout(() => {
-                    updateAboutInfoUI();
-                    const autoSw = document.getElementById('settingsAutoUpdateSwitch');
-                    if (autoSw) {
-                        try {
-                            const v = ls.getItem(LS_AUTO_KEY);
-                            if (v === '0') autoSw.classList.remove('on');
-                            else autoSw.classList.add('on');
-                        } catch (e) {}
-                        autoSw.addEventListener('click', () => {
-                            const on = autoSw.classList.toggle('on');
-                            try { ls.setItem(LS_AUTO_KEY, on ? '1' : '0'); } catch (e) {}
-                        });
-                    }
-
-                    const checkBtn = document.getElementById('settingsCheckUpdateBtn');
-                    if (checkBtn) checkBtn.addEventListener('click', () => checkForGustUpdates(true));
-
-                    const applyBtn = document.getElementById('settingsApplyUpdateBtn');
-                    if (applyBtn) applyBtn.addEventListener('click', () => { if (_latestUpdateInfo) applyGustUpdate(_latestUpdateInfo); });
-
-                    const toastDlBtn = document.getElementById('gustUpdateDownloadBtn');
-                    if (toastDlBtn) toastDlBtn.addEventListener('click', () => { if (_latestUpdateInfo) applyGustUpdate(_latestUpdateInfo); });
-
-                    const dismissBtn = document.getElementById('gustUpdateDismissBtn');
-                    if (dismissBtn) dismissBtn.addEventListener('click', () => {
-                        const toast = document.getElementById('gustUpdateToast');
-                        if (toast) toast.style.display = 'none';
-                    });
-
-                    const skipBtn = document.getElementById('gustUpdateSkipBtn');
-                    if (skipBtn) skipBtn.addEventListener('click', () => {
-                        if (_latestUpdateInfo && _latestUpdateInfo.sha) {
-                            try { ls.setItem(LS_DISMISSED_KEY, _latestUpdateInfo.sha); } catch (e) {}
-                        }
-                        const toast = document.getElementById('gustUpdateToast');
-                        if (toast) toast.style.display = 'none';
-                    });
-                }, 400);
-            })();
-            // ─────────────────────────────────────────────────────────────────
-
             // Wire up User-Agent settings
             setTimeout(() => {
                 const DEFAULT_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.7778.96 Safari/537.36';
@@ -28951,7 +28332,7 @@ _VIEWER_DL_JS +
                 }
                 if (_cnt) new MutationObserver(updShieldsBadge).observe(_cnt, { attributes: true, attributeFilter: ['data-count'] });
 
-                // ── Chrome NTP (Google-style, wired to real GUST plumbing) ──
+                // ── Chrome-like new tab, wired to GUST plumbing ──
                 const newtabEl = $('newtab');
                 newtabEl.insertAdjacentHTML('beforeend', '<div id="skinNTP"></div>');
                 const ntpEl = $('skinNTP');
@@ -32246,7 +31627,7 @@ _VIEWER_DL_JS +
                         } catch (e) { console.error('[gustext] init', e); }
                         notify();
                     },
-                    // Chrome Web Store: install the real .crx by ID, bypassing the
+                    // Install the real .crx by ID, bypassing the
                     // store's own (privileged, non-functional-here) "Add to Chrome".
                     storeId(idOrUrl) { const m = String(idOrUrl || '').match(/([a-p]{32})/); return m ? m[1] : null; },
                     async installFromStore(idOrUrl) {
@@ -32563,7 +31944,7 @@ _VIEWER_DL_JS +
                     catch (e) { alert('Failed to load extension: ' + (e && e.message || e)); }
                 });
 
-                // ── Chrome Web Store one-click install: the proxied detail page's
+                // ── One-click install from a proxied extension detail page's
                 // "Add to Chrome" button is retexted to "Add to GUST" in-page and
                 // posts {t:'extinstall'} here; replyTo gets the outcome back so the
                 // button label can settle.
@@ -32612,6 +31993,488 @@ _VIEWER_DL_JS +
                 GustExt.init().then(renderIcons);
             })();
 
+            // ── GUST Self-Updater (preserves GUST Patcher & all settings) ──────
+            (() => {
+                const GUST_UPDATE_REPO = 'nautilus-os/GUST';
+                const GUST_BUILD_DATE = '2026-12-03T23:18:56Z';
+                const GUST_COMMITS_API = 'https://api.github.com/repos/' + GUST_UPDATE_REPO + '/commits?path=index.html&per_page=1';
+                const GUST_RAW_URLS = [
+                    'https://raw.githubusercontent.com/' + GUST_UPDATE_REPO + '/main/index.html',
+                    'https://cdn.jsdelivr.net/gh/' + GUST_UPDATE_REPO + '@main/index.html'
+                ];
+                const LS_AUTO_KEY      = 'gust:update:auto:v1';
+                const LS_INSTALLED_KEY = 'gust:update:installed_sha:v1';
+                const LS_DISMISSED_KEY = 'gust:update:dismissed_sha:v1';
+                const LS_LAST_CHK_KEY  = 'gust:update:last_check:v1';
+                const AUTO_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
+                let _latestUpdateInfo = null;
+                let _updateInProgress = false;
+
+                async function fetchUpdateResource(url, asJson = false) {
+                    // 1. Try direct fetch first (works on file:// and unblocked networks)
+                    const ctrl = new AbortController();
+                    const timer = setTimeout(() => ctrl.abort(), 9000);
+                    try {
+                        const resp = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+                        if (resp.ok) {
+                            return asJson ? await resp.json() : await resp.text();
+                        }
+                    } catch (e) {
+                    } finally {
+                        clearTimeout(timer);
+                    }
+
+                    // 2. Fallback to GUST's WISP/libcurl tunnel if available
+                    if (typeof curl !== 'undefined' && curl !== null && typeof queueFetch === 'function') {
+                        const res = await queueFetch(url, {
+                            internal: true,
+                            headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'GUST-Updater' }
+                        });
+                        if (res && res.status >= 200 && res.status < 300 && res.buf) {
+                            const text = new TextDecoder('utf-8').decode(res.buf);
+                            return asJson ? JSON.parse(text) : text;
+                        }
+                    }
+                    throw new Error('Could not reach GitHub');
+                }
+
+                function extractPatcherData() {
+                    let stampComment = '';
+                    let isLite = false;
+                    try {
+                        for (let i = 0; i < document.childNodes.length; i++) {
+                            const n = document.childNodes[i];
+                            if (n && n.nodeType === 8 && n.nodeValue && n.nodeValue.indexOf('GUST Patcher') !== -1) {
+                                stampComment = '<!--' + n.nodeValue + '-->';
+                                if (n.nodeValue.indexOf('preset:lite') !== -1) isLite = true;
+                                break;
+                            }
+                        }
+                    } catch (e) {}
+
+                    let patchBlock = '';
+                    let hasPatcher = false;
+                    try {
+                        const head = document.head;
+                        if (head) {
+                            const scripts = head.querySelectorAll('script');
+                            for (let i = 0; i < scripts.length; i++) {
+                                const sc = scripts[i];
+                                const txt = sc.textContent || '';
+                                if (txt.indexOf('[GUST Patcher] patch failed:') !== -1) {
+                                    hasPatcher = true;
+                                    patchBlock = '<!-- GUST Patcher patch -->\n<script>\n' + txt.trim() + '\n<\/script>';
+                                    break;
+                                }
+                            }
+                        }
+                    } catch (e) {}
+
+                    return { stampComment, patchBlock, hasPatcher, isLite };
+                }
+
+                function buildSettingsSnapshotBlock(extraOverrides = {}) {
+                    const instData = {};
+                    try {
+                        for (let i = 0; i < ls.length; i++) {
+                            const k = ls.key(i);
+                            if (k != null) {
+                                const v = ls.getItem(k);
+                                if (v !== null) instData[k] = v;
+                            }
+                        }
+                    } catch (e) {}
+                    Object.keys(extraOverrides).forEach(k => {
+                        if (extraOverrides[k] === null) delete instData[k];
+                        else instData[k] = String(extraOverrides[k]);
+                    });
+
+                    const sharedData = {};
+                    ['gust:cookies:v1', 'gust:pagels:v1'].forEach(k => {
+                        try {
+                            const v = localStorage.getItem(k);
+                            if (v !== null) sharedData[k] = v;
+                        } catch (e) {}
+                    });
+
+                    const seedId = 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2);
+                    const payloadObj = { seedId, instData, sharedData };
+                    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payloadObj))));
+
+                    const runner = [
+                        '(function(){',
+                        '  try {',
+                        '    var data = JSON.parse(decodeURIComponent(escape(atob(' + JSON.stringify(b64) + '))));',
+                        '    var id = null;',
+                        '    try { id = sessionStorage.getItem("__gust_inst__") || window._sessionInstId; } catch(e) {}',
+                        '    if (!id) {',
+                        '      id = "gi_" + Math.random().toString(36).slice(2) + Date.now().toString(36);',
+                        '      try { sessionStorage.setItem("__gust_inst__", id); } catch(e) {}',
+                        '      window._sessionInstId = id;',
+                        '    }',
+                        '    var marker = id + ":__gust_seed_" + data.seedId;',
+                        '    if (!localStorage.getItem(marker)) {',
+                        '      var inst = data.instData || {};',
+                        '      Object.keys(inst).forEach(function(k){',
+                        '        try { localStorage.setItem(id + ":" + k, inst[k]); } catch(e) {}',
+                        '      });',
+                        '      var shared = data.sharedData || {};',
+                        '      Object.keys(shared).forEach(function(k){',
+                        '        try { if (localStorage.getItem(k) === null) localStorage.setItem(k, shared[k]); } catch(e) {}',
+                        '      });',
+                        '      try { localStorage.setItem(marker, "1"); } catch(e) {}',
+                        '    }',
+                        '  } catch(e) { console.error("[GUST Updater] settings restore failed:", e); }',
+                        '})();'
+                    ].join('\n');
+
+                    return '<!-- GUST Settings Snapshot -->\n<script id="gust-settings-snapshot">\n' + runner + '\n<\/script>';
+                }
+
+                function escapeHtmlSimple(s) {
+                    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                }
+
+                function updateAboutInfoUI() {
+                    const infoEl = document.getElementById('settingsUpdateCurrentInfo');
+                    if (!infoEl) return;
+                    const installedSha = (() => { try { return ls.getItem(LS_INSTALLED_KEY); } catch { return null; } })();
+                    const patcher = extractPatcherData();
+                    const buildLabel = installedSha
+                        ? '<span style="font-family:var(--mono);color:var(--ac);">' + escapeHtmlSimple(installedSha.slice(0, 7)) + '</span>'
+                        : '<span style="font-family:var(--mono);color:var(--tx);">' + escapeHtmlSimple(GUST_BUILD_DATE.slice(0, 10)) + '</span>';
+                    const patchLabel = patcher.hasPatcher
+                        ? (patcher.isLite ? 'GUST Patcher (Lite)' : 'GUST Patcher (Custom)')
+                        : 'Base GUST';
+                    infoEl.innerHTML =
+                        '<div>Current build: ' + buildLabel + ' &middot; <span style="color:var(--tx3);">' + escapeHtmlSimple(patchLabel) + '</span></div>' +
+                        '<div>Repository: <a href="https://github.com/' + GUST_UPDATE_REPO + '" target="_blank" rel="noopener" style="color:var(--ac);">https://github.com/' + GUST_UPDATE_REPO + '</a></div>';
+                }
+
+                function showUpdateToast(info) {
+                    const toast = document.getElementById('gustUpdateToast');
+                    const meta  = document.getElementById('gustUpdateMeta');
+                    const link  = document.getElementById('gustUpdateViewLink');
+                    const badge = document.getElementById('gustUpdatePreserveBadge');
+                    if (!toast || !meta) return;
+
+                    const shortSha = (info.sha || '').slice(0, 7);
+                    const dateStr  = info.date ? new Date(info.date).toLocaleDateString() : '';
+                    const firstLine = (info.message || 'New update available').split('\n')[0].slice(0, 90);
+                    meta.innerHTML = '<span class="gust-update-sha">' + escapeHtmlSimple(shortSha) + '</span>' +
+                        (dateStr ? '<span style="color:var(--tx3);font-size:11px;margin-right:6px;">' + escapeHtmlSimple(dateStr) + '</span>' : '') +
+                        '<span>' + escapeHtmlSimple(firstLine) + '</span>';
+
+                    if (link && info.htmlUrl) link.href = info.htmlUrl;
+                    if (badge) {
+                        const patcher = extractPatcherData();
+                        badge.querySelector('span').textContent = patcher.hasPatcher
+                            ? 'Replaces in-place · keeps settings & GUST Patcher patches'
+                            : 'Replaces in-place · keeps all settings';
+                    }
+                    toast.style.display = 'flex';
+                }
+
+                // Store/retrieve FileSystemFileHandle in IndexedDB so future updates replace in 1 click
+                function openUpdaterHandleDB() {
+                    return new Promise((resolve, reject) => {
+                        const req = indexedDB.open('gust_updater_handles', 1);
+                        req.onupgradeneeded = () => {
+                            try { req.result.createObjectStore('handles'); } catch (e) {}
+                        };
+                        req.onsuccess = () => resolve(req.result);
+                        req.onerror   = () => reject(req.error);
+                    });
+                }
+                async function getSavedFileHandle() {
+                    try {
+                        const db = await openUpdaterHandleDB();
+                        return await new Promise((resolve) => {
+                            const tx = db.transaction('handles', 'readonly');
+                            const r  = tx.objectStore('handles').get('self_file_handle');
+                            r.onsuccess = () => resolve(r.result || null);
+                            r.onerror   = () => resolve(null);
+                        });
+                    } catch (e) { return null; }
+                }
+                let _savedUpdateFileHandle = null;
+                getSavedFileHandle().then(handle => { _savedUpdateFileHandle = handle; });
+
+                async function saveFileHandle(handle) {
+                    try {
+                        const db = await openUpdaterHandleDB();
+                        await new Promise((resolve) => {
+                            const tx = db.transaction('handles', 'readwrite');
+                            tx.objectStore('handles').put(handle, 'self_file_handle');
+                            tx.oncomplete = () => resolve();
+                            tx.onerror    = () => resolve();
+                        });
+                    } catch (e) {}
+                }
+
+                function requestUpdateFileHandle(filename) {
+                    if (typeof window.showSaveFilePicker !== 'function') return Promise.resolve(null);
+                    if (_savedUpdateFileHandle && typeof _savedUpdateFileHandle.requestPermission === 'function') {
+                        try {
+                            return _savedUpdateFileHandle.requestPermission({ mode: 'readwrite' }).then(permission =>
+                                permission === 'granted' ? _savedUpdateFileHandle : null,
+                                () => null
+                            );
+                        } catch (e) { return Promise.resolve(null); }
+                    }
+
+                    try {
+                        const picker = window.showSaveFilePicker({
+                            suggestedName: filename,
+                            types: [{ description: 'HTML Document', accept: { 'text/html': ['.html', '.htm'] } }]
+                        });
+                        return picker.then(handle => {
+                            _savedUpdateFileHandle = handle;
+                            saveFileHandle(handle);
+                            return handle;
+                        }, error => error && error.name === 'AbortError' ? 'aborted' : Promise.reject(error));
+                    } catch (error) {
+                        return Promise.reject(error);
+                    }
+                }
+
+                async function writeUpdatedFile(html, filename, handle) {
+                    if (handle) {
+                        const writable = await handle.createWritable();
+                        await writable.write(html);
+                        await writable.close();
+                        return 'replaced-disk';
+                    }
+
+                    const blob = new Blob([html], { type: 'text/html' });
+                    const url  = URL.createObjectURL(blob);
+                    const a    = document.createElement('a');
+                    a.href     = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 5000);
+                    return 'downloaded';
+                }
+
+                async function applyGustUpdate(info) {
+                    if (_updateInProgress) return;
+                    _updateInProgress = true;
+                    const toastBtn = document.getElementById('gustUpdateDownloadBtn');
+                    const aboutBtn = document.getElementById('settingsApplyUpdateBtn');
+                    const aboutStatus = document.getElementById('settingsUpdateStatus');
+
+                    const setBusy = (busy, label, iconClass = 'fa-arrows-rotate') => {
+                        if (toastBtn) {
+                            toastBtn.disabled = busy;
+                            toastBtn.innerHTML = busy
+                                ? '<i class="fas fa-spinner fa-spin"></i><span>' + label + '</span>'
+                                : '<i class="fas ' + iconClass + '"></i><span>' + label + '</span>';
+                        }
+                        if (aboutBtn) {
+                            aboutBtn.disabled = busy;
+                            aboutBtn.innerHTML = busy
+                                ? '<i class="fas fa-spinner fa-spin"></i><span>' + label + '</span>'
+                                : '<i class="fas ' + iconClass + '"></i><span>' + label + '</span>';
+                        }
+                    };
+
+                    setBusy(true, 'Updating...');
+                    const patcher = extractPatcherData();
+                    const filename = patcher.isLite ? 'GUST-Lite.html' : (patcher.hasPatcher ? 'GUST-Patched.html' : 'GUST.html');
+
+                    try {
+                        const fileHandle = await requestUpdateFileHandle(filename);
+                        if (fileHandle === 'aborted') {
+                            setBusy(false, 'Update & Replace');
+                            if (aboutStatus) showStatusMsg(aboutStatus, 'Update cancelled.', '');
+                            return;
+                        }
+                        if (aboutStatus) showStatusMsg(aboutStatus, 'Fetching latest GUST from GitHub...', '');
+
+                        let html = null;
+                        for (const rawUrl of GUST_RAW_URLS) {
+                            try {
+                                const candidate = await fetchUpdateResource(rawUrl, false);
+                                if (candidate && /<!doctype\s+html/i.test(candidate) && candidate.indexOf('</html>') !== -1) {
+                                    html = candidate;
+                                    break;
+                                }
+                            } catch (e) {}
+                        }
+                        if (!html) throw new Error('Failed to download valid index.html');
+
+                        // Strip any previous settings snapshot if somehow present upstream
+                        html = html.replace(/<!--\s*GUST Settings Snapshot\s*-->\s*<script[^>]*id="gust-settings-snapshot"[^>]*>[\s\S]*?<\/script>\s*/gi, '');
+
+                        const snapshotBlock = buildSettingsSnapshotBlock({
+                            [LS_INSTALLED_KEY]: info && info.sha ? info.sha : '',
+                            [LS_DISMISSED_KEY]: null
+                        });
+
+                        const headInjection = '\n' + snapshotBlock + (patcher.patchBlock ? '\n' + patcher.patchBlock : '') + '\n';
+                        if (html.indexOf('</head>') !== -1) {
+                            html = html.replace('</head>', headInjection + '</head>');
+                        } else {
+                            const firstScript = html.indexOf('<script');
+                            if (firstScript !== -1) {
+                                html = html.slice(0, firstScript) + headInjection + html.slice(firstScript);
+                            }
+                        }
+
+                        if (patcher.stampComment) {
+                            html = html.replace(/<!doctype\s+html>/i, '$&\n' + patcher.stampComment);
+                        }
+
+                        const result = await writeUpdatedFile(html, filename, fileHandle);
+
+                        if (info && info.sha) {
+                            try {
+                                ls.setItem(LS_INSTALLED_KEY, info.sha);
+                                ls.removeItem(LS_DISMISSED_KEY);
+                            } catch (e) {}
+                        }
+                        updateAboutInfoUI();
+
+                        if (result === 'replaced-disk') {
+                            setBusy(false, 'Updated! Reloading...', 'fa-check');
+                            if (aboutStatus) showStatusMsg(aboutStatus, 'Replaced ' + filename + ' in-place! Reloading...', 'ok');
+                            setTimeout(() => {
+                                if (location.protocol === 'file:') {
+                                    location.reload();
+                                } else {
+                                    document.open();
+                                    document.write(html);
+                                    document.close();
+                                }
+                            }, 700);
+                        } else {
+                            setBusy(false, 'Downloaded! Applying...', 'fa-check');
+                            if (aboutStatus) showStatusMsg(aboutStatus, 'Downloaded ' + filename + ' & applying update now...', 'ok');
+                            setTimeout(() => {
+                                document.open();
+                                document.write(html);
+                                document.close();
+                            }, 900);
+                        }
+                    } catch (err) {
+                        setBusy(false, 'Retry Update');
+                        if (aboutStatus) showStatusMsg(aboutStatus, 'Update failed: ' + (err && err.message ? err.message : 'Unknown error'), 'err');
+                    } finally {
+                        _updateInProgress = false;
+                    }
+                }
+
+                async function checkForGustUpdates(manual = false) {
+                    try {
+                        if (!manual) {
+                            const autoPref = ls.getItem(LS_AUTO_KEY);
+                            if (autoPref === '0') return;
+                            const lastChk = parseInt(ls.getItem(LS_LAST_CHK_KEY) || '0', 10);
+                            if (Date.now() - lastChk < AUTO_CHECK_INTERVAL_MS) return;
+                        }
+                        ls.setItem(LS_LAST_CHK_KEY, String(Date.now()));
+                    } catch (e) {}
+
+                    const aboutStatus = document.getElementById('settingsUpdateStatus');
+                    const checkBtn    = document.getElementById('settingsCheckUpdateBtn');
+                    const applyBtn    = document.getElementById('settingsApplyUpdateBtn');
+
+                    if (manual && checkBtn) {
+                        checkBtn.disabled = true;
+                        checkBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Checking...</span>';
+                    }
+
+                    try {
+                        const commits = await fetchUpdateResource(GUST_COMMITS_API, true);
+                        if (!Array.isArray(commits) || !commits.length) throw new Error('No commit info returned');
+                        const latest = commits[0];
+                        const sha    = latest.sha || '';
+                        const date   = (latest.commit && (latest.commit.committer?.date || latest.commit.author?.date)) || '';
+                        const msg    = (latest.commit && latest.commit.message) || '';
+                        const htmlUrl = latest.html_url || ('https://github.com/' + GUST_UPDATE_REPO + '/commits/main');
+
+                        const installedSha = (() => { try { return ls.getItem(LS_INSTALLED_KEY); } catch { return null; } })();
+                        const dismissedSha = (() => { try { return ls.getItem(LS_DISMISSED_KEY); } catch { return null; } })();
+
+                        let isNewer = false;
+                        if (installedSha) {
+                            isNewer = !!sha && sha !== installedSha;
+                        } else if (date) {
+                            isNewer = (new Date(date).getTime() - new Date(GUST_BUILD_DATE).getTime()) > 5 * 60 * 1000;
+                        }
+
+                        if (isNewer) {
+                            _latestUpdateInfo = { sha, date, message: msg, htmlUrl };
+                            if (applyBtn) applyBtn.style.display = 'inline-flex';
+                            if (manual && aboutStatus) {
+                                showStatusMsg(aboutStatus, 'Update available: ' + sha.slice(0, 7) + ' — ' + msg.split('\n')[0], 'ok');
+                            }
+                            if (manual || sha !== dismissedSha) {
+                                showUpdateToast(_latestUpdateInfo);
+                            }
+                        } else {
+                            _latestUpdateInfo = null;
+                            if (applyBtn) applyBtn.style.display = 'none';
+                            if (manual && aboutStatus) showStatusMsg(aboutStatus, 'You are on the latest version of GUST.', 'ok');
+                        }
+                    } catch (err) {
+                        if (manual && aboutStatus) {
+                            showStatusMsg(aboutStatus, 'Could not check for updates: ' + (err && err.message ? err.message : 'Network error'), 'err');
+                        }
+                    } finally {
+                        if (manual && checkBtn) {
+                            checkBtn.disabled = false;
+                            checkBtn.innerHTML = '<i class="fas fa-rotate"></i><span>Check for Updates</span>';
+                        }
+                    }
+                }
+
+                window._checkGustUpdates = checkForGustUpdates;
+
+                // Wire up Update UI controls
+                setTimeout(() => {
+                    updateAboutInfoUI();
+                    const autoSw = document.getElementById('settingsAutoUpdateSwitch');
+                    if (autoSw) {
+                        try {
+                            const v = ls.getItem(LS_AUTO_KEY);
+                            if (v === '0') autoSw.classList.remove('on');
+                            else autoSw.classList.add('on');
+                        } catch (e) {}
+                        autoSw.addEventListener('click', () => {
+                            const on = autoSw.classList.toggle('on');
+                            try { ls.setItem(LS_AUTO_KEY, on ? '1' : '0'); } catch (e) {}
+                        });
+                    }
+
+                    const checkBtn = document.getElementById('settingsCheckUpdateBtn');
+                    if (checkBtn) checkBtn.addEventListener('click', () => checkForGustUpdates(true));
+
+                    const applyBtn = document.getElementById('settingsApplyUpdateBtn');
+                    if (applyBtn) applyBtn.addEventListener('click', () => { if (_latestUpdateInfo) applyGustUpdate(_latestUpdateInfo); });
+
+                    const toastDlBtn = document.getElementById('gustUpdateDownloadBtn');
+                    if (toastDlBtn) toastDlBtn.addEventListener('click', () => { if (_latestUpdateInfo) applyGustUpdate(_latestUpdateInfo); });
+
+                    const dismissBtn = document.getElementById('gustUpdateDismissBtn');
+                    if (dismissBtn) dismissBtn.addEventListener('click', () => {
+                        const toast = document.getElementById('gustUpdateToast');
+                        if (toast) toast.style.display = 'none';
+                    });
+
+                    const skipBtn = document.getElementById('gustUpdateSkipBtn');
+                    if (skipBtn) skipBtn.addEventListener('click', () => {
+                        if (_latestUpdateInfo && _latestUpdateInfo.sha) {
+                            try { ls.setItem(LS_DISMISSED_KEY, _latestUpdateInfo.sha); } catch (e) {}
+                        }
+                        const toast = document.getElementById('gustUpdateToast');
+                        if (toast) toast.style.display = 'none';
+                    });
+                }, 400);
+            })();
             init();
         })();
 
