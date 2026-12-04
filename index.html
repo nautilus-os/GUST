@@ -11540,6 +11540,35 @@ window._libcurlReady = true;
             let _netStall = 0;
             let _lastPageLoadTime = 0;
             const cookieChangedTabs = new Set();
+            const cookieReloadTimes = new Map();
+            const blockedRequestCounts = new Map();
+            function canReloadAfterCookieChange(tabId, now = Date.now()) {
+                if (!cookieChangedTabs.has(tabId)) return false;
+                const lastReload = cookieReloadTimes.get(tabId);
+                return lastReload == null || now - lastReload > 15000;
+            }
+            function updateBlockedRequestCount(tabId) {
+                if (tabId !== activeTabId) return;
+                const countElement = document.getElementById('adblockStatsCount');
+                if (!countElement) return;
+                const count = blockedRequestCounts.get(tabId) || 0;
+                countElement.dataset.count = String(count);
+                countElement.textContent = String(count);
+            }
+            function resetBlockedRequestCount(tabId) {
+                blockedRequestCounts.set(tabId, 0);
+                updateBlockedRequestCount(tabId);
+            }
+            function recordBlockedRequest(tabId) {
+                if (tabId == null) return;
+                blockedRequestCounts.set(tabId, (blockedRequestCounts.get(tabId) || 0) + 1);
+                updateBlockedRequestCount(tabId);
+            }
+            function recordBlockedElements(tabId, count) {
+                if (tabId == null || count <= 0) return;
+                blockedRequestCounts.set(tabId, (blockedRequestCounts.get(tabId) || 0) + count);
+                updateBlockedRequestCount(tabId);
+            }
             // ── Scope-private utilities (Base64 + find-bar stub) ─────────────────
             // These were previously in raw script scope; they are now enclosed here
             // so they cannot be enumerated or accessed via the window object.
@@ -13050,6 +13079,9 @@ window._libcurlReady = true;
                 const index = tabs.findIndex(t => t.id === tabId);
                 if (index === -1 || tabs.length === 1) return;
                 pendingFrameLoads.delete(tabId);
+                cookieChangedTabs.delete(tabId);
+                cookieReloadTimes.delete(tabId);
+                blockedRequestCounts.delete(tabId);
                 try { if (typeof GustExt !== 'undefined') GustExt.tabEvent('removed', tabId); } catch (e) {}
 
                 cancelTabActivity(tabId, true);
@@ -13176,6 +13208,7 @@ window._libcurlReady = true;
 
                 if (activeTabId !== tabId && typeof GustExt !== 'undefined') GustExt._closeSidePanelFn?.();
                 activeTabId = tabId;
+                updateBlockedRequestCount(tabId);
                 abortCtrl = null;
                 tab._lastActive = ++_tabActivitySeq;
                 enforceBlobCap();
@@ -15243,8 +15276,46 @@ window._libcurlReady = true;
                 }
             }
 
+            const remoteInspectorRequests = new Map();
+            const remoteInspectorNodes = new Map();
+            let remoteInspectorRequestId = 0;
+            let remoteInspectorGeneration = 0;
+
+            window.addEventListener('message', (event) => {
+                const data = event.data;
+                if (event.source !== frame.contentWindow || data?.type !== 'gust:inspector:result') return;
+                const request = remoteInspectorRequests.get(data.id);
+                if (!request || request.source !== event.source) return;
+                remoteInspectorRequests.delete(data.id);
+                clearTimeout(request.timeout);
+                if (data.error) request.reject(new Error(data.error));
+                else request.resolve(data.result);
+            });
+
+            function requestRemoteInspector(action, path = []) {
+                const target = frame.contentWindow;
+                if (!target) return Promise.reject(new Error('Page frame is not available'));
+                const id = ++remoteInspectorRequestId;
+                return new Promise((resolve, reject) => {
+                    const timeout = setTimeout(() => {
+                        remoteInspectorRequests.delete(id);
+                        reject(new Error('The page inspector did not respond'));
+                    }, 3000);
+                    remoteInspectorRequests.set(id, { resolve, reject, timeout, source: target });
+                    try {
+                        target.postMessage({ type: 'gust:inspector:request', id, action, path }, '*');
+                    } catch (error) {
+                        clearTimeout(timeout);
+                        remoteInspectorRequests.delete(id);
+                        reject(error);
+                    }
+                });
+            }
+
             function inspectCurrentPage(force = false) {
-                if (!force && elementsEl && !elementsEl.classList.contains('hidden')) return;
+                if (!force && (!elementsEl || elementsEl.classList.contains('hidden'))) return;
+                const generation = ++remoteInspectorGeneration;
+                remoteInspectorNodes.clear();
                 // Clear stale state from previous page
                 selectedElement = null;
                 _updateZapButton();
@@ -15273,7 +15344,17 @@ window._libcurlReady = true;
                 try { liveDoc = frame.contentDocument || frame.contentWindow?.document; } catch(e) {}
 
                 if (!liveDoc) {
-                    elementsTree.innerHTML = '<li style="color: var(--tx3); padding: 8px;">No page loaded</li>';
+                    elementsTree.innerHTML = '<li style="color: var(--tx3); padding: 8px;">Loading page inspector…</li>';
+                    requestRemoteInspector('root').then(root => {
+                        if (generation !== remoteInspectorGeneration || !elementsTree.isConnected) return;
+                        if (!root) throw new Error('The page has no document element');
+                        elementsTree.innerHTML = '';
+                        renderRemoteElementNode(root, elementsTree, 0, generation);
+                    }).catch(error => {
+                        if (generation !== remoteInspectorGeneration) return;
+                        elementsTree.innerHTML = '<li style="color: var(--tx3); padding: 8px;">Could not inspect page: ' +
+                            escapeHtml(error.message || String(error)) + '</li>';
+                    });
                     return;
                 }
 
@@ -15283,6 +15364,88 @@ window._libcurlReady = true;
                 } catch (e) {
                     elementsTree.innerHTML = '<li style="color: var(--err); padding: 8px;">Cannot inspect: ' + e.message + '</li>';
                 }
+            }
+
+            function remoteNodeKey(path) {
+                return path.join('.');
+            }
+
+            function renderRemoteElementNode(element, parent, depth, generation) {
+                if (!element || !element.tagName || generation !== remoteInspectorGeneration) return;
+                const key = remoteNodeKey(element.path || []);
+                remoteInspectorNodes.set(key, element);
+                const li = document.createElement('li');
+                li.className = 'element-node';
+                li.style.paddingLeft = (depth * 8) + 'px';
+
+                const hasChildren = element.childCount > 0;
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'element-content';
+                contentDiv._gustElement = element;
+
+                const spacer = document.createElement('span');
+                spacer.className = hasChildren ? 'element-toggle collapsed' : 'element-spacer';
+                contentDiv.appendChild(spacer);
+
+                const tagSpan = document.createElement('span');
+                let html = '<span class="element-tag">&lt;' + element.tagName.toLowerCase();
+                (element.attributes || []).forEach(attr => {
+                    html += ' <span class="element-attr-name">' + escapeHtml(attr.name) + '</span>=';
+                    html += '<span class="element-attr-value">"' + escapeHtml(attr.value.substring(0, 60)) +
+                        (attr.value.length > 60 ? '…"' : '"') + '</span>';
+                });
+                html += '&gt;</span>';
+                if (!hasChildren && element.textContent && element.textContent.trim()) {
+                    const text = element.textContent.trim().substring(0, 60);
+                    html += '<span class="element-text">' + escapeHtml(text) +
+                        (element.textContent.trim().length > 60 ? '…' : '') + '</span>';
+                    html += '<span class="element-tag">&lt;/' + element.tagName.toLowerCase() + '&gt;</span>';
+                }
+                tagSpan.innerHTML = html;
+                contentDiv.appendChild(tagSpan);
+                li.appendChild(contentDiv);
+                parent.appendChild(li);
+
+                if (hasChildren) {
+                    const childrenUl = document.createElement('ul');
+                    childrenUl.className = 'element-children';
+                    li.appendChild(childrenUl);
+                    spacer.onclick = (event) => {
+                        event.stopPropagation();
+                        spacer.classList.toggle('collapsed');
+                        spacer.classList.toggle('expanded');
+                        childrenUl.classList.toggle('expanded');
+                        if (!childrenUl.classList.contains('expanded') || childrenUl.dataset.loaded === 'true') return;
+                        childrenUl.dataset.loaded = 'true';
+                        requestRemoteInspector('children', element.path || []).then(result => {
+                            if (generation !== remoteInspectorGeneration || !li.isConnected) return;
+                            (result.items || []).forEach(child => renderRemoteElementNode(child, childrenUl, depth + 1, generation));
+                            if (result.total > result.items.length) {
+                                const more = document.createElement('li');
+                                more.style.cssText = 'color:var(--tx3);padding:4px 8px;';
+                                more.textContent = (result.total - result.items.length) + ' more children not shown';
+                                childrenUl.appendChild(more);
+                            }
+                        }).catch(error => {
+                            childrenUl.dataset.loaded = 'false';
+                            const message = document.createElement('li');
+                            message.style.cssText = 'color:var(--err);padding:4px 8px;';
+                            message.textContent = error.message || 'Could not load child elements';
+                            childrenUl.appendChild(message);
+                        });
+                    };
+                }
+
+                contentDiv.oncontextmenu = (event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    selectElementNode(element, contentDiv);
+                    showElemCtxMenu(event.clientX, event.clientY, element);
+                };
+                contentDiv.onclick = (event) => {
+                    event.stopPropagation();
+                    selectElementNode(element, contentDiv);
+                };
             }
 
             function renderElementNode(element, parent, depth) {
@@ -15376,12 +15539,14 @@ window._libcurlReady = true;
                     return;
                 }
                 const doc = selectedElement?.ownerDocument;
-                const hasLiveSelection = !!selectedElement &&
-                    selectedElement.isConnected &&
-                    doc === frame.contentDocument &&
-                    selectedElement !== doc.documentElement &&
-                    selectedElement !== doc.head &&
-                    selectedElement !== doc.body;
+                const hasLiveSelection = !!selectedElement && (
+                    selectedElement._gustRemote ||
+                    (selectedElement.isConnected &&
+                        doc === frame.contentDocument &&
+                        selectedElement !== doc.documentElement &&
+                        selectedElement !== doc.head &&
+                        selectedElement !== doc.body)
+                );
                 zapElement.disabled = false;
                 zapElement.title = hasLiveSelection
                     ? 'Click to zap the selected page element'
@@ -15467,6 +15632,24 @@ window._libcurlReady = true;
                     return;
                 }
                 const element = selectedElement;
+                if (element?._gustRemote) {
+                    requestRemoteInspector('zap', element.path || []).then(() => {
+                        const selectedRow = elementsTree.querySelector('.element-content.selected')?.closest('.element-node');
+                        if (selectedRow) selectedRow.remove();
+                        selectedElement = null;
+                        _updateZapButton();
+                        const overlay = $('elemHighlightOverlay');
+                        if (overlay) overlay.style.display = 'none';
+                        const bc = $('elementsBreadcrumb');
+                        if (bc) { bc.innerHTML = ''; bc.classList.remove('visible'); }
+                        const detail = $('elementsDetail');
+                        if (detail) detail.style.display = 'none';
+                        const detailContent = $('elemDetailContent');
+                        if (detailContent) detailContent.innerHTML = '';
+                        log('Selected page element was temporarily removed', 'info');
+                    }).catch(error => log('Could not zap selected element: ' + (error.message || error), 'warn'));
+                    return;
+                }
                 if (!element ||
                     !element.isConnected ||
                     element.ownerDocument !== frame.contentDocument ||
@@ -15517,6 +15700,7 @@ window._libcurlReady = true;
             }
 
             function getSelector(element) {
+                if (element?._gustRemote) return element.selector || '';
                 const path = [];
                 let current = element;
                 while (current && current.parentElement) {
@@ -15548,7 +15732,8 @@ window._libcurlReady = true;
             function updateBreadcrumb(element) {
                 const bc = $('elementsBreadcrumb');
                 if (!bc) return;
-                const crumbs = getBreadcrumb(element);
+                const remote = !!element?._gustRemote;
+                const crumbs = remote ? (element.breadcrumb || []) : getBreadcrumb(element);
                 bc.innerHTML = crumbs.map((c, i) => {
                     const isCurrent = i === crumbs.length - 1;
                     return (i > 0 ? '<span class="elem-crumb-sep">›</span>' : '') +
@@ -15559,7 +15744,9 @@ window._libcurlReady = true;
                 bc.querySelectorAll('.elem-crumb:not(.current)').forEach(span => {
                     span.onclick = () => {
                         const idx = parseInt(span.dataset.idx, 10);
-                        const el = crumbs[idx]?.el;
+                        const el = remote
+                            ? remoteInspectorNodes.get(remoteNodeKey(crumbs[idx]?.path || []))
+                            : crumbs[idx]?.el;
                         if (el) selectElementNode(el);
                     };
                 });
@@ -15595,6 +15782,33 @@ window._libcurlReady = true;
                     detail.style.display = 'flex';
                     detail.style.flexDirection = 'column';
                     detail.style.flexShrink = '0';
+                }
+
+                if (element?._gustRemote) {
+                    content.innerHTML = '<span style="color:var(--tx3)">Loading details…</span>';
+                    requestRemoteInspector('details', element.path || []).then(result => {
+                        if (selectedElement !== element || currentDetailTab !== tab) return;
+                        Object.assign(element, result);
+                        if (tab === 'styles') {
+                            window.dispatchEvent(new MessageEvent('message', { data: { type: 'gust:stylesResult', styles: result.styles || {} } }));
+                        } else if (tab === 'box') {
+                            window.dispatchEvent(new MessageEvent('message', { data: { type: 'gust:boxResult', box: result.box || {} } }));
+                        } else if (tab === 'attrs') {
+                            const attrs = result.attributes || [];
+                            content.innerHTML = attrs.length
+                                ? attrs.map(attr => `<div style="margin-bottom:4px;display:flex;gap:4px;align-items:baseline;flex-wrap:wrap;">` +
+                                    `<span style="color:#8aefb0;flex-shrink:0">${escapeHtml(attr.name)}</span>` +
+                                    `<span style="color:var(--tx3);flex-shrink:0">=</span>` +
+                                    `<span style="color:#f8dc75;word-break:break-all">"${escapeHtml(attr.value)}"</span></div>`).join('')
+                                : '<span style="color:var(--tx3)">No attributes</span>';
+                        }
+                    }).catch(error => {
+                        if (selectedElement === element && currentDetailTab === tab) {
+                            content.innerHTML = '<span style="color:var(--tx3)">Could not read details: ' +
+                                escapeHtml(error.message || String(error)) + '</span>';
+                        }
+                    });
+                    return;
                 }
 
                 if (tab === 'styles') {
@@ -15791,18 +16005,33 @@ window._libcurlReady = true;
             });
             $('ctxScrollTo')?.addEventListener('click', () => {
                 if (selectedElement) {
-                    frame.contentWindow?.postMessage({ type: 'gust:scrollTo', selector: getSelector(selectedElement) }, '*');
+                    if (selectedElement._gustRemote) {
+                        requestRemoteInspector('scroll', selectedElement.path || []).catch(error =>
+                            log('Could not scroll to element: ' + (error.message || error), 'warn'));
+                    } else {
+                        frame.contentWindow?.postMessage({ type: 'gust:scrollTo', selector: getSelector(selectedElement) }, '*');
+                    }
                 }
             });
             $('ctxHideElement')?.addEventListener('click', () => {
                 if (selectedElement) {
-                    frame.contentWindow?.postMessage({ type: 'gust:hideElement', selector: getSelector(selectedElement) }, '*');
+                    if (selectedElement._gustRemote) {
+                        requestRemoteInspector('hide', selectedElement.path || []).catch(error =>
+                            log('Could not hide element: ' + (error.message || error), 'warn'));
+                    } else {
+                        frame.contentWindow?.postMessage({ type: 'gust:hideElement', selector: getSelector(selectedElement) }, '*');
+                    }
                 }
             });
 
             function highlightElementInPage(element) {
                 const overlay = $('elemHighlightOverlay');
                 if (!overlay || !element) { if(overlay) overlay.style.display='none'; return; }
+                if (element._gustRemote) {
+                    overlay.style.display = 'none';
+                    requestRemoteInspector('highlight', element.path || []).catch(() => {});
+                    return;
+                }
                 try {
                     // Get the iframe's position within the main document
                     const frameRect = frame.getBoundingClientRect();
@@ -16582,6 +16811,7 @@ window._libcurlReady = true;
                     } catch (e) {
                         log(`<i class="fas fa-circle-minus" style="color:var(--tx3)"></i><span style="color:var(--tx2)">Blocked:</span> <span style="color:var(--tx3)">${url.slice(0, 50)}</span>`, "skip");
                     }
+                    recordBlockedRequest(requestTabId);
                     return {
                         status: 200,
                         mime: 'text/plain',
@@ -18018,6 +18248,13 @@ function patchScriptNode(node, realSrc) {
   return node;
 }
 const nativeCurrentScriptGet = Object.getOwnPropertyDescriptor(Document.prototype, 'currentScript')?.get;
+window.__gustCurrentScript = function(realSrc) {
+  const native = nativeCurrentScriptGet ? nativeCurrentScriptGet.call(document) : null;
+  return native ? patchScriptNode(native, realSrc) : {
+    src: realSrc,
+    getAttribute: name => String(name).toLowerCase() === 'src' ? realSrc : null
+  };
+};
 Object.defineProperty(document, 'currentScript', {
   get() {
     if (currentScript) {
@@ -18208,6 +18445,148 @@ window.addEventListener('message', e => {
   if (e.source !== window.top) return;
   const d = e.data;
   if (!d) return;
+  if (d.type === 'gust:inspector:request') {
+    const reply = (result, error) => parent.postMessage({
+      type: 'gust:inspector:result',
+      id: d.id,
+      result: result,
+      error: error || null
+    }, '*');
+    try {
+      const path = Array.isArray(d.path) ? d.path : [];
+      const getNode = function (nodePath) {
+        let node = document.documentElement;
+        for (let i = 0; node && i < nodePath.length; i++) {
+          node = node.children[nodePath[i]];
+        }
+        return node || null;
+      };
+      const describe = function (node, nodePath) {
+        if (!node || node.nodeType !== 1) return null;
+        const attrs = Array.from(node.attributes).slice(0, 100).map(function (attr) {
+          return { name: attr.name, value: attr.value };
+        });
+        let selector = 'html';
+        let current = document.documentElement;
+        for (let i = 0; current && i < nodePath.length; i++) {
+          current = current.children[nodePath[i]];
+          if (!current) break;
+          const sameTag = Array.from(current.parentElement.children)
+            .filter(function (sibling) { return sibling.tagName === current.tagName; });
+          selector += ' > ' + current.tagName.toLowerCase() +
+            (sameTag.length > 1 ? ':nth-of-type(' + (sameTag.indexOf(current) + 1) + ')' : '');
+        }
+        const breadcrumb = [];
+        let crumbNode = document.documentElement;
+        for (let i = 0; crumbNode; i++) {
+          const id = crumbNode.id ? '#' + crumbNode.id : '';
+          const classes = typeof crumbNode.className === 'string' && crumbNode.className.trim()
+            ? '.' + crumbNode.className.trim().split(/\\s+/).slice(0, 2).join('.') : '';
+          breadcrumb.push({
+            label: crumbNode.tagName.toLowerCase() + id + classes,
+            path: nodePath.slice(0, i)
+          });
+          if (i >= nodePath.length) break;
+          crumbNode = crumbNode.children[nodePath[i]];
+        }
+        return {
+          _gustRemote: true,
+          tagName: node.tagName,
+          attributes: attrs,
+          childCount: node.children.length,
+          textContent: node.children.length ? '' : (node.textContent || '').trim().slice(0, 500),
+          path: nodePath.slice(),
+          selector: selector,
+          breadcrumb: breadcrumb
+        };
+      };
+      if (d.action === 'restore') {
+        const zapped = window.__gustInspectorZapped || [];
+        zapped.reverse().forEach(function (item) {
+          if (item.placeholder.parentNode) item.placeholder.parentNode.replaceChild(item.node, item.placeholder);
+        });
+        window.__gustInspectorZapped = [];
+        reply({ restored: true });
+        return;
+      }
+      if (d.action === 'root') {
+        reply(describe(document.documentElement, []));
+        return;
+      }
+      const node = getNode(path);
+      if (!node) throw new Error('Element is no longer available; refresh the inspector');
+      if (d.action === 'children') {
+        const total = node.children.length;
+        const items = Array.from(node.children).slice(0, 500).map(function (child, index) {
+          return describe(child, path.concat(index));
+        });
+        reply({ items: items, total: total });
+        return;
+      }
+      if (d.action === 'details') {
+        const computed = getComputedStyle(node);
+        const styleProps = ['display','position','width','height','min-width','min-height','max-width','max-height',
+          'flex','flex-direction','flex-wrap','grid','gap','overflow',
+          'margin','margin-top','margin-right','margin-bottom','margin-left',
+          'padding','padding-top','padding-right','padding-bottom','padding-left',
+          'color','background','background-color','border','border-radius',
+          'box-shadow','opacity','visibility','z-index',
+          'font-size','font-weight','font-family','line-height','text-align',
+          'text-decoration','white-space','letter-spacing','transform','transition','animation'];
+        const styles = {};
+        styleProps.forEach(function (property) { styles[property] = computed.getPropertyValue(property); });
+        const rect = node.getBoundingClientRect();
+        const number = function (value) { return parseFloat(value) || 0; };
+        const box = {
+          width: rect.width, height: rect.height, top: rect.top, left: rect.left,
+          bottom: rect.bottom, right: rect.right,
+          marginTop: number(computed.marginTop), marginRight: number(computed.marginRight),
+          marginBottom: number(computed.marginBottom), marginLeft: number(computed.marginLeft),
+          paddingTop: number(computed.paddingTop), paddingRight: number(computed.paddingRight),
+          paddingBottom: number(computed.paddingBottom), paddingLeft: number(computed.paddingLeft)
+        };
+        reply(Object.assign(describe(node, path), {
+          styles: styles,
+          box: box,
+          outerHTML: node.outerHTML.slice(0, 20000),
+          textContent: (node.textContent || '').trim().slice(0, 5000)
+        }));
+        return;
+      }
+      if (d.action === 'highlight') {
+        document.querySelectorAll('.gust-highlight').forEach(function (el) { el.classList.remove('gust-highlight'); });
+        node.classList.add('gust-highlight');
+        node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        reply({ highlighted: true });
+        return;
+      }
+      if (d.action === 'scroll') {
+        node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        reply({ scrolled: true });
+        return;
+      }
+      if (d.action === 'hide') {
+        node.style.setProperty('display', 'none', 'important');
+        reply({ hidden: true });
+        return;
+      }
+      if (d.action === 'zap') {
+        if (node === document.documentElement || node === document.head || node === document.body) {
+          throw new Error('The page root and body cannot be zapped');
+        }
+        const placeholder = document.createComment('gust-zap');
+        node.parentNode.insertBefore(placeholder, node);
+        (window.__gustInspectorZapped || (window.__gustInspectorZapped = [])).push({ node: node, placeholder: placeholder });
+        node.remove();
+        reply({ zapped: true });
+        return;
+      }
+      throw new Error('Unsupported inspector action');
+    } catch (error) {
+      reply(null, error && error.message ? error.message : String(error));
+    }
+    return;
+  }
   if (d.t === 'gust:navigate-frame') {
     if (typeof d.html !== 'string' || !_nativeLocationHrefSetter) return;
     const dataUrl = 'data:text/html;charset=utf-8;base64,' + Base64.encode(new TextEncoder().encode(d.html));
@@ -18504,6 +18883,7 @@ function req(url, opts = {}) {
       : null;
     const timeoutMs = requestedTimeoutMs || 45000;
     const requestOpts = { ...opts };
+    if (!requestOpts.frameUrl) requestOpts.frameUrl = fakeLoc.href;
     delete requestOpts.signal;
     delete requestOpts.__gustTimeoutMs;
     if (requestedTimeoutMs) requestOpts.__timeoutMs = requestedTimeoutMs;
@@ -19058,7 +19438,7 @@ function proxyDynamicScript(realUrl) {
     const key = requestSession + ':qjs:' + i;
     const tm = setTimeout(() => { pending.delete(i); cancelParentRequest(i, key); rj(new Error('qjs timeout')); }, 25000);
     pending.set(i, { rs: (d) => rs(d && d.d), rj, tm, key });
-    parent.postMessage({ t: 'qjs', i, k: key, url: realUrl }, '*');
+    parent.postMessage({ t: 'qjs', i, k: key, url: realUrl, frameUrl: fakeLoc.href }, '*');
   });
 }
 function proxyDynamicScriptWithRetry(realUrl) {
@@ -20926,14 +21306,14 @@ parent.postMessage({ t: 'ready' }, '*');
                     else msgSignal?.addEventListener('abort', abortWithTab, { once: true });
                     if (requestKey) pendingFrameRequests.set(requestKey, pendingRequest);
                     try {
-                        const r = await queueFetch(url, { signal: requestController.signal, tabId: msgTabId }, PRIORITY.js);
+                        const r = await queueFetch(url, { signal: requestController.signal, tabId: msgTabId, frameUrl: d.frameUrl }, PRIORITY.js);
                         if (requestController.signal.aborted) return;
                         if (r.status < 200 || r.status >= 300) { _replyTo?.postMessage({ t: 'r', i, k: requestKey, e: 'HTTP ' + r.status }, '*'); return; }
                         if (r.skipped || !r.buf || !r.buf.byteLength) { _replyTo?.postMessage({ t: 'r', i, k: requestKey, e: 'empty' }, '*'); return; }
                         let jsText = new TextDecoder('utf-8').decode(new Uint8Array(r.buf));
                         try {
                             if (typeof window.__gustRewriteJsAsync === 'function') {
-                                jsText = await window.__gustRewriteJsAsync(jsText, url);
+                                jsText = await window.__gustRewriteJsAsync(jsText, url, true);
                             } else if (window.__gustRewriteJs) {
                                 jsText = window.__gustRewriteJs(jsText, url);
                             }
@@ -21114,7 +21494,10 @@ parent.postMessage({ t: 'ready' }, '*');
                     const reloadTabId = fromPageFrame ? frameTabId : activeTabId;
                     const cookieFlag = cookieChangedTabs.has(reloadTabId) ? ' after cookie change' : '';
                     if (fromPageFrame && ev.source !== frame.contentWindow) {
-                        if (!_lastPageLoadTime || (Date.now() - _lastPageLoadTime) > 15000) {
+                        const reloadTime = Date.now();
+                        const cookieReloadAllowed = canReloadAfterCookieChange(reloadTabId, reloadTime);
+                        if (!_lastPageLoadTime || (reloadTime - _lastPageLoadTime) > 15000 || cookieReloadAllowed) {
+                            if (cookieReloadAllowed) cookieReloadTimes.set(reloadTabId, reloadTime);
                             log('[nav] nested location.reload()' + cookieFlag + ' → reloading', 'info');
                             const nestedSignal = tabRequestControllers.get(reloadTabId)?.signal ||
                                 tabAbortControllers.get(reloadTabId)?.signal || abortCtrl?.signal;
@@ -21132,7 +21515,9 @@ parent.postMessage({ t: 'ready' }, '*');
                     // Throttle: ignore location.reload() calls within 15s of page load
                     // to stop SPAs from reloading mid-initialization.
                     const _now = Date.now();
-                    if (!_lastPageLoadTime || (_now - _lastPageLoadTime) > 15000) {
+                    const cookieReloadAllowed = canReloadAfterCookieChange(reloadTabId, _now);
+                    if (!_lastPageLoadTime || (_now - _lastPageLoadTime) > 15000 || cookieReloadAllowed) {
+                        if (cookieReloadAllowed) cookieReloadTimes.set(reloadTabId, _now);
                         log('[nav] location.reload()' + cookieFlag + ' → reloading', 'info');
                         if (pageUrl) go(pageUrl, false);
                     } else {
@@ -21837,9 +22222,21 @@ _VIEWER_DL_JS +
                         log('[policy] redirect failed: ' + e.message, 'err');
                     }
                 }
+                if (!_isRetry) resetBlockedRequestCount(initiatorTabId);
                 if (!_isRetry && /^https?:/i.test(url)) cookieChangedTabs.delete(initiatorTabId);
                 if (activeTabId === initiatorTabId && !/^https?:/i.test(url)) {
                     pendingFrameLoads.delete(initiatorTabId);
+                }
+                // Every internal destination is a page switch: stop the current
+                // navigation and frame activity before any internal-route early return.
+                if ((url.startsWith("gust://") || url.startsWith("chrome-extension://") || SKIN_PAGES[url]) && activeTabId === initiatorTabId) {
+                    const prevCtrl = tabAbortControllers.get(initiatorTabId);
+                    if (prevCtrl) prevCtrl.abort();
+                    tabAbortControllers.delete(initiatorTabId);
+                    abortAllRequests();
+                    closeAllSockets();
+                    unloadFrameContent();
+                    updateStats();
                 }
                 // chrome-extension:// pages live in GUST's IndexedDB, never on the
                 // network — routing one to WISP fails with "Unsupported protocol"
@@ -21852,18 +22249,6 @@ _VIEWER_DL_JS +
                 }
                 // Skin overlay pages (GX Corner etc.) are tab-scoped — any navigation dismisses them
                 if (activeTabId === initiatorTabId && !SKIN_PAGES[url]) closeSkinPages();
-                // Abort the tab's in-flight load before showing any gust:// page,
-                // same as we do when navigating to a real URL. Without this the old
-                // page keeps loading in the background after the early return.
-                if ((url === HOME_INTERNAL || url === DISCORD_INTERNAL || url === SETTINGS_INTERNAL || url.startsWith("gust://settings/") || url === EXTSTORE_INTERNAL || url.startsWith("gust://extensions/") || SKIN_PAGES[url]) && activeTabId === initiatorTabId) {
-                    const prevCtrl = tabAbortControllers.get(initiatorTabId);
-                    if (prevCtrl) prevCtrl.abort();
-                    tabAbortControllers.delete(initiatorTabId);
-                    abortAllRequests();
-                    closeAllSockets();
-                    unloadFrameContent();
-                    updateStats();
-                }
 
                 if (url === HOME_INTERNAL) {
                     if (activeTabId === initiatorTabId) showNewTab(push);
@@ -22418,7 +22803,10 @@ _VIEWER_DL_JS +
                                 } catch (e) {
                                 }
                             });
-                            if (cosmeticCount > 0) log(`<i class="fas fa-eye-slash" style="color:var(--err)"></i><span style="color:var(--tx2)">Cosmetic filter:</span> hid <strong>${cosmeticCount}</strong> ad element${cosmeticCount !== 1 ? 's' : ''} on page`, "skip");
+                            if (cosmeticCount > 0) {
+                                recordBlockedElements(initiatorTabId, cosmeticCount);
+                                log(`<i class="fas fa-eye-slash" style="color:var(--err)"></i><span style="color:var(--tx2)">Cosmetic filter:</span> hid <strong>${cosmeticCount}</strong> ad element${cosmeticCount !== 1 ? 's' : ''} on page`, "skip");
+                            }
                         } catch (e) { }
                     }
 
@@ -22722,7 +23110,28 @@ _VIEWER_DL_JS +
                     // Expose the AST rewriter to the parent-scope message handler so
                     // dynamically-injected <script src> (fetched at runtime, not in the
                     // initial HTML) get the same location rewrite. See the 'qjs' handler.
-                    try { window.__gustRewriteJs = (text, moduleUrl = url) => rewriteDynamicImports(rewriteLocationRefs(text), moduleUrl); } catch (e) {}
+                    function rewriteCurrentScriptRefs(src, scriptUrl) {
+                        if (!src || src.indexOf('currentScript') === -1) return src;
+                        let ast;
+                        try {
+                            ast = acorn.parse(src, { ecmaVersion: 'latest', allowReturnOutsideFunction: true,
+                                allowAwaitOutsideFunction: true, allowHashBang: true, allowImportExportEverywhere: true });
+                        } catch (e) { return src; }
+                        const edits = [];
+                        acorn.walk.full(ast, n => {
+                            if (n.type !== 'MemberExpression') return;
+                            const prop = n.computed ? (n.property.type === 'Literal' ? n.property.value : null)
+                                : (n.property.type === 'Identifier' ? n.property.name : null);
+                            if (prop === 'currentScript' && n.object.type === 'Identifier' && n.object.name === 'document') {
+                                edits.push({ start: n.start, end: n.end, text: '__gustCurrentScript(' + JSON.stringify(scriptUrl) + ')' });
+                            }
+                        });
+                        for (const edit of edits.sort((a, b) => b.start - a.start)) {
+                            src = src.slice(0, edit.start) + edit.text + src.slice(edit.end);
+                        }
+                        return src;
+                    }
+                    try { window.__gustRewriteJs = (text, moduleUrl = url) => rewriteDynamicImports(rewriteCurrentScriptRefs(rewriteLocationRefs(text), moduleUrl), moduleUrl); } catch (e) {}
                     // Used only when Acorn cannot parse a newer module syntax.
                     const _esmFallbackPatterns = [
                         /((?:^|[^.\w$])(?:import|export)\b[^'"()]*?\bfrom\s*)(['"])([^'"\n]+)(\2)/g,
@@ -22750,7 +23159,7 @@ _VIEWER_DL_JS +
                         } catch (e) {}
                         return src;
                     }
-                    async function rewriteJsTextAsync(text, moduleUrl = url) {
+                    async function rewriteJsTextAsync(text, moduleUrl = url, classicScript = false) {
                         let rewritten = text || '';
                         if (rewritten.length >= 16384 && rewritten.indexOf('location') !== -1) {
                             gustJsWorkerPool.init(rewriteLocationRefs);
@@ -22763,6 +23172,7 @@ _VIEWER_DL_JS +
                         } else {
                             rewritten = rewriteLocationRefs(rewritten);
                         }
+                        if (classicScript) rewritten = rewriteCurrentScriptRefs(rewritten, moduleUrl);
                         return rewriteDynamicImports(rewritten, moduleUrl);
                     }
                     try { window.__gustRewriteJsAsync = rewriteJsTextAsync; } catch (e) {}
@@ -22772,14 +23182,14 @@ _VIEWER_DL_JS +
                             gustJsWorkerPool.init(rewriteLocationRefs);
                             if (gustJsWorkerPool.ready) {
                                 try {
-                                    if (!_GUST_DYNIMP_RE.test(sourceText)) {
+                                    if (!_GUST_DYNIMP_RE.test(sourceText) && sourceText.indexOf('currentScript') === -1) {
                                         return await gustJsWorkerPool.run({ buf: buf.slice(0), url: scriptUrl }, buf.byteLength);
                                     }
                                     sourceText = await gustJsWorkerPool.run({ text: sourceText, mode: 'text' }, sourceText.length);
                                 } catch (e) {}
                             }
                         }
-                        const text = rewriteDynamicImports(rewriteLocationRefs(sourceText), scriptUrl) + '\n//# sourceURL=' + scriptUrl;
+                        const text = rewriteDynamicImports(rewriteCurrentScriptRefs(rewriteLocationRefs(sourceText), scriptUrl), scriptUrl) + '\n//# sourceURL=' + scriptUrl;
                         return 'data:text/javascript;charset=utf-8;base64,' + Base64.encode(new TextEncoder().encode(text));
                     }
                     async function transformModuleSource(src, moduleUrl) {
@@ -24269,12 +24679,22 @@ _VIEWER_DL_JS +
 
             devToggle.onclick = () => toggleLogs();
             codeBtn.onclick = () => toggleElements();
-            frame.addEventListener('load', cancelZapPicker);
+            frame.addEventListener('load', () => {
+                cancelZapPicker();
+                remoteInspectorGeneration++;
+                remoteInspectorNodes.clear();
+            });
             if (refreshElements) {
                 refreshElements.onclick = () => {
                     const liveDoc = frame.contentDocument;
                     restoreZappedElements(liveDoc);
-                    inspectCurrentPage(true);
+                    if (liveDoc) {
+                        inspectCurrentPage(true);
+                    } else {
+                        requestRemoteInspector('restore')
+                            .catch(error => log('Could not restore removed page elements: ' + (error.message || error), 'warn'))
+                            .finally(() => inspectCurrentPage(true));
+                    }
                 };
             }
             if (zapElement) zapElement.onclick = zapSelectedElement;
