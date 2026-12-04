@@ -19437,10 +19437,10 @@ if (this.getAttribute('data-srcset-loading') === val) this.setAttribute('srcset'
 // ships its router in a runtime-loaded bundle then reads the raw blob:null origin
 // and mounts the wrong/no route in single-page apps when their visible URL is lost.
 // never render). Route them through the proxy: the parent AST-rewrites location and
-// returns a data: URL (NOT blob: — an opaque iframe can't load parent blob: URLs;
-// that was the earlier attempt's real failure, not the rewrite itself). .src reads
+// returns source text; the frame creates its own Blob URL to avoid oversized data URLs.
+// A Blob URL created by the parent cannot be loaded by this opaque frame. .src reads
 // back the REAL url (webpack automatic-publicPath + loaders that read src back), and
-// onload still fires when the data: URL executes, preserving jsonp-style sequencing.
+// onload still fires when the Blob URL executes, preserving jsonp-style sequencing.
 // Covers classic and module scripts assigned through .src or setAttribute('src'). Scripts are
 // async-by-default so the swap keeps their (lack
 // of) ordering guarantees; on any proxy failure we fall back to the direct real URL.
@@ -19449,13 +19449,25 @@ function proxyDynamicScript(realUrl) {
     const i = ++rid;
     const key = requestSession + ':qjs:' + i;
     const tm = setTimeout(() => { pending.delete(i); cancelParentRequest(i, key); rj(new Error('qjs timeout')); }, 25000);
-    pending.set(i, { rs: (d) => rs(d && d.d), rj, tm, key });
+    pending.set(i, { rs: d => rs(d && d.d), rj, tm, key });
     parent.postMessage({ t: 'qjs', i, k: key, url: realUrl, frameUrl: fakeLoc.href }, '*');
   });
 }
 function proxyDynamicScriptWithRetry(realUrl) {
   return proxyDynamicScript(realUrl).catch(() => null).then(result =>
     result || proxyDynamicScript(realUrl).catch(() => null));
+}
+function createLocalScriptUrl(sourceText) {
+  try {
+    return URL.createObjectURL(new Blob([sourceText], { type: 'text/javascript;charset=utf-8' }));
+  } catch (e) {
+    console.warn('[GUST] Could not create a local URL for a proxied script:', e);
+    return null;
+  }
+}
+function revokeLocalScriptUrl(scriptUrl) {
+  try { URL.revokeObjectURL(scriptUrl); }
+  catch (e) { console.warn('[GUST] Could not release a proxied script URL:', e); }
 }
 // Dynamic scripts must EXECUTE in insertion order: module loaders and bundlers
 // insert
@@ -19472,23 +19484,52 @@ function orderedScriptSwap(node, abs) {
   const fetchP = proxyDynamicScriptWithRetry(abs);
   const prev = _dynScriptChain;
   _dynScriptChain = (async () => {
-    const dataUrl = await fetchP;
+    const sourceText = await fetchP;
     await prev;
+    const scriptUrl = sourceText ? createLocalScriptUrl(sourceText) : null;
     await new Promise(done => {
-      let fin = false; const end = () => { if (!fin) { fin = true; done(); } };
-      node.addEventListener('load', end, { once: true });
-      node.addEventListener('error', end, { once: true });
-      setTimeout(end, 8000);
-      if (dataUrl) { try { node.removeAttribute('integrity'); } catch (e) {} }
-      try { _scriptSrcDesc.set.call(node, dataUrl || abs); } catch (e) { end(); }
+      let fin = false, released = false, releaseTimer = 0, chainTimer = 0;
+      const release = () => {
+        if (!scriptUrl || released) return;
+        released = true;
+        clearTimeout(releaseTimer);
+        revokeLocalScriptUrl(scriptUrl);
+      };
+      const end = () => { if (!fin) { fin = true; clearTimeout(chainTimer); done(); } };
+      const finish = () => { release(); end(); };
+      node.addEventListener('load', finish, { once: true });
+      node.addEventListener('error', finish, { once: true });
+      chainTimer = setTimeout(end, 8000);
+      if (scriptUrl) releaseTimer = setTimeout(release, 120000);
+      if (scriptUrl) { try { node.removeAttribute('integrity'); } catch (e) {} }
+      try { _scriptSrcDesc.set.call(node, scriptUrl || abs); } catch (e) {
+        release();
+        end();
+      }
     });
   })();
 }
 function unorderedScriptSwap(node, abs) {
-  proxyDynamicScriptWithRetry(abs).then(dataUrl => {
-    if (dataUrl) { try { node.removeAttribute('integrity'); } catch (e) {} }
-    try { _scriptSrcDesc.set.call(node, dataUrl || abs); } catch (e) {}
-  }).catch(() => {
+  proxyDynamicScriptWithRetry(abs).then(sourceText => {
+    const scriptUrl = sourceText ? createLocalScriptUrl(sourceText) : null;
+    if (scriptUrl) { try { node.removeAttribute('integrity'); } catch (e) {} }
+    if (scriptUrl) {
+      let released = false, releaseTimer = 0;
+      const release = () => {
+        if (released) return;
+        released = true;
+        clearTimeout(releaseTimer);
+        revokeLocalScriptUrl(scriptUrl);
+      };
+      node.addEventListener('load', release, { once: true });
+      node.addEventListener('error', release, { once: true });
+      releaseTimer = setTimeout(release, 120000);
+    }
+    try { _scriptSrcDesc.set.call(node, scriptUrl || abs); } catch (e) {
+      if (scriptUrl) revokeLocalScriptUrl(scriptUrl);
+      console.warn('[GUST] Could not load a proxied dynamic script:', e);
+    }
+  }).catch(e => {
     try { _scriptSrcDesc.set.call(node, abs); } catch (e) {}
   });
 }
@@ -21302,9 +21343,9 @@ parent.postMessage({ t: 'ready' }, '*');
                 }
                 if (d.t === "qjs") {
                     // Dynamically-injected external script: fetch through the proxy, run the
-                    // AST location-rewrite (via the iframe-exposed __gustRewriteJs), return a
-                    // data: URL. Mirrors the initial-HTML classic-script path so a runtime app
-                    // bundle gets its router's location reads
+                    // AST location-rewrite (via the iframe-exposed __gustRewriteJs), and return
+                    // source text for a Blob URL created in the frame. Mirrors the initial-HTML
+                    // classic-script path so a runtime app bundle gets its router's location reads
                     // rewritten instead of hitting the raw blob:null origin.
                     const { i, url } = d;
                     const msgTabId = fromPageFrame ? frameTabId : activeTabId;
@@ -21331,10 +21372,9 @@ parent.postMessage({ t: 'ready' }, '*');
                             }
                         } catch (e) {}
                         if (requestController.signal.aborted) return;
-                        const bytes = new TextEncoder().encode(jsText);
-                        const dataUrl = 'data:text/javascript;charset=utf-8;base64,' + Base64.encode(bytes);
-                        log(`<i class="fas fa-code" style="color:#a78bfa"></i> dyn-js ${url.slice(0, 40)} (${(bytes.length / 1024).toFixed(0)}K)`, "ok");
-                        _replyTo?.postMessage({ t: 'r', i, k: requestKey, d: dataUrl }, '*');
+                        const byteLength = new TextEncoder().encode(jsText).byteLength;
+                        log(`<i class="fas fa-code" style="color:#a78bfa"></i> dyn-js ${url.slice(0, 40)} (${(byteLength / 1024).toFixed(0)}K)`, "ok");
+                        _replyTo?.postMessage({ t: 'r', i, k: requestKey, d: jsText }, '*');
                     } catch (e) {
                         if (e.name === 'AbortError' || requestController.signal.aborted) return;
                         _replyTo?.postMessage({ t: 'r', i, k: requestKey, e: e.message }, '*');
@@ -32654,7 +32694,7 @@ _VIEWER_DL_JS +
             // ── GUST Self-Updater (preserves GUST Patcher & all settings) ──────
             (() => {
                 const GUST_UPDATE_REPO = 'nautilus-os/GUST';
-                const GUST_BUILD_DATE = '2026-12-03T23:18:56Z';
+                const GUST_BUILD_DATE = '2026-12-04T06:33:02Z';
                 const GUST_COMMITS_API = 'https://api.github.com/repos/' + GUST_UPDATE_REPO + '/commits?path=index.html&per_page=1';
                 const GUST_RAW_URLS = [
                     'https://raw.githubusercontent.com/' + GUST_UPDATE_REPO + '/main/index.html',
@@ -32792,6 +32832,14 @@ _VIEWER_DL_JS +
 
                 function escapeHtmlSimple(s) {
                     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                }
+
+                function isGustUpdateNewer(sha, installedSha, date) {
+                    if (!sha || sha === installedSha) return false;
+                    const latestTime = Date.parse(date || '');
+                    const buildTime = Date.parse(GUST_BUILD_DATE);
+                    if (!Number.isFinite(latestTime) || !Number.isFinite(buildTime)) return !!installedSha;
+                    return latestTime - buildTime > 5 * 60 * 1000;
                 }
 
                 function updateAboutInfoUI() {
@@ -33057,11 +33105,9 @@ _VIEWER_DL_JS +
                         const installedSha = (() => { try { return ls.getItem(LS_INSTALLED_KEY); } catch { return null; } })();
                         const dismissedSha = (() => { try { return ls.getItem(LS_DISMISSED_KEY); } catch { return null; } })();
 
-                        let isNewer = false;
-                        if (installedSha) {
-                            isNewer = !!sha && sha !== installedSha;
-                        } else if (date) {
-                            isNewer = (new Date(date).getTime() - new Date(GUST_BUILD_DATE).getTime()) > 5 * 60 * 1000;
+                        const isNewer = isGustUpdateNewer(sha, installedSha, date);
+                        if (!isNewer && sha && sha !== installedSha) {
+                            try { ls.setItem(LS_INSTALLED_KEY, sha); } catch (e) {}
                         }
 
                         if (isNewer) {
