@@ -13608,7 +13608,7 @@ window._libcurlReady = true;
 
             function hasLinkDragData(dataTransfer) {
                 return Array.from(dataTransfer?.types || []).some(type =>
-                    ['text/uri-list', 'text/html', 'text/x-moz-url', 'url'].includes(String(type).toLowerCase())
+                    ['text/uri-list', 'text/html', 'text/x-moz-url', 'text/plain', 'url'].includes(String(type).toLowerCase())
                 );
             }
 
