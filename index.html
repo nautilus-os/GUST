@@ -1141,10 +1141,19 @@
         #codeBtn:hover i          { transform: scale(1.2); }
 
         /* Panel button active — blue border */
-        #devToggle.active, #codeBtn.active, #aiBtn.active, #zapElement.zap-picking {
+        #devToggle.active, #codeBtn.active, #aiBtn.active {
             border: 1px solid var(--ac) !important;
             color: var(--ac);
             background: rgba(157, 229, 255, 0.07);
+        }
+
+        #zapElement.zap-picking,
+        #zapElement.zap-picking:hover {
+            border: none !important;
+            outline: none;
+            box-shadow: none;
+            background: transparent !important;
+            color: var(--ac) !important;
         }
 
         /* AI button active state — uses the blue border + tint from the rule above */
@@ -1177,7 +1186,7 @@
         }
 
         #zapElement {
-            color: var(--tx3);
+            color: var(--tx2);
         }
 
         #zapElement:disabled {
@@ -15578,9 +15587,13 @@ window._libcurlReady = true;
                 }
 
                 cancelZapPicker();
-                const priorCursor = root.style.getPropertyValue('cursor');
-                const priorPriority = root.style.getPropertyPriority('cursor');
-                root.style.setProperty('cursor', 'crosshair', 'important');
+                const priorPickerState = root.getAttribute('data-gust-zap-picking');
+                const cursorStyle = doc.createElement('style');
+                cursorStyle.textContent = 'html[data-gust-zap-picking], html[data-gust-zap-picking] *, ' +
+                    'html[data-gust-zap-picking] *::before, html[data-gust-zap-picking] *::after {' +
+                    'cursor: crosshair !important; }';
+                root.setAttribute('data-gust-zap-picking', '');
+                (doc.head || root).appendChild(cursorStyle);
 
                 const onClick = (event) => {
                     const target = event.target;
@@ -15606,10 +15619,9 @@ window._libcurlReady = true;
                 const cleanup = () => {
                     doc.removeEventListener('click', onClick, true);
                     doc.removeEventListener('keydown', onKeyDown, true);
-                    if (root.style.getPropertyValue('cursor') === 'crosshair') {
-                        if (priorCursor) root.style.setProperty('cursor', priorCursor, priorPriority);
-                        else root.style.removeProperty('cursor');
-                    }
+                    cursorStyle.remove();
+                    if (priorPickerState === null) root.removeAttribute('data-gust-zap-picking');
+                    else root.setAttribute('data-gust-zap-picking', priorPickerState);
                     if (zapPickerCleanup === cleanup) zapPickerCleanup = null;
                     zapElement?.classList.remove('zap-picking');
                     const overlay = $('elemHighlightOverlay');
