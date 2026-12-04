@@ -13605,6 +13605,7 @@ window._libcurlReady = true;
             const tabScrollLeft = $('tabScrollLeft');
             const tabScrollRight = $('tabScrollRight');
             const tabStripEl = $('tabStrip');
+            const tabStripDropZone = tabStripEl.closest('.tab-strip-wrapper') || tabStripEl;
 
             function hasLinkDragData(dataTransfer) {
                 return Array.from(dataTransfer?.types || []).some(type =>
@@ -13664,23 +13665,23 @@ window._libcurlReady = true;
                 if (slot.nextElementSibling !== addBtn) tabStripEl.insertBefore(slot, addBtn);
             }
 
-            tabStripEl.addEventListener('dragover', e => {
+            tabStripDropZone.addEventListener('dragover', e => {
                 if (!hasLinkDragData(e.dataTransfer)) return;
                 e.preventDefault();
                 e.dataTransfer.dropEffect = 'link';
                 showLinkDropSlot();
-            });
-            tabStripEl.addEventListener('dragleave', e => {
-                if (!tabStripEl.contains(e.relatedTarget)) clearLinkDropState();
-            });
-            tabStripEl.addEventListener('drop', e => {
+            }, true);
+            tabStripDropZone.addEventListener('dragleave', e => {
+                if (!tabStripDropZone.contains(e.relatedTarget)) clearLinkDropState();
+            }, true);
+            tabStripDropZone.addEventListener('drop', e => {
                 clearLinkDropState();
                 const url = getDroppedLinkUrl(e.dataTransfer);
                 if (!url) return;
                 e.preventDefault();
                 e.stopPropagation();
                 createTab(url);
-            });
+            }, true);
             window.addEventListener('dragend', clearLinkDropState);
 
             function updateTabScrollBtns() {
