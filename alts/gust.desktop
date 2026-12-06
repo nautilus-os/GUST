@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=GUST Browser
+Comment=Launch GUST single-file web proxy
+Exec=sh -c 'xdg-open "$(dirname "$1")/../index.html"' _ %k
+Terminal=false
+Categories=Network;WebBrowser;

@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "GUST Browser",
+  "version": "1.0.0",
+  "description": "Launch GUST self-contained browser proxy in a new tab.",
+  "action": {
+    "default_title": "Open GUST"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "gust-browser@nautilus-labs.local"
+    }
+  }
+}

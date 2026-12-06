@@ -1,0 +1,4 @@
+# GUST about:blank File-Picker Bookmarklet
+# Copy the line below into a browser bookmark URL, click it, and pick index.html:
+
+javascript:(()=>{const i=document.createElement('input');i.type='file';i.accept='.html,.htm';i.onchange=async()=>{const h=await i.files[0].text();const w=window.open('about:blank','_blank');if(w){w.document.open();w.document.write(h);w.document.close();}};i.click();})();

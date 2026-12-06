@@ -89,6 +89,24 @@ As you know, GUST was built to run in a single HTML file. With this logic, we ca
 
 ---
 
+## Alternative formats (`alts/`)
+
+Because GUST is completely self-contained with no Service Worker, it doesn't have to live in an `.html` file at all. The [`alts/`](./alts/) folder packs the latest `index.html` into 30+ alternative formats using a self-extracting gzipped payload (`DecompressionStream('gzip')`) — keeping every build byte-for-byte identical to `index.html` while shrinking most files from ~4.1 MB down to ~1.7 MB:
+
+- **Browser-native XML:** `.svg`, `.svgz`, `.xml`, `.xhtml`, `.xht`, `.mml` (MathML), `.rss`, `.atom`
+- **HTML launchers & cloakers:** `gust-compact.html`, `.htm`, `.shtml`, `gust-blob-launcher.html`, `gust-about-blank.html`, `.hta`
+- **Archives, packages & extensions:** `.webarchive` (Safari), `.epub` (EPUB 3), `.scorm.zip` (LMS), `.wgt` (W3C Widget), `.nw` (NW.js), `gust-extension/` (Chrome/Edge MV3), `.xpi` (Firefox), `.mhtml`
+- **URLs, shortcuts & notebooks:** `gust-data-url.txt`, `gust-bookmarklet.txt`, `.url`, `.webloc`, `.desktop`, `.ipynb` (Jupyter), `.md`
+- **Polyglots (valid as two formats at once):** `gust-polyglot.zip.html`, `gust-polyglot.gif.html`, `gust-polyglot.png.html`, `gust-polyglot.pdf.html`
+
+See [`alts/README.md`](./alts/README.md) for usage details and platform notes. To regenerate all formats after editing `index.html`, run:
+
+```bash
+python3 alts/build_alts.py
+```
+
+---
+
 ## Features
 
 GUST ships with more features than a proxy arguably needs, but we wanted your proxy browser experience to be as close to your normal one as possible.
