@@ -6095,7 +6095,16 @@
         .ext-side-content { flex:1; min-height:0; }
         .ext-side-content iframe { display:block; width:100%; height:100%; border:0; background:var(--bg1); }
         html.ext-side-open .app>main { padding-right:calc(var(--ext-panel-width,380px) + 10px); }
-        #extPopupHost { position: fixed; inset: 0; z-index: 100003; display: none; }
+        #extPopupHost { position: fixed; inset: 0; z-index: 100003; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.58); backdrop-filter: blur(4px); padding: 24px; }
+        #extPopupHost.open { display: flex; }
+        #extPopupHost .ext-page-modal { display: flex; flex-direction: column; width: min(880px, 92vw); height: min(82vh, 720px); background: var(--bg2, #22252d); color: var(--tx, #e6e6e6); border: 1px solid var(--bd, rgba(255,255,255,.14)); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.6); overflow: hidden; font-family: var(--ui); }
+        #extPopupHost .ext-page-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--bg1, #181c21); border-bottom: 1px solid var(--bd, rgba(255,255,255,.1)); flex-shrink: 0; }
+        #extPopupHost .ext-page-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #extPopupHost .ext-page-url { flex: 1; min-width: 0; font-size: 11px; font-family: var(--mono, monospace); color: var(--tx3, #8b8f96); background: var(--bg0, rgba(0,0,0,.22)); padding: 4px 9px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #extPopupHost .ext-page-close { border: none; background: transparent; color: var(--tx2, #aaa); cursor: pointer; width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; font-size: 18px; line-height: 1; flex-shrink: 0; }
+        #extPopupHost .ext-page-close:hover { background: var(--surface2, rgba(255,255,255,.1)); color: var(--tx, #fff); }
+        #extPopupHost .ext-page-body { flex: 1; min-height: 0; display: flex; background: #fff; }
+        #extPopupHost .ext-page-body iframe { display: block; width: 100% !important; height: 100% !important; border: 0; }
 
         /* ── GUST-native extension store ── */
         #extStorePage { display: none; position: absolute; inset: 0; z-index: 50; overflow-y: auto; background: var(--bg0, #0d0f12); color: var(--tx, #e6e6e6); font-family: var(--ui); }
@@ -7150,6 +7159,21 @@
                                         </div>
                                     </div>
                                 </div>
+
+                                <div class="settings-card">
+                                    <div class="settings-card-head"><i class="fas fa-terminal"></i> Console Connection Logging</div>
+                                    <div class="settings-card-body">
+                                        <div class="settings-switch-row">
+                                            <div>
+                                                <div class="settings-switch-label">Log network connections to browser console</div>
+                                                <div class="settings-hint">Off by default so connection URLs and transport diagnostics are not printed to DevTools. Turn on only when troubleshooting connection issues.</div>
+                                            </div>
+                                            <div class="settings-switch" id="consoleLoggingSwitch">
+                                                <div class="settings-switch-track"><div class="settings-switch-thumb"></div></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
 
 
@@ -7391,6 +7415,24 @@
                                                         class="fas fa-triangle-exclamation"></i> Reset All</button>
                                             </div>
                                         </div>
+                                    </div>
+                                </div>
+
+                                <div class="settings-card">
+                                    <div class="settings-card-head"><i class="fas fa-floppy-disk"></i> Preferences Backup</div>
+                                    <div class="settings-card-body">
+                                        <div class="settings-switch-row" style="align-items: center; gap: 12px; flex-wrap: wrap;">
+                                            <div style="flex: 1; min-width: 220px;">
+                                                <div class="settings-switch-label">Manual Save &amp; Restore</div>
+                                                <div class="settings-hint">Export your settings, WISP servers, bookmarks, cookies, and saved site sessions to a file on your device so you can restore them anytime (including in <code>about:blank</code> windows).</div>
+                                            </div>
+                                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                                <button class="settings-btn" id="settingsExportPrefs" type="button"><i class="fas fa-download"></i> Save Preferences</button>
+                                                <button class="settings-btn" id="settingsImportPrefs" type="button"><i class="fas fa-upload"></i> Load Preferences</button>
+                                                <input type="file" id="settingsImportPrefsInput" accept=".json,application/json" style="display:none;">
+                                            </div>
+                                        </div>
+                                        <div id="settingsPrefsStatus" class="settings-hint" style="margin-top: 8px; display: none;"></div>
                                     </div>
                                 </div>
                             </div>
@@ -10377,12 +10419,14 @@ class WispWebSocket extends EventTarget {
     return this.CLOSED;
   }
 }function logger(type, text) {
+  if (!globalThis.__gustConsoleLogging) return;
+  const safe = typeof text === "string" ? text.replace(/\bprox(?:y|ied|ies)\b/gi, "relay") : text;
   if (type === "log")
-    console.log(text);
-  else if (type === "warn") 
-    console.warn(text);
+    console.log(safe);
+  else if (type === "warn")
+    console.warn(safe);
   else if (type === "error")
-    console.error(text);
+    console.error(safe);
 }
 
 function log_msg(text) {
@@ -11790,6 +11834,7 @@ window._libcurlReady = true;
                     } catch(e) { return null; }
                 }
             };
+            window.__gustConsoleLogging = ls.getItem('gust:console:logging:v1') === '1';
 
             // Per-instance IndexedDB name prefix (used for ProxyCache)
             const _IDB_PFX = _INST_ID + '_';
@@ -17833,35 +17878,68 @@ window._libcurlReady = true;
                     }
                 }
                 let redirectCount = 0;
-                while (resp.status >= 300 && resp.status < 400 && resp.headers?.get?.("location") && redirectCount < 12) {
+                const _delHdrCI = (obj, names) => {
+                    const set = new Set(names.map(n => n.toLowerCase()));
+                    for (const k of Object.keys(obj)) {
+                        if (set.has(k.toLowerCase())) delete obj[k];
+                    }
+                };
+                while (resp.status >= 300 && resp.status < 400 && resp.headers?.get?.("location") && redirectCount < 20) {
                     // Capture Set-Cookie from each redirect hop before following (logins
                     // and consent flows set their cookie on the 3xx, not the final 200).
-                    captureSetCookies(origin, resp, opts.tabId);
-                    // 307/308 preserve method + body; 301/302/303 downgrade POST→GET.
+                    if (captureSetCookies(origin, resp, opts.tabId)) {
+                        syncCookiesToFrame(origin);
+                    }
+                    // 307/308 preserve method + body; 303 downgrades non-GET/HEAD to GET;
+                    // 301/302 downgrade POST to GET. Mutate method/body so subsequent 307/308
+                    // hops never resurrect an earlier POST payload.
                     const _preserve = resp.status === 307 || resp.status === 308;
+                    if (!_preserve) {
+                        if (resp.status === 303 && method !== "GET" && method !== "HEAD") {
+                            method = "GET";
+                            body = null;
+                        } else if ((resp.status === 301 || resp.status === 302) && method === "POST") {
+                            method = "GET";
+                            body = null;
+                        }
+                        if (body === null) {
+                            _delHdrCI(headers, ["content-type", "content-length", "content-encoding", "transfer-encoding"]);
+                        }
+                    }
                     const loc = resp.headers.get("location");
+                    const prevOrigin = origin;
                     const nextUrl = new URL(loc, url).href;
                     log(`<i class="fas fa-arrow-right-arrow-left" style="color:var(--warn)"></i><span style="color:var(--tx3)">${resp.status}</span> → ${nextUrl.slice(0, 60)}`, "warn");
                     url = nextUrl;
                     origin = new URL(url).origin;
-                    const nextCookie = getCookieHeader(url);
-                    if (usedJarCookie) {
-                        headers.Cookie = nextCookie;
-                        if (nextCookie) usedCookies = true;
+                    _delHdrCI(headers, ["host"]);
+                    if (origin !== prevOrigin) {
+                        _delHdrCI(headers, ["authorization", "origin"]);
                     }
-                    else if (nextCookie && !headers.Cookie && !headers.cookie) {
+                    const nextCookie = getCookieHeader(url);
+                    if (usedJarCookie || origin !== prevOrigin) {
+                        _delHdrCI(headers, ["cookie"]);
+                        if (nextCookie) {
+                            headers.Cookie = nextCookie;
+                            usedJarCookie = true;
+                            usedCookies = true;
+                        }
+                    } else if (nextCookie && !headers.Cookie && !headers.cookie) {
                         headers.Cookie = nextCookie;
                         usedJarCookie = true;
                         usedCookies = true;
                     }
                     const rdFetch = curl.fetch(url, {
-                        method: _preserve ? method : (method === "POST" ? "GET" : method),
+                        method,
                         headers,
-                        body: _preserve ? body : null,
+                        body,
                         redirect: 'manual',
                         signal: opts.signal
                     });
-                    const rdAbort = new Promise((_, rj) => opts.signal?.addEventListener("abort", () => rj(new DOMException("Aborted", "AbortError"))));
+                    const rdAbort = new Promise((_, rj) => {
+                        if (opts.signal?.aborted) rj(new DOMException("Aborted", "AbortError"));
+                        opts.signal?.addEventListener("abort", () => rj(new DOMException("Aborted", "AbortError")));
+                    });
                     resp = await Promise.race([rdFetch, rdAbort]);
                     redirectCount++;
                 }
@@ -18596,6 +18674,7 @@ addEventListener('unhandledrejection', e => { try { window.__perr.push('REJECT: 
 // Proxy messages go to GUST's top-level window; navigation messages also carry
 // the current document URL so nested-frame navigations can stay in that frame.
 const _gustTop = window.top;
+const _gustConsoleLog = ${!!window.__gustConsoleLogging};
 const parent = {
   postMessage(message, targetOrigin, transfer) {
     if (message && typeof message === 'object' && (message.t === 'n' || message.t === 'rl') && !('frameUrl' in message)) {
@@ -18659,7 +18738,7 @@ try {
     }
   });
 } catch (e) {
-  console.warn('GUST could not install the proxied-frame message bridge:', e);
+  if (_gustConsoleLog) console.warn('GUST could not install the frame message bridge:', e);
 }
 const SKIP = ${JSON.stringify(proxySkipList)};
 const BLOCK_ENABLED = ${JSON.stringify(!!blockEnabled)};
@@ -19130,7 +19209,7 @@ window.addEventListener('message', e => {
       else if (g.err) { try { g.err({ code: d.code || 2, message: d.message || '', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }); } catch(err) {} }
     }
   }
-  if (d.t === 'r') { console.log('[REQDIAG-IN]', d.i, d.e || ('ok s='+d.s)); const p = pending.get(d.i); if (p && ((!p.key && !d.k) || p.key === d.k)) { pending.delete(d.i); clearTimeout(p.tm); if (p.signal && p.onAbort) p.signal.removeEventListener('abort', p.onAbort); d.e ? p.rj(new Error(d.e)) : p.rs(d); } }
+  if (d.t === 'r') { if (_gustConsoleLog) console.log('[REQDIAG-IN]', d.i, d.e || ('ok s='+d.s)); const p = pending.get(d.i); if (p && ((!p.key && !d.k) || p.key === d.k)) { pending.delete(d.i); clearTimeout(p.tm); if (p.signal && p.onAbort) p.signal.removeEventListener('abort', p.onAbort); d.e ? p.rj(new Error(d.e)) : p.rs(d); } }
   if (d.t === 'ext:bridgeResp') { const rr = __extPending.get(d.i); if (rr) { __extPending.delete(d.i); rr(d.result); } }
   if (d.t === 'ext:tabMsg') { const arr = __extMsgListeners[d.extId] || []; arr.slice().forEach(fn => { try { fn(d.msg, { id: d.extId }, function(){}); } catch(e){} }); }
   if (d.t === 'sse') { const h = sseHandlers.get(d.i); if (h) { if (d.error) { h.onerror?.(new Event('error')); sseHandlers.delete(d.i); } else if (d.done) { sseHandlers.delete(d.i); } else if (d.chunk) { h.onchunk?.(d.chunk); } } }
@@ -19407,7 +19486,7 @@ function req(url, opts = {}) {
       if (signal.aborted) { onAbort(); return; }
       signal.addEventListener('abort', onAbort, { once: true });
     }
-    console.log('[REQDIAG-OUT]', i, (opts&&opts.method)||'GET', url);
+    if (_gustConsoleLog) console.log('[REQDIAG-OUT]', i, (opts&&opts.method)||'GET', url);
     parent.postMessage({ t: 'q', i, k: key, url, opts: requestOpts }, '*');
   });
 }
@@ -23419,7 +23498,7 @@ _VIEWER_DL_JS +
                 // network — routing one to WISP fails with "Unsupported protocol"
                 // and triggers a pointless relay-switching storm.
                 if (url.startsWith('chrome-extension://')) {
-                    const extM = /^chrome-extension:\/\/([^/]+)\/?([^?#]*)/.exec(url);
+                    const extM = /^chrome-extension:\/\/([^/]+)\/?(.*)/.exec(url);
                     try { if (extM && typeof GustExt !== 'undefined') { GustExt.openPage(extM[1], extM[2] || ''); return; } } catch (e) {}
                     log('chrome-extension:// pages are internal to GUST', 'err');
                     return;
@@ -26999,6 +27078,132 @@ _VIEWER_DL_JS +
                     };
                 }
 
+                // ── Manual Preferences Save / Load (#65) ───────────────────
+                const PREFS_SHARED_KEYS = ['gust:cookies:v1', 'gust:pagels:v1', 'wisp', 'skin', 'gust_ai_ctx', 'gust_ai_wisp', 'gust_ai_wisp_user_pref', 'dtoken'];
+                function buildPreferencesPayload() {
+                    const instData = {};
+                    try {
+                        for (let i = 0; i < ls.length; i++) {
+                            const k = ls.key(i);
+                            if (k != null) {
+                                const v = ls.getItem(k);
+                                if (v !== null) instData[k] = v;
+                            }
+                        }
+                    } catch (e) {}
+                    const sharedData = {};
+                    PREFS_SHARED_KEYS.forEach(k => {
+                        try {
+                            const v = localStorage.getItem(k);
+                            if (v !== null) sharedData[k] = v;
+                        } catch (e) {}
+                    });
+                    if (!sharedData['gust:cookies:v1'] && typeof cookieList !== 'undefined' && Array.isArray(cookieList) && cookieList.length) {
+                        try { sharedData['gust:cookies:v1'] = JSON.stringify(cookieList); } catch (e) {}
+                    }
+                    if (!instData['wisp'] && !sharedData['wisp'] && typeof WISP === 'string' && WISP) {
+                        instData['wisp'] = WISP;
+                    }
+                    return {
+                        format: 'gust-preferences',
+                        version: 1,
+                        exportedAt: new Date().toISOString(),
+                        instData,
+                        sharedData
+                    };
+                }
+                function applyPreferencesPayload(payload) {
+                    if (!payload || typeof payload !== 'object' || (!payload.instData && !payload.sharedData)) {
+                        throw new Error('Invalid GUST preferences file.');
+                    }
+                    const inst = (payload.instData && typeof payload.instData === 'object') ? payload.instData : {};
+                    const shared = (payload.sharedData && typeof payload.sharedData === 'object') ? payload.sharedData : {};
+                    let instCount = 0, sharedCount = 0;
+                    Object.keys(inst).forEach(k => {
+                        try { ls.setItem(k, String(inst[k])); instCount++; } catch (e) {}
+                    });
+                    Object.keys(shared).forEach(k => {
+                        try { localStorage.setItem(k, String(shared[k])); sharedCount++; } catch (e) {}
+                    });
+                    // Apply key settings immediately in-memory (important for about:blank where reload clears the document)
+                    if (shared['gust:cookies:v1']) {
+                        try {
+                            const parsed = JSON.parse(shared['gust:cookies:v1']);
+                            if (Array.isArray(parsed) && typeof cookieList !== 'undefined') {
+                                cookieList = parsed;
+                            }
+                        } catch (e) {}
+                    }
+                    const restoredWisp = inst['wisp'] || shared['wisp'];
+                    if (restoredWisp) {
+                        try { WISP = restoredWisp; } catch (e) {}
+                        const wi = $("settingsWispInput");
+                        if (wi) wi.value = restoredWisp;
+                    }
+                    if (inst['gust:console:logging:v1'] !== undefined) {
+                        window.__gustConsoleLogging = inst['gust:console:logging:v1'] === '1';
+                        const csw = $("consoleLoggingSwitch");
+                        if (csw) csw.classList.toggle('on', window.__gustConsoleLogging);
+                    }
+                    try { if (typeof renderBookmarks === 'function') renderBookmarks(); } catch (e) {}
+                    const restoredSkin = inst['skin'] || shared['skin'];
+                    if (restoredSkin) {
+                        try { if (typeof applySkin === 'function') applySkin(restoredSkin); } catch (e) {}
+                    }
+                    return { instCount, sharedCount };
+                }
+                window.gustExportPreferences = buildPreferencesPayload;
+                window.gustImportPreferences = applyPreferencesPayload;
+
+                const exportPrefsBtn = $("settingsExportPrefs");
+                const importPrefsBtn = $("settingsImportPrefs");
+                const importPrefsInput = $("settingsImportPrefsInput");
+                const prefsStatus = $("settingsPrefsStatus");
+                const setPrefsStatus = (msg, isErr) => {
+                    if (!prefsStatus) return;
+                    prefsStatus.textContent = msg;
+                    prefsStatus.style.display = 'block';
+                    prefsStatus.style.color = isErr ? 'var(--err)' : 'var(--ok, #4ade80)';
+                };
+                if (exportPrefsBtn) {
+                    exportPrefsBtn.onclick = () => {
+                        try {
+                            const payload = buildPreferencesPayload();
+                            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = 'gust-preferences-' + new Date().toISOString().slice(0, 10) + '.json';
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            setTimeout(() => URL.revokeObjectURL(url), 1000);
+                            const nInst = Object.keys(payload.instData).length;
+                            const nShared = Object.keys(payload.sharedData).length;
+                            setPrefsStatus(`Saved ${nInst} preferences and ${nShared} session entries to device.`, false);
+                            log(`Preferences exported (${nInst} settings, ${nShared} session entries)`, 'ok');
+                        } catch (e) {
+                            setPrefsStatus('Failed to save preferences: ' + (e.message || e), true);
+                        }
+                    };
+                }
+                if (importPrefsBtn && importPrefsInput) {
+                    importPrefsBtn.onclick = () => { importPrefsInput.value = ''; importPrefsInput.click(); };
+                    importPrefsInput.onchange = async () => {
+                        const file = importPrefsInput.files && importPrefsInput.files[0];
+                        if (!file) return;
+                        try {
+                            const text = await file.text();
+                            const parsed = JSON.parse(text);
+                            const { instCount, sharedCount } = applyPreferencesPayload(parsed);
+                            setPrefsStatus(`Restored ${instCount} preferences and ${sharedCount} session entries.`, false);
+                            log(`Preferences restored (${instCount} settings, ${sharedCount} session entries)`, 'ok');
+                        } catch (e) {
+                            setPrefsStatus('Failed to load preferences: ' + (e.message || e), true);
+                        }
+                    };
+                }
+
                 const fontSlider = $("settingsFontSlider");
                 const fontReset = $("settingsFontReset");
                 if (fontSlider) {
@@ -27347,6 +27552,7 @@ _VIEWER_DL_JS +
                     { id: 'webrtcBlockSwitch',   key: 'gust:webrtc:block:v1',   defaultOn: true  },
                     { id: 'faviconProxySwitch',  key: 'gust:favicon-proxy:v1',  defaultOn: false },
                     { id: 'settingsPoolModeSwitch', key: 'gust:wisp:poolmode:v1', defaultOn: false },
+                    { id: 'consoleLoggingSwitch', key: 'gust:console:logging:v1', defaultOn: false },
                 ];
                 _mediaSwitches.forEach(({ id, key, defaultOn }) => {
                     const sw = $(id);
@@ -27357,6 +27563,7 @@ _VIEWER_DL_JS +
                     sw.onclick = () => {
                         const nowOn = sw.classList.toggle('on');
                         try { ls.setItem(key, nowOn ? '1' : '0'); } catch (_) { }
+                        if (key === 'gust:console:logging:v1') window.__gustConsoleLogging = nowOn;
                     };
                 });
 
@@ -33034,11 +33241,12 @@ _VIEWER_DL_JS +
                 }
 
                 // ── file access (bytes stored per ext in IDB) ───────────────────
-                const norm = p => String(p).replace(/^\.?\//, '');
-                async function readFile(id, path) { return (await dbGet(S_FILES, id + '/' + norm(path))) || null; }
+                const norm = p => String(p || '').replace(/^(\.\/|\/)+/, '');
+                const normFile = p => norm(String(p || '').split(/[?#]/)[0]);
+                async function readFile(id, path) { return (await dbGet(S_FILES, id + '/' + normFile(path))) || null; }
                 async function readText(id, path) { const b = await readFile(id, path); return b ? new TextDecoder().decode(b) : null; }
                 const MIME = { js: 'application/javascript', mjs: 'application/javascript', css: 'text/css', html: 'text/html', htm: 'text/html', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp', ico: 'image/x-icon', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf' };
-                const mimeOf = p => MIME[(p.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
+                const mimeOf = p => MIME[(normFile(p).split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
                 async function readBlobURL(id, path) { const b = await readFile(id, path); return b ? URL.createObjectURL(new Blob([b], { type: mimeOf(path) })) : null; }
                 async function readDataURL(id, path) { const b = await readFile(id, path); if (!b) return null; const a = new Uint8Array(b); return 'data:' + mimeOf(path) + ';base64,' + Base64.encode(a); }
 
@@ -33215,6 +33423,12 @@ _VIEWER_DL_JS +
                 // ── chrome.* factory (installed on background/popup realms; also the
                 //    source of truth the content-script bridge answers from) ───────
                 const chromeExtUrl = (id, path) => 'chrome-extension://' + id + '/' + norm(path || '');
+                const resolveExtUrl = (id, u) => {
+                    const s = String(u || '').trim();
+                    if (!s) return s;
+                    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(s) || s.startsWith('//')) return s;
+                    return chromeExtUrl(id, s);
+                };
                 function dispatchMessage(hubs, message, sender) {
                     return new Promise(resolve => {
                         queueMicrotask(() => {
@@ -33257,8 +33471,8 @@ _VIEWER_DL_JS +
                         query: (q, cb) => { q = q || {}; const act = host.activeId(); const r = host.allTabs().filter(t => { if (q.active !== undefined && q.active !== (t.id === act)) return false; if (q.url && typeof q.url === 'string' && !t.url.includes(q.url.replace(/\*/g, ''))) return false; return true; }).map(t => host.tabObject(t.id)); if (cb) cb(r); return Promise.resolve(r); },
                         get: (tid, cb) => { const t = host.tabObject(tid); if (cb) cb(t); return Promise.resolve(t); },
                         getCurrent: cb => { const t = host.tabObject(opts.tabId); if (cb) cb(t); return Promise.resolve(t); },
-                        create: (p, cb) => { p = p || {}; if (p.url) host.openUrl(p.url); const t = host.tabObject(host.activeId()); if (cb) cb(t); return Promise.resolve(t); },
-                        update: (a, b, c) => { const tid = typeof a === 'number' ? a : opts.tabId; const props = typeof a === 'number' ? b : a; const cb = typeof b === 'function' ? b : c; if (props && props.url) host.navigate(tid, props.url); const t = host.tabObject(tid); if (cb) cb(t); return Promise.resolve(t); },
+                        create: (p, cb) => { p = p || {}; if (p.url) host.openUrl(resolveExtUrl(id, p.url)); const t = host.tabObject(host.activeId()); if (cb) cb(t); return Promise.resolve(t); },
+                        update: (a, b, c) => { const tid = typeof a === 'number' ? a : opts.tabId; const props = typeof a === 'number' ? b : a; const cb = typeof b === 'function' ? b : c; if (props && props.url) host.navigate(tid, resolveExtUrl(id, props.url)); const t = host.tabObject(tid); if (cb) cb(t); return Promise.resolve(t); },
                         remove: (ids, cb) => { host.closeTabs(Array.isArray(ids) ? ids : [ids]); if (cb) cb(); return Promise.resolve(); },
                         reload: (a, b, c) => { const cb = typeof a === 'function' ? a : typeof b === 'function' ? b : c; host.reload(); if (cb) cb(); return Promise.resolve(); },
                         sendMessage: (tid, msg, o, cb2) => { const cb = typeof o === 'function' ? o : cb2; const ok = host.tabMessage(tid, id, msg); const p = Promise.resolve(undefined); if (cb) p.then(cb); return p; },
@@ -33324,7 +33538,7 @@ _VIEWER_DL_JS +
                         MAX_NUMBER_OF_DYNAMIC_RULES: 5000, MAX_NUMBER_OF_ENABLED_STATIC_RULESETS: 50, onRuleMatchedDebug: Hub().toApi()
                     };
                     const permissions = { request: (p, cb) => { if (cb) cb(true); return Promise.resolve(true); }, contains: (p, cb) => { if (cb) cb(true); return Promise.resolve(true); }, remove: (p, cb) => { if (cb) cb(true); return Promise.resolve(true); }, getAll: cb => { const r = { permissions: ext.manifest.permissions || [], origins: ext.manifest.host_permissions || [] }; if (cb) cb(r); return Promise.resolve(r); }, onAdded: Hub().toApi(), onRemoved: Hub().toApi() };
-                    const windowsApi = { getCurrent: (a, cb) => { const w = { id: 1, focused: true, type: 'normal', state: 'normal', tabs: host.allTabs().map(t => host.tabObject(t.id)) }; const c = typeof a === 'function' ? a : cb; if (c) c(w); return Promise.resolve(w); }, getAll: (a, cb) => { const c = typeof a === 'function' ? a : cb; const w = [{ id: 1, focused: true, type: 'normal' }]; if (c) c(w); return Promise.resolve(w); }, create: (d, cb) => { if (d && d.url) host.openUrl(Array.isArray(d.url) ? d.url[0] : d.url); const w = { id: 1 }; if (cb) cb(w); return Promise.resolve(w); }, update: (i, d, cb) => { if (cb) cb({ id: i }); return Promise.resolve({ id: i }); }, remove: (i, cb) => { if (cb) cb(); return Promise.resolve(); }, onFocusChanged: Hub().toApi(), onCreated: Hub().toApi(), onRemoved: Hub().toApi(), WINDOW_ID_CURRENT: -2, WINDOW_ID_NONE: -1 };
+                    const windowsApi = { getCurrent: (a, cb) => { const w = { id: 1, focused: true, type: 'normal', state: 'normal', tabs: host.allTabs().map(t => host.tabObject(t.id)) }; const c = typeof a === 'function' ? a : cb; if (c) c(w); return Promise.resolve(w); }, getAll: (a, cb) => { const c = typeof a === 'function' ? a : cb; const w = [{ id: 1, focused: true, type: 'normal' }]; if (c) c(w); return Promise.resolve(w); }, create: (d, cb) => { if (d && d.url) host.openUrl(resolveExtUrl(id, Array.isArray(d.url) ? d.url[0] : d.url)); const w = { id: 1 }; if (cb) cb(w); return Promise.resolve(w); }, update: (i, d, cb) => { if (cb) cb({ id: i }); return Promise.resolve({ id: i }); }, remove: (i, cb) => { if (cb) cb(); return Promise.resolve(); }, onFocusChanged: Hub().toApi(), onCreated: Hub().toApi(), onRemoved: Hub().toApi(), WINDOW_ID_CURRENT: -2, WINDOW_ID_NONE: -1 };
                     const webNavigation = { getFrame: (d, cb) => { if (cb) cb(null); return Promise.resolve(null); }, getAllFrames: (d, cb) => { if (cb) cb([]); return Promise.resolve([]); }, onBeforeNavigate: Hub().toApi(), onCommitted: Hub().toApi(), onCompleted: events.webNavigationOnCompleted.toApi(), onDOMContentLoaded: Hub().toApi(), onHistoryStateUpdated: Hub().toApi(), onErrorOccurred: Hub().toApi() };
                     const management = { getSelf: cb => { const r = { id, name: ext.manifest.name, version: ext.manifest.version || '', enabled: ext.enabled, type: 'extension' }; if (cb) cb(r); return Promise.resolve(r); }, getAll: cb => { const r = [...registry.values()].map(e => ({ id: e.id, name: e.manifest.name, version: e.manifest.version || '', enabled: e.enabled, type: 'extension' })); if (cb) cb(r); return Promise.resolve(r); }, get: (i, cb) => { const e = registry.get(i); const r = e ? { id, name: e.manifest.name, enabled: e.enabled } : null; if (cb) cb(r); return Promise.resolve(r); }, setEnabled: (i, en, cb) => { API.setEnabled(i, en); if (cb) cb(); return Promise.resolve(); }, uninstallSelf: (o, cb) => { API.uninstall(id); if (cb) cb(); return Promise.resolve(); }, getPermissionWarningsById: (i, cb) => { if (cb) cb([]); return Promise.resolve([]); }, onEnabled: Hub().toApi(), onDisabled: Hub().toApi(), onInstalled: Hub().toApi(), onUninstalled: Hub().toApi() };
                     const cookies = { get: (d, cb) => { if (cb) cb(null); return Promise.resolve(null); }, getAll: (d, cb) => { if (cb) cb([]); return Promise.resolve([]); }, set: (d, cb) => { if (cb) cb(null); return Promise.resolve(null); }, remove: (d, cb) => { if (cb) cb(null); return Promise.resolve(null); }, onChanged: Hub().toApi() };
@@ -33460,7 +33674,7 @@ _VIEWER_DL_JS +
                     allTabs() { return tabs; }, activeId() { return activeTabId; },
                     // chrome-extension:// URLs (openOptionsPage, tabs.create post-install
                     // pages) mount from IndexedDB via openPage — never a real navigation.
-                    routeExtUrl(u) { const m = /^chrome-extension:\/\/([^/]+)\/?([^?#]*)/.exec(String(u || '')); if (!m) return false; API.openPage(m[1], m[2] || ''); return true; },
+                    routeExtUrl(u) { const m = /^chrome-extension:\/\/([^/]+)\/?(.*)/.exec(String(u || '')); if (!m) return false; API.openPage(m[1], m[2] || ''); return true; },
                     openUrl(u) { try { if (this.routeExtUrl(u)) return; createTab(u); } catch (e) { } },
                     navigate(tid, u) { if (this.routeExtUrl(u)) return; if (tid === activeTabId || tid == null) go(u); else { const t = tabs.find(x => x.id === tid); if (t) t.url = u; } },
                     reload() { try { go(getActiveTab().url); } catch (e) { } },
@@ -33732,7 +33946,45 @@ _VIEWER_DL_JS +
                     sidePanelPath(id) { const e = registry.get(id); const saved = e?.sidePanelOptions?.get(String(activeTabId)) || e?.sidePanelOptions?.get('global'); return saved?.enabled === false ? null : saved?.path || e?.manifest.side_panel?.default_path || e?.manifest.sidebar_action?.default_panel; },
                     opensSidePanel(id) { const e = registry.get(id); return !!e?.sidePanelBehavior?.openPanelOnActionClick || !!e?.manifest.sidebar_action; },
                     mountPage,
-                    async openPage(id, path) { createTab('gust://newtab'); /* ponytail: extension pages open in the popup UI, not a real tab route */ const cont = document.getElementById('extPopupHost'); if (cont) { cont.innerHTML = ''; await mountPage(cont, id, path, { w: '760px', h: '80vh' }); } },
+                    closePage() {
+                        const cont = document.getElementById('extPopupHost');
+                        if (!cont) return;
+                        cont.classList.remove('open');
+                        cont.innerHTML = '';
+                    },
+                    async openPage(id, path) {
+                        const ext = registry.get(id);
+                        const resolvedPath = norm(path || '') || norm(API.optionsPath(id) || API.popupPath(id) || 'index.html');
+                        const cont = document.getElementById('extPopupHost');
+                        if (!cont || !ext) return false;
+                        cont.innerHTML = '';
+                        const modal = document.createElement('div');
+                        modal.className = 'ext-page-modal';
+                        const head = document.createElement('div');
+                        head.className = 'ext-page-head';
+                        const titleEl = document.createElement('span');
+                        titleEl.className = 'ext-page-title';
+                        titleEl.textContent = (ext.manifest && ext.manifest.name) || id;
+                        const urlEl = document.createElement('span');
+                        urlEl.className = 'ext-page-url';
+                        urlEl.textContent = chromeExtUrl(id, resolvedPath);
+                        const closeBtn = document.createElement('button');
+                        closeBtn.className = 'ext-page-close';
+                        closeBtn.type = 'button';
+                        closeBtn.setAttribute('aria-label', 'Close extension page');
+                        closeBtn.textContent = '×';
+                        closeBtn.onclick = () => API.closePage();
+                        head.append(titleEl, urlEl, closeBtn);
+                        const body = document.createElement('div');
+                        body.className = 'ext-page-body';
+                        modal.append(head, body);
+                        cont.appendChild(modal);
+                        cont.onclick = ev => { if (ev.target === cont) API.closePage(); };
+                        const mounted = await mountPage(body, id, resolvedPath, { w: '100%', h: '100%' });
+                        if (!mounted) { API.closePage(); return false; }
+                        cont.classList.add('open');
+                        return true;
+                    },
                     _togglePopupFn: null,
                     togglePopup(id) { if (API._togglePopupFn) API._togglePopupFn(id); }
                 };
@@ -33780,8 +34032,12 @@ _VIEWER_DL_JS +
                     popupWrap.dataset.ext = id; popupWrap.innerHTML = '';
                     popupWrap.classList.remove('closing');
                     let f = null;
-                    try { f = await GustExt.mountPage(popupWrap, id, GustExt.popupPath(id), { w: '360px', h: '200px' }); } catch (e) { return; }
-                    if (!f) return;
+                    try { f = await GustExt.mountPage(popupWrap, id, GustExt.popupPath(id), { w: '360px', h: '200px' }); } catch (e) { f = null; }
+                    if (!f) {
+                        if (GustExt.optionsPath(id)) GustExt.openPage(id, GustExt.optionsPath(id));
+                        else GustExt.fireAction(id);
+                        return;
+                    }
                     popupWrap.classList.add('open');
                     const place = () => {
                         // the anchor button is re-created whenever renderIcons() runs
