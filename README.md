@@ -11,6 +11,18 @@
 
 ---
 
+## Trailer
+
+<div align="center">
+
+<video src="https://raw.githubusercontent.com/nautilus-os/GUST/main/gust_update_trailer.mp4" controls width="100%"></video>
+
+*[Watch / Download the GUST v4.0 Update Trailer (1080p, 128 BPM)](./gust_update_trailer.mp4)*
+
+</div>
+
+---
+
 ## Links
 
 *PLEASE USE THE INDEX.HTML FILE IN THIS REPO INSTEAD OF A LINK. THE SVG IS MANY UPDATED BEHIND AND MUCH SLOWER

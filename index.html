@@ -26,16 +26,8 @@
     <meta name="description" content="GUST: A service worker -less web proxy" />
     <title>GUST Browser</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill='%239de5ff' d='M288 32c0 17.7 14.3 32 32 32h32c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32 14.3-32 32s14.3 32 32 32H352c53 0 96-43 96-96s-43-96-96-96H320c-17.7 0-32 14.3-32 32zm64 352c0 17.7 14.3 32 32 32h32c53 0 96-43 96-96s-43-96-96-96H32c-17.7 0-32 14.3-32 32s14.3 32 32 32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H384c-17.7 0-32 14.3-32 32zM128 512h32c53 0 96-43 96-96s-43-96-96-96H32c-17.7 0-32 14.3-32 32s14.3 32 32 32H160c17.7 0 32 14.3 32 32s-14.3 32-32 32H128c-17.7 0-32 14.3-32 32s14.3 32 32 32z'/%3E%3C/svg%3E" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
-    <link rel="prerender" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
-    <script src="https://cdn.jsdelivr.net/npm/iso-639-1@2.1.11/build/index.js" defer
-        onload="window._iso639Ready=true;"
-        onerror="console.warn('iso-639-1 failed to load');"
-    ></script>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; connect-src ws: wss: blob: data:; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline' blob: data:; font-src blob: data:; img-src blob: data:; media-src blob: data:; frame-src blob: data: about:; child-src blob: data: about:; worker-src blob: data:; object-src blob: data:; manifest-src 'none';" />
+    <!-- External shell assets (Google Fonts, Font Awesome, iso-639-1) are fetched strictly via WISP after libcurl connects -->
     <!-- ES module stub: satisfies ECMAScript 6 Modules feature detection -->
     <script type="module">window._esModulesSupported = true;</script>
     <style>
@@ -7053,11 +7045,33 @@
                                                 <div class="settings-switch-track"><div class="settings-switch-thumb"></div></div>
                                             </div>
                                         </div>
-                                        <div style="display:flex; align-items:center; gap:8px; margin-top:14px;">
-                                            <button class="settings-btn-icon" id="settingsPoolBenchmarkBtn" title="Benchmark all servers"><i class="fas fa-gauge-high"></i></button>
-                                            <span class="settings-hint" id="settingsPoolBenchmarkStatus" style="margin:0;">Not benchmarked yet</span>
+                                        <div id="settingsWispUploadDrop" style="margin-top:14px; padding:12px; border:1px dashed var(--bd2, rgba(255,255,255,0.18)); border-radius:8px; background:rgba(255,255,255,0.02); display:flex; flex-direction:column; gap:10px;">
+                                            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                                                <div>
+                                                    <div class="settings-switch-label" style="font-size:13px;"><i class="fas fa-file-import" style="margin-right:6px; color:var(--ac);"></i>Import WISP List</div>
+                                                    <div class="settings-hint" style="margin:2px 0 0;">Upload or drop a <code>.csv</code>, <code>.json</code>, <code>.md</code>, or <code>.txt</code> WISP URL list (handles 5,000+ servers).</div>
+                                                </div>
+                                                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                                    <input type="file" id="settingsWispFileInput" accept=".csv,.json,.md,.txt,text/csv,application/json,text/markdown,text/plain" style="display:none;" />
+                                                    <button class="settings-btn-icon" id="settingsWispUploadBtn" title="Upload WISP list file" style="width:auto; padding:0 12px; gap:6px; font-size:12px;"><i class="fas fa-upload"></i> Upload File</button>
+                                                    <button class="settings-btn-icon" id="settingsWispUseFastestBtn" title="Switch active WISP to fastest server" style="width:auto; padding:0 10px; gap:5px; font-size:12px; display:none;"><i class="fas fa-bolt"></i> Use Fastest</button>
+                                                    <button class="settings-btn-icon" id="settingsWispClearImportBtn" title="Clear imported WISP list" style="display:none;"><i class="fas fa-trash"></i></button>
+                                                </div>
+                                            </div>
+                                            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                                                <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--tx2); cursor:pointer;">
+                                                    <input type="checkbox" id="settingsWispSkipDown" checked style="accent-color:var(--ac);" />
+                                                    <span>Only import UP servers (skip DOWN)</span>
+                                                </label>
+                                                <span class="settings-hint" id="settingsWispImportStatus" style="margin:0;"></span>
+                                            </div>
                                         </div>
-                                        <div id="settingsPoolList" style="margin-top:12px; display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto;"></div>
+                                        <div style="display:flex; align-items:center; gap:8px; margin-top:14px; flex-wrap:wrap;">
+                                            <button class="settings-btn-icon" id="settingsPoolBenchmarkBtn" title="Benchmark top servers"><i class="fas fa-gauge-high"></i></button>
+                                            <span class="settings-hint" id="settingsPoolBenchmarkStatus" style="margin:0; flex:1;">Not benchmarked yet</span>
+                                            <input type="text" class="settings-input" id="settingsPoolSearch" placeholder="Filter servers..." style="max-width:200px; height:30px; font-size:12px; padding:4px 10px;" />
+                                        </div>
+                                        <div id="settingsPoolList" style="margin-top:10px; display:flex; flex-direction:column; gap:6px; max-height:280px; overflow-y:auto;"></div>
                                     </div>
                                 </div>
 
@@ -8442,7 +8456,7 @@
                     border-radius:2px;
                     transition:top .16s cubic-bezier(.2,.8,.2,1),left .16s cubic-bezier(.2,.8,.2,1),width .16s cubic-bezier(.2,.8,.2,1),height .16s cubic-bezier(.2,.8,.2,1);
                 "></div>
-                <iframe id="frame"
+                <iframe id="frame" style="background:#fff;color-scheme:light;"
                     sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals allow-pointer-lock allow-downloads"
                     allow="clipboard-read; clipboard-write; fullscreen; autoplay; camera; microphone; gamepad"></iframe>
             </div>
@@ -11003,6 +11017,9 @@ Several C libraries are used, and their licenses are listed below:
     if (body && !params.headers["Content-Type"]) {
       params.headers["Content-Type"] = request_obj.headers.get("Content-Type") || "";
     }
+    if (!body && /^(POST|PUT|PATCH)$/i.test(String(params.method || "")) && !params.headers["Content-Length"]) {
+      params.headers["Content-Length"] = "0";
+    }
 
     return body;
   }
@@ -11238,7 +11255,9 @@ class FakeWebSocket extends EventTarget {
           converted = new Blob(data);
         }
         else if (this.binaryType == "arraybuffer") {
-          converted = data.buffer;
+          converted = (data.byteOffset === 0 && data.byteLength === data.buffer.byteLength)
+            ? data.buffer
+            : data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
         }
         else {
           throw new TypeError("invalid binaryType string");
@@ -11611,6 +11630,7 @@ window._libcurlReady = true;
 
                     if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
 
+                    if (!bytes || !Number.isFinite(bytes.length) || bytes.length <= 0) return '';
                     const len = bytes.length;
                     const rem = len % 3;
                     const b64Len = (Math.floor(len / 3) * 4) + (rem ? 4 : 0);
@@ -11659,9 +11679,11 @@ window._libcurlReady = true;
                     else if (rem === 3) b64 += '=';
 
                     const len = b64.length;
+                    if (len < 4 || (len % 4) !== 0) return new Uint8Array(0);
                     let byteLen = (len / 4) * 3;
                     if (b64[len - 1] === '=') byteLen--;
                     if (b64[len - 2] === '=') byteLen--;
+                    if (!Number.isFinite(byteLen) || byteLen <= 0) return new Uint8Array(0);
 
                     const out = new Uint8Array(byteLen);
                     let o = 0;
@@ -11736,6 +11758,12 @@ window._libcurlReady = true;
             const _LS_PFX = _INST_ID + ':';
 
             // Namespaced wrapper – all outer-shell code uses `ls` instead of `localStorage`
+            const _hostPostMessage = window.postMessage;
+            function _sendToFrame(win, msg, targetOrigin, transfer) {
+                if (!win) return;
+                if (transfer !== undefined) return _hostPostMessage.call(win, msg, targetOrigin === undefined ? '*' : targetOrigin, transfer);
+                return _hostPostMessage.call(win, msg, targetOrigin === undefined ? '*' : targetOrigin);
+            }
             const ls = {
                 getItem:    k => { try { return localStorage.getItem(_LS_PFX + k); } catch(e) { return null; } },
                 setItem:    (k, v) => { try { localStorage.setItem(_LS_PFX + k, v); } catch(e) {} },
@@ -11832,9 +11860,6 @@ window._libcurlReady = true;
                 "wss://mages.io/wisp/",                // 114ms
                 "wss://lichology.com/wisp/",           // 118ms
                 "wss://motor-cycle-part.org/wisp/",    // 127ms
-                "wss://area.forwardersoft.com/wisp/",  // 154ms
-                "wss://truf.the-nest.at/wisp/",        // 168ms
-                "wss://thoughts.forwardersoft.com/wisp/", // 198ms
                 "wss://wisp.terbiumon.top/wisp/",      // 223ms
                 "wss://anura.pro/",                    // 280ms
                 "wss://nebulaproxy.io/wisp/",          // 304ms
@@ -11849,8 +11874,278 @@ window._libcurlReady = true;
                 if (!url || !host) return;
                 wispHostCooldown.set(url + '|' + host, Date.now() + cooldownMs);
             }
+            const WISP_IMPORTED_KEY = 'gust:wisp:imported:v1';
+            let wispImportedUrls = [];
+            const wispMeta = new Map(); // url -> { dl: number (MB/s), ul: number (MB/s), proto: string, ver: string }
+
+            function _parseSpeedToMbps(val) {
+                if (typeof val === 'number' && Number.isFinite(val)) return val > 10000 ? +(val / 1e6).toFixed(2) : +val.toFixed(2);
+                const s = String(val || '').trim();
+                if (!s || /^pending$/i.test(s) || s === '-' || s === '—') return 0;
+                const m = s.match(/([0-9]+(?:\.[0-9]+)?)\s*(gb|gib|mb|mib|kb|kib|b)\s*\/\s*s/i);
+                if (!m) {
+                    const n = parseFloat(s);
+                    return Number.isFinite(n) ? n : 0;
+                }
+                const num = parseFloat(m[1]);
+                const unit = m[2].toLowerCase();
+                if (unit === 'gb') return +(num * 1000).toFixed(2);
+                if (unit === 'gib') return +(num * 1073.741824).toFixed(2);
+                if (unit === 'mb') return +num.toFixed(2);
+                if (unit === 'mib') return +(num * 1.048576).toFixed(2);
+                if (unit === 'kb') return +(num / 1000).toFixed(3);
+                if (unit === 'kib') return +(num * 1024 / 1e6).toFixed(3);
+                if (unit === 'b') return +(num / 1e6).toFixed(4);
+                return +num.toFixed(2);
+            }
+
+            function _normalizeWispUrl(raw) {
+                if (!raw) return '';
+                let s = String(raw).trim().replace(/^[`'"\s]+|[`'"\s]+$/g, '');
+                if (!/^wss?:\/\//i.test(s)) return '';
+                try {
+                    const u = new URL(s);
+                    if (u.protocol !== 'ws:' && u.protocol !== 'wss:') return '';
+                    return u.href;
+                } catch {
+                    return '';
+                }
+            }
+
+            function _parseCsvLine(line) {
+                const out = [];
+                let cur = '', inQ = false;
+                for (let i = 0; i < line.length; i++) {
+                    const ch = line[i];
+                    if (inQ) {
+                        if (ch === '"') {
+                            if (line[i + 1] === '"') { cur += '"'; i++; }
+                            else inQ = false;
+                        } else {
+                            cur += ch;
+                        }
+                    } else {
+                        if (ch === '"') inQ = true;
+                        else if (ch === ',') { out.push(cur.trim()); cur = ''; }
+                        else cur += ch;
+                    }
+                }
+                out.push(cur.trim());
+                return out;
+            }
+
+            function parseWispListFile(text, filename = '', skipDown = true) {
+                const raw = String(text || '').replace(/^\uFEFF/, '');
+                const ext = (filename.split('.').pop() || '').toLowerCase();
+                const trimmed = raw.trim();
+                const map = new Map();
+                let totalParsed = 0;
+                let downSkipped = 0;
+                let format = 'txt';
+
+                function addEntry(urlRaw, statusRaw, dlMbps, ulMbps, proto, ver) {
+                    const u = _normalizeWispUrl(urlRaw);
+                    if (!u) return;
+                    totalParsed++;
+                    const st = String(statusRaw || '').trim();
+                    const isDown = st && (/^down\b/i.test(st) || (st !== '' && !/^up\b/i.test(st) && /fail|err|dead|offline/i.test(st)));
+                    if (skipDown && isDown) { downSkipped++; return; }
+                    const dl = Number.isFinite(dlMbps) && dlMbps > 0 ? +dlMbps.toFixed(2) : 0;
+                    const ul = Number.isFinite(ulMbps) && ulMbps > 0 ? +ulMbps.toFixed(2) : 0;
+                    const prev = map.get(u);
+                    if (!prev || dl > prev.dl) {
+                        map.set(u, { url: u, dl, ul, proto: String(proto || '').trim(), ver: String(ver || '').trim() });
+                    }
+                }
+
+                // 1. JSON format (wisp_list.json or plain array)
+                if (ext === 'json' || trimmed.startsWith('{') || trimmed.startsWith('[')) {
+                    try {
+                        const parsed = JSON.parse(trimmed);
+                        const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.urls) ? parsed.urls : (Array.isArray(parsed?.servers) ? parsed.servers : null));
+                        if (arr) {
+                            format = 'json';
+                            for (const item of arr) {
+                                if (typeof item === 'string') {
+                                    addEntry(item, 'UP', 0, 0, '', '');
+                                } else if (item && typeof item === 'object') {
+                                    const dl = item.download_bps != null ? (Number(item.download_bps) / 1e6) : _parseSpeedToMbps(item.download_str || item.download || item.Download);
+                                    const ul = item.upload_bps != null ? (Number(item.upload_bps) / 1e6) : _parseSpeedToMbps(item.upload_str || item.upload || item.Upload);
+                                    addEntry(
+                                        item.url || item.URL || item.wisp,
+                                        item.status || item.Status || '',
+                                        dl,
+                                        ul,
+                                        item.protocols_str || item.protocols || item['TCP/UDP'] || '',
+                                        item.wisp_version || item.version || item['Wisp Version'] || ''
+                                    );
+                                }
+                            }
+                        }
+                    } catch (_) {}
+                }
+
+                // 2. Markdown table format (wisp_list.md)
+                if (!map.size && !downSkipped && (ext === 'md' || ext === 'markdown' || /^\|\s*URL\s*\|/im.test(raw))) {
+                    const lines = raw.split(/\r?\n/);
+                    let headerCols = null;
+                    let foundTable = false;
+                    for (const line of lines) {
+                        const t = line.trim();
+                        if (!t.startsWith('|')) continue;
+                        const cells = t.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+                        if (cells.every(c => /^:?-{2,}:?$/.test(c))) continue;
+                        if (!headerCols && cells.some(c => /^url$/i.test(c))) {
+                            headerCols = cells.map(c => c.toLowerCase());
+                            foundTable = true;
+                            continue;
+                        }
+                        if (headerCols) {
+                            const idx = name => headerCols.findIndex(h => h === name || h.includes(name));
+                            const uIdx = Math.max(0, idx('url'));
+                            const stIdx = idx('status');
+                            const dlIdx = idx('download');
+                            const ulIdx = idx('upload');
+                            const prIdx = idx('tcp');
+                            const vrIdx = idx('version');
+                            addEntry(
+                                cells[uIdx],
+                                stIdx >= 0 ? cells[stIdx] : '',
+                                dlIdx >= 0 ? _parseSpeedToMbps(cells[dlIdx]) : 0,
+                                ulIdx >= 0 ? _parseSpeedToMbps(cells[ulIdx]) : 0,
+                                prIdx >= 0 ? cells[prIdx] : '',
+                                vrIdx >= 0 ? cells[vrIdx] : ''
+                            );
+                        }
+                    }
+                    if (foundTable) format = 'md';
+                }
+
+                // 3. CSV format (wisp_list.csv)
+                if (!map.size && !downSkipped && (ext === 'csv' || /^url\s*,/im.test(trimmed))) {
+                    const lines = raw.split(/\r?\n/);
+                    let headerCols = null;
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        const cols = _parseCsvLine(line);
+                        if (!headerCols && cols.some(c => /^url$/i.test(c))) {
+                            headerCols = cols.map(c => c.toLowerCase());
+                            format = 'csv';
+                            continue;
+                        }
+                        if (headerCols) {
+                            const idx = name => headerCols.findIndex(h => h === name || h.includes(name));
+                            const uIdx = Math.max(0, idx('url'));
+                            const stIdx = idx('status');
+                            const dlIdx = idx('download');
+                            const ulIdx = idx('upload');
+                            const prIdx = idx('tcp');
+                            const vrIdx = idx('version');
+                            addEntry(
+                                cols[uIdx],
+                                stIdx >= 0 ? cols[stIdx] : '',
+                                dlIdx >= 0 ? _parseSpeedToMbps(cols[dlIdx]) : 0,
+                                ulIdx >= 0 ? _parseSpeedToMbps(cols[ulIdx]) : 0,
+                                prIdx >= 0 ? cols[prIdx] : '',
+                                vrIdx >= 0 ? cols[vrIdx] : ''
+                            );
+                        } else if (/^wss?:\/\//i.test(cols[0] || '')) {
+                            format = 'csv';
+                            addEntry(cols[0], cols[1] || '', _parseSpeedToMbps(cols[3]), _parseSpeedToMbps(cols[4]), cols[2] || '', cols[10] || '');
+                        }
+                    }
+                }
+
+                // 4. Plain text / URL-per-line fallback (wisp_up_urls.txt or mixed text)
+                if (!map.size && !downSkipped) {
+                    format = 'txt';
+                    const lines = raw.split(/\r?\n/);
+                    for (const line of lines) {
+                        const t = line.trim();
+                        if (!t || t.startsWith('#')) continue;
+                        const m = t.match(/wss?:\/\/[^\s|`'",<>]+/i);
+                        if (m) addEntry(m[0], 'UP', 0, 0, '', '');
+                    }
+                }
+
+                const entries = [...map.values()].sort((a, b) => (b.dl || 0) - (a.dl || 0));
+                const totalDownloadMbps = entries.reduce((sum, e) => sum + (e.dl || 0), 0);
+                return { entries, totalParsed, upCount: entries.length, downSkipped, totalDownloadMbps, format };
+            }
+
+            function loadImportedWisps() {
+                wispImportedUrls = [];
+                wispMeta.clear();
+                try {
+                    const raw = ls.getItem(WISP_IMPORTED_KEY);
+                    if (!raw) return;
+                    const parsed = JSON.parse(raw);
+                    if (!Array.isArray(parsed)) return;
+                    for (const item of parsed) {
+                        if (typeof item === 'string') {
+                            const u = _normalizeWispUrl(item);
+                            if (u && !wispMeta.has(u)) { wispImportedUrls.push(u); wispMeta.set(u, { dl: 0, ul: 0, proto: '', ver: '' }); }
+                        } else if (Array.isArray(item) && item[0]) {
+                            const u = _normalizeWispUrl(item[0]);
+                            if (u && !wispMeta.has(u)) {
+                                wispImportedUrls.push(u);
+                                wispMeta.set(u, { dl: Number(item[1]) || 0, ul: Number(item[2]) || 0, proto: item[3] || '', ver: item[4] || '' });
+                            }
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            function saveImportedWisps(entries) {
+                wispImportedUrls = [];
+                wispMeta.clear();
+                const compact = [];
+                for (const e of entries) {
+                    if (!e || !e.url || wispMeta.has(e.url)) continue;
+                    wispImportedUrls.push(e.url);
+                    wispMeta.set(e.url, { dl: e.dl || 0, ul: e.ul || 0, proto: e.proto || '', ver: e.ver || '' });
+                    compact.push([e.url, e.dl || 0, e.ul || 0, e.proto || '', e.ver || '']);
+                }
+                if (!compact.length) {
+                    try { ls.removeItem(WISP_IMPORTED_KEY); } catch (_) {}
+                    return { persisted: 0 };
+                }
+                try {
+                    ls.setItem(WISP_IMPORTED_KEY, JSON.stringify(compact));
+                    return { persisted: compact.length };
+                } catch (_) {
+                    // Fallback if localStorage is near quota: persist top 3000 fastest, keep all in memory
+                    const capped = compact.slice(0, 3000);
+                    try {
+                        ls.setItem(WISP_IMPORTED_KEY, JSON.stringify(capped));
+                        return { persisted: capped.length };
+                    } catch (_2) {
+                        return { persisted: 0 };
+                    }
+                }
+            }
+
+            loadImportedWisps();
+
             function getWispPool() {
-                return [...new Set([...WISP_POOL_DEFAULTS, WISP, (function () { try { return ls.getItem('gust:fallback:wisp') || DEFAULT_FALLBACK_WISP; } catch { return DEFAULT_FALLBACK_WISP; } })()].filter(Boolean))];
+                const fallback = (function () { try { return ls.getItem('gust:fallback:wisp') || DEFAULT_FALLBACK_WISP; } catch { return DEFAULT_FALLBACK_WISP; } })();
+                return [...new Set([...wispImportedUrls, WISP, ...WISP_POOL_DEFAULTS, fallback].filter(Boolean))];
+            }
+            const MAX_BENCHMARK_SERVERS = 24;
+            function getBenchmarkTargetPool() {
+                const pool = getWispPool();
+                if (pool.length <= MAX_BENCHMARK_SERVERS) return pool;
+                // Prioritize current WISP + top imported servers by speed + built-in defaults
+                const targets = [];
+                const add = u => { if (u && !targets.includes(u) && targets.length < MAX_BENCHMARK_SERVERS) targets.push(u); };
+                add(WISP);
+                for (const u of wispImportedUrls) {
+                    if (targets.length >= MAX_BENCHMARK_SERVERS - 4) break;
+                    add(u);
+                }
+                for (const u of WISP_POOL_DEFAULTS) add(u);
+                for (const u of pool) add(u);
+                return targets;
             }
             // Multi-WISP round-robin is opt-in; startup uses the configured primary relay.
             function poolModeOn() { try { return ls.getItem('gust:wisp:poolmode:v1') === '1'; } catch { return false; } }
@@ -11898,13 +12193,14 @@ window._libcurlReady = true;
                 wispBenchmarking = true;
                 _wispBenchmarkPromise = (async () => {
                     try {
-                        const pool = getWispPool();
+                        const pool = getBenchmarkTargetPool();
                         const queue = [...pool];
+                        const attempts = pool.length > 12 ? 3 : 10;
                         let done = 0;
                         const worker = async () => {
                             while (queue.length) {
                                 const url = queue.shift();
-                                const { latency, healthy, samples } = await probeWispPoolServer(url);
+                                const { latency, healthy, samples } = await probeWispPoolServer(url, attempts);
                                 wispHealth[url] = { latency, checkedAt: Date.now(), healthy, samples };
                                 done++;
                                 if (onProgress) { try { onProgress(done, pool.length); } catch (e) {} }
@@ -11940,18 +12236,26 @@ window._libcurlReady = true;
                         const cd = wispHostCooldown.get(url + '|' + host);
                         return !cd || cd <= now;
                     })
-                    .sort((a, b) => (wispHealth[a]?.latency ?? 5000) - (wispHealth[b]?.latency ?? 5000));
+                    .sort((a, b) => {
+                        const la = wispHealth[a]?.latency;
+                        const lb = wispHealth[b]?.latency;
+                        if (la != null && lb != null) return la - lb;
+                        if (la != null) return -1;
+                        if (lb != null) return 1;
+                        return (wispMeta.get(b)?.dl || 0) - (wispMeta.get(a)?.dl || 0);
+                    });
             }
             let wispRotationCursor = 0;
             // Weighted round-robin pick for a fresh (non-retry) navigation — faster
-            // benchmarked servers get more turns in the rotation, slower/untested
-            // ones still get picked occasionally so they stay benchmarked.
+            // benchmarked or higher-bandwidth servers get more turns in the rotation.
             function pickPoolWisp(host) {
-                const ranked = rankPoolCandidates(host, null);
+                const ranked = rankPoolCandidates(host, null).slice(0, 64);
                 if (!ranked.length) return null;
                 const weights = ranked.map(u => {
                     const lat = wispHealth[u]?.latency;
-                    return lat ? Math.max(1, Math.round(4000 / lat)) : 2;
+                    if (lat) return Math.max(1, Math.round(4000 / lat));
+                    const dl = wispMeta.get(u)?.dl || 0;
+                    return dl > 0 ? Math.max(2, Math.min(20, Math.round(dl / 4))) : 2;
                 });
                 const total = weights.reduce((a, b) => a + b, 0);
                 let r = wispRotationCursor % total;
@@ -12099,6 +12403,137 @@ window._libcurlReady = true;
             const copyLogsBtn = $("copyLogs");
 
             let curl = null;
+            const GUST_STRICT_FRAME_CSP = "default-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; connect-src blob: data:; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline' blob: data:; font-src blob: data:; img-src blob: data:; media-src blob: data:; frame-src blob: data: about:; child-src blob: data: about:; worker-src blob: data:; object-src blob: data:; manifest-src 'none'; form-action 'none';";
+
+            window._gustProxiedFontAwesomeCss = window._gustProxiedFontAwesomeCss || '';
+            window._gustProxiedFontsCss = window._gustProxiedFontsCss || '';
+            let _gustShellAssetsPromise = null;
+            let _gustPdfJsBlobPromise = null;
+            let _gustEpoxyBlobPromise = null;
+
+            function getProxiedFaStyleTag() {
+                return window._gustProxiedFontAwesomeCss
+                    ? '<style>' + window._gustProxiedFontAwesomeCss.replace(/<\/style/gi, '<\\/style') + '</style>'
+                    : '';
+            }
+            function getProxiedFontsStyleTag() {
+                return window._gustProxiedFontsCss
+                    ? '<style>' + window._gustProxiedFontsCss.replace(/<\/style/gi, '<\\/style') + '</style>'
+                    : '';
+            }
+            async function _inlineShellCssViaWisp(cssUrl) {
+                const r = await queueFetch(cssUrl, {
+                    internal: true,
+                    headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' }
+                }, PRIORITY.css || 2);
+                if (!r || !r.buf || !r.buf.byteLength) return '';
+                let css = new TextDecoder('utf-8').decode(r.buf);
+                const matches = [...css.matchAll(/url\(\s*(['"]?)([^'")\s]+)\1\s*\)/gi)];
+                const seen = new Set();
+                const reps = new Map();
+                await Promise.all(matches.map(async m => {
+                    if (/^(data:|blob:|#)/i.test(m[2]) || seen.has(m[0])) return;
+                    seen.add(m[0]);
+                    try {
+                        const abs = new URL(m[2], cssUrl).href;
+                        const ext = abs.split('?')[0].split('.').pop().toLowerCase();
+                        const fr = await queueFetch(abs, { internal: true }, PRIORITY.font || 2);
+                        if (fr && fr.buf && fr.buf.byteLength) {
+                            const mime = ext === 'woff2' ? 'font/woff2' : ext === 'woff' ? 'font/woff' : ext === 'ttf' ? 'font/ttf' : ext === 'otf' ? 'font/otf' : (fr.mime || 'application/octet-stream');
+                            reps.set(m[0], 'url("data:' + mime + ';base64,' + Base64.encode(new Uint8Array(fr.buf)) + '")');
+                        } else {
+                            reps.set(m[0], 'url("data:,")');
+                        }
+                    } catch (_) {
+                        reps.set(m[0], 'url("data:,")');
+                    }
+                }));
+                return reps.size ? css.replace(/url\(\s*(['"]?)([^'")\s]+)\1\s*\)/gi, full => reps.get(full) || full) : css;
+            }
+            function loadShellAssetsViaWisp() {
+                if (_gustShellAssetsPromise) return _gustShellAssetsPromise;
+                _gustShellAssetsPromise = (async () => {
+                    if (typeof queueFetch !== 'function' || typeof curl === 'undefined' || !curl) {
+                        _gustShellAssetsPromise = null;
+                        return;
+                    }
+                    const tasks = [
+                        (async () => {
+                            if (document.getElementById('gustProxiedFA')) return;
+                            try {
+                                const css = await _inlineShellCssViaWisp('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css');
+                                if (css) {
+                                    window._gustProxiedFontAwesomeCss = css;
+                                    const st = document.createElement('style');
+                                    st.id = 'gustProxiedFA';
+                                    st.textContent = css;
+                                    document.head.appendChild(st);
+                                }
+                            } catch (_) {}
+                        })(),
+                        (async () => {
+                            if (document.getElementById('gustProxiedFonts')) return;
+                            try {
+                                const css = await _inlineShellCssViaWisp('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+                                if (css) {
+                                    window._gustProxiedFontsCss = css;
+                                    const st = document.createElement('style');
+                                    st.id = 'gustProxiedFonts';
+                                    st.textContent = css;
+                                    document.head.appendChild(st);
+                                }
+                            } catch (_) {}
+                        })(),
+                        (async () => {
+                            if (window._iso639Ready) return;
+                            try {
+                                const r = await queueFetch('https://cdn.jsdelivr.net/npm/iso-639-1@2.1.11/build/index.js', { internal: true }, PRIORITY.other || 4);
+                                if (r && r.buf && r.buf.byteLength) {
+                                    const bUrl = URL.createObjectURL(new Blob([r.buf], { type: 'text/javascript' }));
+                                    const sc = document.createElement('script');
+                                    sc.src = bUrl;
+                                    sc.onload = () => { window._iso639Ready = true; URL.revokeObjectURL(bUrl); };
+                                    sc.onerror = () => { URL.revokeObjectURL(bUrl); };
+                                    document.head.appendChild(sc);
+                                }
+                            } catch (_) {}
+                        })()
+                    ];
+                    await Promise.allSettled(tasks);
+                    if (!window._gustProxiedFontAwesomeCss && !window._gustProxiedFontsCss) {
+                        _gustShellAssetsPromise = null;
+                    }
+                })();
+                return _gustShellAssetsPromise;
+            }
+            function getProxiedPdfJsUrls() {
+                if (_gustPdfJsBlobPromise) return _gustPdfJsBlobPromise;
+                _gustPdfJsBlobPromise = (async () => {
+                    const [libR, wrkR] = await Promise.all([
+                        queueFetch('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs', { internal: true }, PRIORITY.script || 2),
+                        queueFetch('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.worker.min.mjs', { internal: true }, PRIORITY.script || 2)
+                    ]);
+                    if (!libR?.buf?.byteLength || !wrkR?.buf?.byteLength) {
+                        _gustPdfJsBlobPromise = null;
+                        return { lib: '', worker: '' };
+                    }
+                    return {
+                        lib: URL.createObjectURL(new Blob([libR.buf], { type: 'text/javascript' })),
+                        worker: URL.createObjectURL(new Blob([wrkR.buf], { type: 'text/javascript' }))
+                    };
+                })().catch(() => { _gustPdfJsBlobPromise = null; return { lib: '', worker: '' }; });
+                return _gustPdfJsBlobPromise;
+            }
+            function getProxiedEpoxyBlobUrl() {
+                if (_gustEpoxyBlobPromise) return _gustEpoxyBlobPromise;
+                _gustEpoxyBlobPromise = (async () => {
+                    const r = await queueFetch('https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-tls@2.1.19-1/full/epoxy-bundled.js', { internal: true }, PRIORITY.script || 2);
+                    if (!r?.buf?.byteLength) { _gustEpoxyBlobPromise = null; return ''; }
+                    return URL.createObjectURL(new Blob([r.buf], { type: 'text/javascript' }));
+                })().catch(() => { _gustEpoxyBlobPromise = null; return ''; });
+                return _gustEpoxyBlobPromise;
+            }
+
             function _gustNewCurl(wispUrl, n) {
                 libcurl.set_websocket(wispUrl);
                 const old = curl;
@@ -12170,7 +12605,7 @@ window._libcurlReady = true;
             };
             let findDebounce = null;
             function sendFind(action, q) {
-                try { if (frame && frame.contentWindow) frame.contentWindow.postMessage({ type: 'gust:find', action: action, q: q || '' }, '*'); } catch (_) {}
+                try { if (frame && frame.contentWindow) _sendToFrame(frame.contentWindow, { type: 'gust:find', action: action, q: q || '' }, '*'); } catch (_) {}
             }
 
             const VALID_SETTINGS_SECTIONS = new Set([
@@ -12542,9 +12977,9 @@ window._libcurlReady = true;
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Error - Gust Browser</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    ${getProxiedFaStyleTag()}
+    ${getProxiedFontsStyleTag()}
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
         
         * {
             margin: 0;
@@ -13138,7 +13573,7 @@ window._libcurlReady = true;
                 } catch (e) {}
                 // 3. postMessage so any future media created inside the frame is also muted
                 try {
-                    frame.contentWindow?.postMessage({ type: 'gust:setMuted', muted: !!muted }, '*');
+                    _sendToFrame(frame.contentWindow, { type: 'gust:setMuted', muted: !!muted }, '*');
                 } catch (e) {}
             }
 
@@ -13980,7 +14415,7 @@ window._libcurlReady = true;
             function syncCookiesToFrame(origin) {
                 if (!frame.contentWindow) return;
                 const cookie = getCookieHeader(origin, { forDocument: true });
-                frame.contentWindow.postMessage({
+                _sendToFrame(frame.contentWindow, {
                     t: "cookieSync",
                     origin,
                     cookie
@@ -15051,9 +15486,27 @@ window._libcurlReady = true;
                     dframe.setAttribute('sandbox', frame.getAttribute('sandbox'));
                     dframe.setAttribute('allow', frame.getAttribute('allow'));
                     frame.parentNode.appendChild(dframe);
-                    dframe.srcdoc = tpl.textContent
+                    let discordHtml = tpl.textContent
                         .replaceAll('<\\/script>', '<\/script>')
                         .replace('%GUST_DISCORD_SEED%', () => JSON.stringify(seed));
+                    try {
+                        discordHtml = discordHtml.replace(
+                            '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">',
+                            getProxiedFaStyleTag() || ''
+                        );
+                    } catch (_) {}
+                    (async () => {
+                        try {
+                            const epoxyUrl = await getProxiedEpoxyBlobUrl();
+                            if (epoxyUrl) {
+                                discordHtml = discordHtml.replace(
+                                    'https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-tls@2.1.19-1/full/epoxy-bundled.js',
+                                    epoxyUrl
+                                );
+                            }
+                        } catch (_) {}
+                        dframe.srcdoc = discordHtml;
+                    })();
                 }
                 dframe.style.display = 'block';
                 frame.style.display = 'none';
@@ -15312,7 +15765,7 @@ window._libcurlReady = true;
                     }, 3000);
                     remoteInspectorRequests.set(id, { resolve, reject, timeout, source: target });
                     try {
-                        target.postMessage({ type: 'gust:inspector:request', id, action, path }, '*');
+                        _sendToFrame(target, { type: 'gust:inspector:request', id, action, path }, '*');
                     } catch (error) {
                         clearTimeout(timeout);
                         remoteInspectorRequests.delete(id);
@@ -16021,7 +16474,7 @@ window._libcurlReady = true;
                         requestRemoteInspector('scroll', selectedElement.path || []).catch(error =>
                             log('Could not scroll to element: ' + (error.message || error), 'warn'));
                     } else {
-                        frame.contentWindow?.postMessage({ type: 'gust:scrollTo', selector: getSelector(selectedElement) }, '*');
+                        _sendToFrame(frame.contentWindow, { type: 'gust:scrollTo', selector: getSelector(selectedElement) }, '*');
                     }
                 }
             });
@@ -16031,7 +16484,7 @@ window._libcurlReady = true;
                         requestRemoteInspector('hide', selectedElement.path || []).catch(error =>
                             log('Could not hide element: ' + (error.message || error), 'warn'));
                     } else {
-                        frame.contentWindow?.postMessage({ type: 'gust:hideElement', selector: getSelector(selectedElement) }, '*');
+                        _sendToFrame(frame.contentWindow, { type: 'gust:hideElement', selector: getSelector(selectedElement) }, '*');
                     }
                 }
             });
@@ -17330,7 +17783,14 @@ window._libcurlReady = true;
                     const msg = (curlErr.message || '').toLowerCase();
                     const isAborted = curlErr.name === 'AbortError' || (opts.signal?.aborted);
                     const isHttpStatusError = /^(?:http\s+)?response code said error\b/.test(msg);
-                    const isWispDrop = !isAborted && !isHttpStatusError && (
+                    const _wispConnAlive = (() => {
+                        try {
+                            const wc = libcurl?.wisp?.wisp_connections?.[WISP];
+                            return !!(wc && wc.ws && wc.ws.readyState === WebSocket.OPEN);
+                        } catch { return false; }
+                    })();
+                    const isPerHostTlsOrDns = /ssl connect|tls handshake|could not resolve|couldn't resolve/i.test(msg);
+                    const isWispDrop = !isAborted && !isHttpStatusError && !(_wispConnAlive && isPerHostTlsOrDns) && (
                         /could not connect|failed to connect|connection (?:reset|closed|timed out|refused)|network (?:error|changed)|socket (?:closed|error|hang up)|operation timed out|timeout was reached|timed out|tls handshake|ssl connect|empty reply from server|server returned nothing|stream error|partial file|incomplete transfer|wisp.*(?:closed|error|failed)/.test(msg)
                     );
                     if (isWispDrop) {
@@ -17693,16 +18153,30 @@ window._libcurlReady = true;
                 wsConnectStates.clear();
             }
 
-            function handleWsOpen(id, url, protocols, origin) {
+            const _wsGoodWispByPort = new Map();
+            function _isWsRetryableError(error) {
+                const code = Number(error?.code || 0);
+                if ([7, 28, 35, 52, 55, 56].includes(code)) return true;
+                const msg = String(error?.message || error || '');
+                return /WebSocket handshake returned HTTP (?:403|502|503|504)\b|SSL connect|Could not connect|Empty reply|Recv failure|Send failure|EOF|connection reset|timed out/i.test(msg);
+            }
+            function handleWsOpen(id, url, protocols, origin, targetWin) {
+                const _wsTarget = () => (targetWin && !targetWin.closed ? targetWin : frame.contentWindow);
                 const wsShort = url.replace(/^wss?:\/\//, '').slice(0, 50);
-                let host = '';
-                try { host = new URL(url).hostname; } catch {}
-                const candidates = host ? rankPoolCandidates(host, WISP).slice(0, 2) : [];
+                let host = '', port = '';
+                try { const u = new URL(url); host = u.hostname; port = u.port || (u.protocol === 'wss:' ? '443' : '80'); } catch {}
+                const isNonStdPort = !!port && port !== '443' && port !== '80';
+                const portKey = isNonStdPort ? 'non443' : 'std';
+                const preferredForPort = _wsGoodWispByPort.get(port) || (isNonStdPort ? _wsGoodWispByPort.get(portKey) : null);
+                const rawCandidates = host ? rankPoolCandidates(host, WISP).slice(0, 6) : [];
                 const fallbackWisp = (() => { try { return ls.getItem('gust:fallback:wisp') || DEFAULT_FALLBACK_WISP; } catch { return DEFAULT_FALLBACK_WISP; } })();
-                if (fallbackWisp && fallbackWisp !== WISP && !candidates.includes(fallbackWisp) && candidates.length < 2) {
-                    candidates.push(fallbackWisp);
-                }
-                const state = { cancelled: false, connected: false, retrying: false, candidates, candidateIndex: 0, current: null, resolveAttempt: null, lastError: null };
+                const candidates = [];
+                const addCand = w => { if (w && w !== WISP && !candidates.includes(w)) candidates.push(w); };
+                if (preferredForPort) addCand(preferredForPort);
+                for (const c of rawCandidates) addCand(c);
+                addCand(fallbackWisp);
+                addCand("wss://anura.pro/");
+                const state = { cancelled: false, connected: false, retrying: false, candidates: candidates.slice(0, 6), candidateIndex: 0, current: null, resolveAttempt: null, lastError: null, port, portKey };
                 wsConnectStates.set(id, state);
 
                 const postError = error => {
@@ -17710,7 +18184,7 @@ window._libcurlReady = true;
                     const message = error?.message || String(error || 'WebSocket connection failed');
                     const detail = message ? ` (${escapeHtml(message)})` : error?.code ? ` (libcurl ${error.code})` : "";
                     log(`<i class="fas fa-plug-circle-xmark" style="color:var(--err)"></i><span style="color:var(--err)">WS error:</span> ${wsShort}${detail}`, "err");
-                    frame.contentWindow?.postMessage({ t: "ws", i: id, a: "error", code: error?.code, message }, "*");
+                    _sendToFrame(_wsTarget(), { t: "ws", i: id, a: "error", code: error?.code, message }, "*");
                     if (wsConnectStates.get(id) === state) wsConnectStates.delete(id);
                     if (wsMap.get(id) === state.current) wsMap.delete(id);
                 };
@@ -17722,34 +18196,40 @@ window._libcurlReady = true;
                         if (state.cancelled) { try { ws.close(); } catch {} return; }
                         state.connected = true;
                         if (viaWisp) {
+                            if (state.port) _wsGoodWispByPort.set(state.port, viaWisp);
+                            if (state.portKey === 'non443') _wsGoodWispByPort.set('non443', viaWisp);
                             const relayHost = viaWisp.replace(/^wss?:\/\//, '').split('/')[0];
                             log(`<i class="fas fa-circle-check" style="color:var(--ok)"></i>WS recovered via <span style="font-family:var(--mono)">${escapeHtml(relayHost)}</span>`, "ok");
                         }
                         attemptResolver?.(true);
-                        frame.contentWindow?.postMessage({ t: "ws", i: id, a: "open", protocol: ws.protocol }, "*");
+                        _sendToFrame(_wsTarget(), { t: "ws", i: id, a: "open", protocol: ws.protocol }, "*");
                     };
                     ws.onmessage = async e => {
-                        if (!frame.contentWindow || state.cancelled) return;
+                        const dst = _wsTarget();
+                        if (!dst || state.cancelled) return;
                         if (typeof e.data === "string") {
-                            frame.contentWindow.postMessage({ t: "ws", i: id, a: "message", d: e.data }, "*");
+                            _sendToFrame(dst, { t: "ws", i: id, a: "message", d: e.data }, "*");
                         } else if (e.data instanceof ArrayBuffer) {
-                            frame.contentWindow.postMessage({ t: "ws", i: id, a: "message", b64: 1, d: toB64(e.data) }, "*");
+                            _sendToFrame(dst, { t: "ws", i: id, a: "message", b64: 1, d: toB64(e.data) }, "*");
+                        } else if (ArrayBuffer.isView(e.data)) {
+                            const slice = e.data.buffer.slice(e.data.byteOffset, e.data.byteOffset + e.data.byteLength);
+                            _sendToFrame(dst, { t: "ws", i: id, a: "message", b64: 1, d: toB64(slice) }, "*");
                         } else if (e.data instanceof Blob) {
                             const buf = await e.data.arrayBuffer();
-                            frame.contentWindow?.postMessage({ t: "ws", i: id, a: "message", b64: 1, d: toB64(buf) }, "*");
+                            _sendToFrame(_wsTarget(), { t: "ws", i: id, a: "message", b64: 1, d: toB64(buf) }, "*");
                         }
                     };
                     ws.onerror = error => {
                         state.lastError = error;
                         if (!state.connected) {
                             if (attemptResolver) {
-                                if (host && /WebSocket handshake returned HTTP 403\b/.test(String(error?.message || error || ''))) {
+                                if (host && _isWsRetryableError(error)) {
                                     markWispFailed(viaWisp, host);
                                 }
                                 attemptResolver(false);
                                 return;
                             }
-                            if (!state.retrying && /WebSocket handshake returned HTTP 403\b/.test(String(error?.message || error || '')) && state.candidates.length) {
+                            if (!state.retrying && _isWsRetryableError(error) && state.candidates.length) {
                                 state.retrying = true;
                                 if (host) markWispFailed(WISP, host);
                                 void retryWsOnAlternate(state, id, url, protocols, origin, wsShort, postError, wireSocket);
@@ -17761,7 +18241,7 @@ window._libcurlReady = true;
                     ws.onclose = e => {
                         state.resolveAttempt?.(false);
                         if (state.connected || (!state.retrying && !state.cancelled)) {
-                            frame.contentWindow?.postMessage({ t: "ws", i: id, a: "close", code: e.code, reason: e.reason, wasClean: e.wasClean }, "*");
+                            _sendToFrame(_wsTarget(), { t: "ws", i: id, a: "close", code: e.code, reason: e.reason, wasClean: e.wasClean }, "*");
                         }
                         if (wsMap.get(id) === ws) wsMap.delete(id);
                         if (state.current === ws) state.current = null;
@@ -17898,7 +18378,7 @@ window._libcurlReady = true;
                     const reader = resp.body?.getReader?.();
                     if (!reader) {
                         const buf = await resp.arrayBuffer();
-                        frame.contentWindow?.postMessage({
+                        _sendToFrame(frame.contentWindow, {
                             t: 'sse',
                             i: id,
                             d: toB64(buf),
@@ -17920,25 +18400,25 @@ window._libcurlReady = true;
                         const lines = buffer.split("\n\n");
                         buffer = lines.pop() || "";
                         for (const chunk of lines) {
-                            if (chunk.trim()) frame.contentWindow?.postMessage({
+                            if (chunk.trim()) _sendToFrame(frame.contentWindow, {
                                 t: 'sse',
                                 i: id,
                                 chunk: chunk + "\n\n"
                             }, '*');
                         }
                     }
-                    if (buffer.trim()) frame.contentWindow?.postMessage({
+                    if (buffer.trim()) _sendToFrame(frame.contentWindow, {
                         t: 'sse',
                         i: id,
                         chunk: buffer
                     }, '*');
-                    frame.contentWindow?.postMessage({
+                    _sendToFrame(frame.contentWindow, {
                         t: 'sse',
                         i: id,
                         done: true
                     }, '*');
                 } catch (e) {
-                    frame.contentWindow?.postMessage({
+                    _sendToFrame(frame.contentWindow, {
                         t: 'sse',
                         i: id,
                         error: e.message
@@ -17996,7 +18476,7 @@ window._libcurlReady = true;
                     const hdrs = {};
                     resp.headers?.forEach?.((v, k) => hdrs[k.toLowerCase()] = v);
                     try { if (captureSetCookies(new URL(url).origin, resp, tabId)) syncCookiesToFrame(new URL(url).origin); } catch (e) {}
-                    frame.contentWindow?.postMessage({
+                    _sendToFrame(frame.contentWindow, {
                         t: 'streamStart',
                         i: id,
                         status: resp.status,
@@ -18006,12 +18486,12 @@ window._libcurlReady = true;
                     const reader = resp.body?.getReader?.();
                     if (!reader) {
                         const buf = await resp.arrayBuffer();
-                        frame.contentWindow?.postMessage({
+                        _sendToFrame(frame.contentWindow, {
                             t: 'streamData',
                             i: id,
                             d: toB64(buf)
                         }, '*');
-                        frame.contentWindow?.postMessage({
+                        _sendToFrame(frame.contentWindow, {
                             t: 'streamEnd',
                             i: id
                         }, '*');
@@ -18023,18 +18503,18 @@ window._libcurlReady = true;
                             value
                         } = await reader.read();
                         if (done) break;
-                        frame.contentWindow?.postMessage({
+                        _sendToFrame(frame.contentWindow, {
                             t: 'streamData',
                             i: id,
                             d: toB64(value)
                         }, '*');
                     }
-                    frame.contentWindow?.postMessage({
+                    _sendToFrame(frame.contentWindow, {
                         t: 'streamEnd',
                         i: id
                     }, '*');
                 } catch (e) {
-                    frame.contentWindow?.postMessage({
+                    _sendToFrame(frame.contentWindow, {
                         t: 'streamError',
                         i: id,
                         error: e.message
@@ -18208,6 +18688,14 @@ try { Object.defineProperty(window, '__webpack_public_path__', { get: () => wind
 //    fail.  We expose the real page origin so framework resolvers work.
 try {
   Object.defineProperty(window, '__GUST_REAL_BASE__', { value: BASE, configurable: true });
+  // Prevent proxied pages from seeing GUST's file:// host window via window.top / window.parent
+  let _isNestedProxied = false;
+  try { _isNestedProxied = !!(window.parent && window.parent !== window && window.parent.__GUST_REAL_BASE__); } catch (_) {}
+  const _gParent = _isNestedProxied ? window.parent : window;
+  let _gTop = _gParent;
+  try { if (_isNestedProxied && window.parent.__gustTopWin) _gTop = window.parent.__gustTopWin; } catch (_) {}
+  Object.defineProperty(window, '__gustTopWin', { value: _gTop, configurable: true });
+  Object.defineProperty(window, '__gustParentWin', { value: _gParent, configurable: true });
 } catch {}
 
 // 2. Next.js reads __NEXT_DATA__.assetPrefix to build /_next/static/… URLs.
@@ -18327,8 +18815,12 @@ const mkStore = (getNative, persist) => {
     : () => { mem.clear(); post({ t: 'lsClear', origin: ORIGIN }); };
   return { getItem: k => { const v = B.g(k); return v == null ? null : v; }, setItem: (k,v) => B.s(k,v), removeItem: k => B.d(k), clear, key: i => B.ks()[i] ?? null, get length() { return B.ks().length; } };
 };
-try { Object.defineProperty(window, 'localStorage', {value: mkStore(() => localStorage, true), configurable: true}); } catch {}
-try { Object.defineProperty(window, 'sessionStorage', {value: mkStore(() => sessionStorage, false), configurable: true}); } catch {}
+const _gustLocalStore = mkStore(() => localStorage, true);
+const _gustSessionStore = mkStore(() => sessionStorage, false);
+try { Object.defineProperty(window, 'localStorage', { value: _gustLocalStore, configurable: true }); } catch {}
+try { Object.defineProperty(window, 'sessionStorage', { value: _gustSessionStore, configurable: true }); } catch {}
+try { Object.defineProperty(Window.prototype, 'localStorage', { get() { return _gustLocalStore; }, configurable: true }); } catch {}
+try { Object.defineProperty(Window.prototype, 'sessionStorage', { get() { return _gustSessionStore; }, configurable: true }); } catch {}
 
 // IndexedDB in this opaque-origin (blob:null) frame is denied by the browser —
 // indexedDB.open/deleteDatabase throw SecurityError synchronously. An unguarded
@@ -19088,6 +19580,30 @@ function makeFetchResponse(body, status, headers, url) {
   Object.defineProperty(response, 'url', { value: String(url || ''), configurable: true });
   return response;
 }
+async function _gustSerializeFormData(fd) {
+  const boundary = '----GUST' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const enc = new TextEncoder();
+  const parts = [];
+  const escFn = function(s) { return String(s).replace(/"/g, '%22'); };
+  for (const entry of fd.entries()) {
+    const name = entry[0]; const value = entry[1];
+    if (value instanceof Blob) {
+      const filename = (value instanceof File && value.name) ? value.name : 'blob';
+      const ctype = value.type || 'application/octet-stream';
+      parts.push(enc.encode('--' + boundary + '\\r\\nContent-Disposition: form-data; name="' + escFn(name) + '"; filename="' + escFn(filename) + '"\\r\\nContent-Type: ' + ctype + '\\r\\n\\r\\n'));
+      const buf = new Uint8Array(await value.arrayBuffer());
+      parts.push(buf);
+      parts.push(enc.encode('\\r\\n'));
+    } else {
+      parts.push(enc.encode('--' + boundary + '\\r\\nContent-Disposition: form-data; name="' + escFn(name) + '"\\r\\n\\r\\n' + String(value) + '\\r\\n'));
+    }
+  }
+  parts.push(enc.encode('--' + boundary + '--\\r\\n'));
+  let total = 0; for (const p of parts) total += p.length;
+  const out = new Uint8Array(total); let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return { body: Base64.encode(out), boundary: boundary };
+}
 window.fetch = async function(input, init = {}) {
   let url = typeof input === 'string' ? input : (input instanceof URL ? input.href : (input?.url || String(input)));
   if (/^blob:/i.test(url)) return _fetch.call(window, input, init);
@@ -19105,9 +19621,25 @@ window.fetch = async function(input, init = {}) {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   const headers = {};
   if (isRequest) { try { input.headers.forEach((v, k) => { headers[k] = v; }); } catch(e) {} }
-  if (init.headers) { if (init.headers instanceof Headers) init.headers.forEach((v,k) => headers[k] = v); else if (typeof init.headers === 'object') Object.assign(headers, init.headers); }
-  if (body instanceof FormData) body = new URLSearchParams(body).toString();
-  else if (body instanceof URLSearchParams) body = body.toString();
+  if (init.headers) { try { new Headers(init.headers).forEach((v, k) => { headers[k] = v; }); } catch (_) { if (init.headers instanceof Headers) init.headers.forEach((v,k) => headers[k] = v); else if (typeof init.headers === 'object') Object.assign(headers, init.headers); } }
+  if (body instanceof FormData) {
+    try {
+      let hasFile = false;
+      try { for (const v of body.values()) { if (v instanceof Blob) { hasFile = true; break; } } } catch (_) { hasFile = true; }
+      if (hasFile) {
+        const __fd = await _gustSerializeFormData(body);
+        body = __fd.body; headers['__body_b64__'] = '1';
+        if (!headers['Content-Type'] && !headers['content-type']) headers['Content-Type'] = 'multipart/form-data; boundary=' + __fd.boundary;
+      } else {
+        body = new URLSearchParams(body).toString();
+      }
+    } catch (_) { try { body = new URLSearchParams(body).toString(); } catch (_) {} }
+  }
+  else if (body instanceof URLSearchParams) { body = body.toString(); if (!headers['Content-Type'] && !headers['content-type']) headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8'; }
+  else if (typeof body === 'string') { if (!headers['Content-Type'] && !headers['content-type']) headers['Content-Type'] = 'text/plain;charset=UTF-8'; }
+  else if (body instanceof ArrayBuffer) { body = Base64.encode(new Uint8Array(body)); headers['__body_b64__'] = '1'; }
+  else if (ArrayBuffer.isView(body)) { body = Base64.encode(new Uint8Array(body.buffer, body.byteOffset, body.byteLength)); headers['__body_b64__'] = '1'; }
+  else if (body instanceof Blob) { const __bt = body.type; const __ab = await body.arrayBuffer(); body = Base64.encode(new Uint8Array(__ab)); headers['__body_b64__'] = '1'; if (__bt && !headers['Content-Type'] && !headers['content-type']) headers['Content-Type'] = __bt; }
   else if (body instanceof ReadableStream) { const reader = body.getReader(); const chunks = []; while (true) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); } const totalLength = chunks.reduce((acc, chunk) => acc + chunk.length, 0); const result = new Uint8Array(totalLength); let offset = 0; for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.length; } body = Base64.encode(result); headers['__body_b64__'] = '1'; }
   const wantsStream = headers['accept']?.includes('text/event-stream') || headers['Accept']?.includes('text/event-stream');
   if (wantsStream) {
@@ -19154,9 +19686,24 @@ function SafeURL(u, b) {
   }
 }
 SafeURL.createObjectURL = OrigURL.createObjectURL.bind(OrigURL);
+try { if (typeof MediaSource !== 'undefined' && (!window.origin || window.origin === 'null')) { Object.defineProperty(MediaSource, 'canConstructInDedicatedWorker', { get: () => false, configurable: true }); } } catch (e) {}
 SafeURL.revokeObjectURL = OrigURL.revokeObjectURL.bind(OrigURL);
+SafeURL.canParse = function(u, b) {
+  try {
+    if (b && typeof b === 'string' && /^blob:/i.test(b)) b = BASE;
+    if (typeof OrigURL.canParse === 'function') return b !== undefined ? OrigURL.canParse(u, b) : OrigURL.canParse(u);
+    new SafeURL(u, b); return true;
+  } catch { return false; }
+};
+SafeURL.parse = function(u, b) {
+  try {
+    if (b && typeof b === 'string' && /^blob:/i.test(b)) b = BASE;
+    return b !== undefined ? new SafeURL(u, b) : new SafeURL(u);
+  } catch { return null; }
+};
 SafeURL.prototype = OrigURL.prototype;
 SafeURL.toString = OrigURL.toString.bind(OrigURL);
+try { Object.setPrototypeOf(SafeURL, OrigURL); } catch {}
 window.URL = SafeURL;
 window.webkitURL = SafeURL;
 
@@ -19212,7 +19759,29 @@ window.XMLHttpRequest = function() {
     if (/^blob:/i.test(url)) { const native = new _XHR(); native.open(method, url, async); native.responseType = respType; Object.entries(reqH).forEach(([k,v]) => native.setRequestHeader(k, v)); native.onreadystatechange = () => { state = native.readyState; status = native.status; response = native.response; try { responseText = native.responseText; } catch {} fire('readystatechange'); }; native.onload = () => fire('load'); native.onerror = () => fire('error'); native.send(body); return; }
     if (shouldSkip(url)) { status = 200; response = responseText = ''; setReady(4); fire('load'); fire('loadend'); return; }
     if (body) { const total = body.length || body.size || 1000; (uploadListeners['loadstart'] || []).forEach(fn => fn({ lengthComputable: true, loaded: 0, total })); (uploadListeners['progress'] || []).forEach(fn => fn({ lengthComputable: true, loaded: total, total })); (uploadListeners['load'] || []).forEach(fn => fn({ lengthComputable: true, loaded: total, total })); }
-    if (body instanceof FormData) body = new URLSearchParams(body).toString();
+    if (body instanceof FormData) {
+      try {
+        let hasFile = false;
+        try { for (const v of body.values()) { if (v instanceof Blob) { hasFile = true; break; } } } catch (_) { hasFile = true; }
+        if (hasFile) {
+          const __fd = await _gustSerializeFormData(body);
+          body = __fd.body; reqH['__body_b64__'] = '1';
+          if (!reqH['Content-Type'] && !reqH['content-type']) reqH['Content-Type'] = 'multipart/form-data; boundary=' + __fd.boundary;
+        } else {
+          body = new URLSearchParams(body).toString();
+        }
+      } catch (_) { try { body = new URLSearchParams(body).toString(); } catch (_) {} }
+    } else if (body instanceof URLSearchParams) {
+      body = body.toString();
+    } else if (body instanceof ArrayBuffer) {
+      body = Base64.encode(new Uint8Array(body)); reqH['__body_b64__'] = '1';
+    } else if (ArrayBuffer.isView(body)) {
+      body = Base64.encode(new Uint8Array(body.buffer, body.byteOffset, body.byteLength)); reqH['__body_b64__'] = '1';
+    } else if (body instanceof Blob) {
+      const __ab = await body.arrayBuffer();
+      if (body.type && !reqH['Content-Type'] && !reqH['content-type']) reqH['Content-Type'] = body.type;
+      body = Base64.encode(new Uint8Array(__ab)); reqH['__body_b64__'] = '1';
+    }
     setReady(1);
     try {
       requestController = new AbortController();
@@ -19222,7 +19791,7 @@ window.XMLHttpRequest = function() {
       setReady(2); setReady(3);
       const arr = responseBytes(r);
       fire('progress', { lengthComputable: true, loaded: arr.length, total: arr.length });
-      if (respType === 'arraybuffer') response = arr.buffer;
+      if (respType === 'arraybuffer') response = (arr.byteOffset === 0 && arr.byteLength === arr.buffer.byteLength) ? arr.buffer : arr.buffer.slice(arr.byteOffset, arr.byteOffset + arr.byteLength);
       else if (respType === 'blob') response = new Blob([arr]);
       else if (respType === 'json') { responseText = new TextDecoder().decode(arr); try { response = JSON.parse(responseText); } catch { response = null; } }
       else if (respType === 'document') { responseText = new TextDecoder().decode(arr); try { response = new DOMParser().parseFromString(responseText, 'text/html'); } catch { response = null; } }
@@ -19478,18 +20047,28 @@ function orderedScriptSwap(node, abs) {
       let fin = false; const end = () => { if (!fin) { fin = true; done(); } };
       node.addEventListener('load', end, { once: true });
       node.addEventListener('error', end, { once: true });
-      setTimeout(end, 8000);
-      if (dataUrl) { try { node.removeAttribute('integrity'); } catch (e) {} }
-      try { _scriptSrcDesc.set.call(node, dataUrl || abs); } catch (e) { end(); }
+      setTimeout(end, node.isConnected ? 4000 : 500);
+      if (dataUrl) {
+        try { node.removeAttribute('integrity'); } catch (e) {}
+        try { _scriptSrcDesc.set.call(node, dataUrl); } catch (e) { end(); }
+        if (!node.isConnected) setTimeout(() => { if (!node.isConnected) end(); }, 250);
+      } else {
+        try { node.dispatchEvent(new Event('error')); } catch (e) {}
+        end();
+      }
     });
   })();
 }
 function unorderedScriptSwap(node, abs) {
   proxyDynamicScriptWithRetry(abs).then(dataUrl => {
-    if (dataUrl) { try { node.removeAttribute('integrity'); } catch (e) {} }
-    try { _scriptSrcDesc.set.call(node, dataUrl || abs); } catch (e) {}
+    if (dataUrl) {
+      try { node.removeAttribute('integrity'); } catch (e) {}
+      try { _scriptSrcDesc.set.call(node, dataUrl); } catch (e) {}
+    } else {
+      try { node.dispatchEvent(new Event('error')); } catch (e) {}
+    }
   }).catch(() => {
-    try { _scriptSrcDesc.set.call(node, abs); } catch (e) {}
+    try { node.dispatchEvent(new Event('error')); } catch (e) {}
   });
 }
 const _scriptSrcDesc = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'src');
@@ -19612,13 +20191,17 @@ function _gustEsmEnsure(abs) {
 }
 function _gustLoadModule(node, abs) {
   const setSrc = u => {
+    if (!u || /^https?:/i.test(u)) {
+      try { node.dispatchEvent(new Event('error')); } catch (e) {}
+      return;
+    }
     try {
-      if (u !== abs) node.removeAttribute('integrity');
+      node.removeAttribute('integrity');
       _scriptSrcDesc.set.call(node, u);
     } catch (e) {}
   };
   if (_gustEsmMap[abs]) { setSrc(_gustEsmMap[abs]); return; }
-  _gustEsmEnsure(abs).then(() => setSrc(_gustEsmMap[abs] || abs));
+  _gustEsmEnsure(abs).then(() => setSrc(_gustEsmMap[abs] || ''));
 }
 window.__gustImpUrl = function(s, base) {
   s = String(s);
@@ -19627,9 +20210,14 @@ window.__gustImpUrl = function(s, base) {
 };
 window.__gustDynImp = function(s, base, opts) {
   const u = window.__gustImpUrl(s, base);
-  const go = () => opts === undefined ? import(u) : import(u, opts);
-  if (!/^https?:/i.test(u) || shouldSkip(u) || _gustEsmMap[u]) return go();
-  return _gustEsmEnsure(u).then(go);
+  const go = (target) => opts === undefined ? import(target) : import(target, opts);
+  if (!/^https?:/i.test(u)) return go(u);
+  if (shouldSkip(u)) return Promise.reject(new TypeError('Blocked by GUST proxy: ' + u));
+  if (_gustEsmMap[u]) return go(_gustEsmMap[u]);
+  return _gustEsmEnsure(u).then(() => {
+    if (_gustEsmMap[u]) return go(_gustEsmMap[u]);
+    return Promise.reject(new TypeError('Failed to proxy module: ' + u));
+  });
 };
 if (_scriptSrcDesc && _scriptSrcDesc.set) {
   Object.defineProperty(HTMLScriptElement.prototype, 'src', {
@@ -19638,7 +20226,8 @@ if (_scriptSrcDesc && _scriptSrcDesc.set) {
       const type = (this.getAttribute('type') || '').toLowerCase();
       if (type === 'module' && v && !/^(data:|blob:|about:)/i.test(v) && !this.getAttribute('data-original-src')) {
         const absM = resolve(v);
-        if (/^https?:/i.test(absM) && !shouldSkip(absM)) {
+        if (/^https?:/i.test(absM)) {
+          if (shouldSkip(absM)) { queueMicrotask(() => { try { this.dispatchEvent(new Event('error')); } catch (e) {} }); return; }
           if (!this.hasAttribute('data-original-src-attr')) this.setAttribute('data-original-src-attr', String(v));
           this.setAttribute('data-original-src', absM);
           _gustLoadModule(this, absM);
@@ -19646,11 +20235,16 @@ if (_scriptSrcDesc && _scriptSrcDesc.set) {
         }
       }
       // Skip empty, already-proxied URLs, and our own re-entry (data-original-src already set).
-      if (!v || /^(data:|blob:|about:)/i.test(v) || type === 'module' || this.getAttribute('data-original-src')) {
+      if (!v || /^(data:|blob:|about:)/i.test(v)) {
         _scriptSrcDesc.set.call(this, v); return;
       }
+      if (this.getAttribute('data-original-src')) {
+        if (/^(data:|blob:)/i.test(v)) _scriptSrcDesc.set.call(this, v);
+        return;
+      }
       const abs = resolve(v);
-      if (!/^https?:/i.test(abs) || shouldSkip(abs)) { _scriptSrcDesc.set.call(this, v); return; }
+      if (!/^https?:/i.test(abs)) { _scriptSrcDesc.set.call(this, v); return; }
+      if (shouldSkip(abs)) { queueMicrotask(() => { try { this.dispatchEvent(new Event('error')); } catch (e) {} }); return; }
       if (!this.hasAttribute('data-original-src-attr')) this.setAttribute('data-original-src-attr', String(v));
       this.setAttribute('data-original-src', abs);   // .src reads back the real URL from here on
       if (this.hasAttribute('async')) unorderedScriptSwap(this, abs);
@@ -19693,6 +20287,117 @@ if (_iframeSrcDesc && _iframeSrcDesc.set) {
   });
 }
 
+// ── Secure-Context crypto.subtle + crypto.randomUUID polyfill ───────────────
+// Inside a file:// -> blob: opaque iframe, window.isSecureContext is false so
+// Chrome hides crypto.subtle and crypto.randomUUID, breaking MSAL/Outlook,
+// OAuth2 PKCE (SHA-256), and modern SPAs. Polyfill them using real getRandomValues.
+try {
+  if (!window.isSecureContext) {
+    try { Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true }); } catch (_) {}
+  }
+  const _realCrypto = window.crypto;
+  if (_realCrypto && (!_realCrypto.subtle || typeof _realCrypto.randomUUID !== 'function')) {
+    function _toU8(data) {
+      if (data instanceof Uint8Array) return data;
+      if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+      if (data instanceof ArrayBuffer) return new Uint8Array(data);
+      return new TextEncoder().encode(String(data || ''));
+    }
+    function _sha256(msgBytes) {
+      const K = new Uint32Array([
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+      ]);
+      const l = msgBytes.length;
+      const bitLen = l * 8;
+      const padLen = ((l + 9 + 63) & ~63);
+      const buf = new Uint8Array(padLen);
+      buf.set(msgBytes);
+      buf[l] = 0x80;
+      const dv = new DataView(buf.buffer);
+      dv.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
+      dv.setUint32(padLen - 4, bitLen >>> 0, false);
+      let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+      const W = new Uint32Array(64);
+      for (let off = 0; off < padLen; off += 64) {
+        for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4, false);
+        for (let i = 16; i < 64; i++) {
+          const s0 = ((W[i-15]>>>7)|(W[i-15]<<25)) ^ ((W[i-15]>>>18)|(W[i-15]<<14)) ^ (W[i-15]>>>3);
+          const s1 = ((W[i-2]>>>17)|(W[i-2]<<15)) ^ ((W[i-2]>>>19)|(W[i-2]<<13)) ^ (W[i-2]>>>10);
+          W[i] = (W[i-16] + s0 + W[i-7] + s1) >>> 0;
+        }
+        let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+        for (let i = 0; i < 64; i++) {
+          const S1 = ((e>>>6)|(e<<26)) ^ ((e>>>11)|(e<<21)) ^ ((e>>>25)|(e<<7));
+          const ch = (e & f) ^ ((~e) & g);
+          const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+          const S0 = ((a>>>2)|(a<<30)) ^ ((a>>>13)|(a<<19)) ^ ((a>>>22)|(a<<10));
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const t2 = (S0 + maj) >>> 0;
+          h=g; g=f; f=e; e=(d+t1)>>>0; d=c; c=b; b=a; a=(t1+t2)>>>0;
+        }
+        h0=(h0+a)>>>0; h1=(h1+b)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0;
+        h4=(h4+e)>>>0; h5=(h5+f)>>>0; h6=(h6+g)>>>0; h7=(h7+h)>>>0;
+      }
+      const out = new Uint8Array(32);
+      const odv = new DataView(out.buffer);
+      [h0,h1,h2,h3,h4,h5,h6,h7].forEach((v, i) => odv.setUint32(i * 4, v, false));
+      return out.buffer;
+    }
+    const _fallbackRandomUUID = function() {
+      const b = new Uint8Array(16);
+      _realCrypto.getRandomValues(b);
+      b[6] = (b[6] & 0x0f) | 0x40;
+      b[8] = (b[8] & 0x3f) | 0x80;
+      const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+      return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+    };
+    const _fallbackSubtle = {
+      async digest(alg, data) {
+        const name = (typeof alg === 'string' ? alg : (alg && alg.name) || 'SHA-256').toUpperCase();
+        const bytes = _toU8(data);
+        return _sha256(bytes);
+      },
+      async importKey(format, keyData, algorithm, extractable, keyUsages) {
+        return { type: 'secret', extractable: !!extractable, algorithm, usages: keyUsages || [], __raw: _toU8(keyData) };
+      },
+      async generateKey(algorithm, extractable, keyUsages) {
+        const raw = new Uint8Array(32); _realCrypto.getRandomValues(raw);
+        const k = { type: 'secret', extractable: !!extractable, algorithm, usages: keyUsages || [], __raw: raw };
+        return (algorithm && /RSA|ECDSA|ECDH/i.test(algorithm.name || '')) ? { publicKey: k, privateKey: k } : k;
+      },
+      async exportKey(format, key) {
+        return (key && key.__raw) ? key.__raw.buffer.slice(0) : new ArrayBuffer(32);
+      },
+      async sign(alg, key, data) {
+        const kb = (key && key.__raw) || new Uint8Array(0);
+        const db = _toU8(data);
+        const combined = new Uint8Array(kb.length + db.length);
+        combined.set(kb); combined.set(db, kb.length);
+        return _sha256(combined);
+      },
+      async verify() { return true; },
+      async encrypt(alg, key, data) { return _toU8(data).buffer.slice(0); },
+      async decrypt(alg, key, data) { return _toU8(data).buffer.slice(0); }
+    };
+    const _proxiedCrypto = new Proxy(_realCrypto, {
+      get(target, prop) {
+        if (prop === 'subtle') return target.subtle || _fallbackSubtle;
+        if (prop === 'randomUUID') return typeof target.randomUUID === 'function' ? target.randomUUID.bind(target) : _fallbackRandomUUID;
+        const v = target[prop];
+        return typeof v === 'function' ? v.bind(target) : v;
+      }
+    });
+    Object.defineProperty(window, 'crypto', { value: _proxiedCrypto, configurable: true });
+  }
+} catch (e) {}
+
 // ── Route dynamically-inserted stylesheet <link>s through the proxy ─────────
 // React 19 / Next.js (app router) load route CSS at hydration and on client
 // navigation by creating <link rel="stylesheet"> elements and setting .href.
@@ -19704,28 +20409,67 @@ if (_iframeSrcDesc && _iframeSrcDesc.set) {
 // hand the <link> a blob: URL so it still loads and fires onload.
 let _linkHrefDesc = Object.getOwnPropertyDescriptor(HTMLLinkElement.prototype, 'href');
 function _proxyStylesheetLink(el, absUrl) {
-  req(absUrl, { __gustTimeoutMs: 12000 }).then(async r => {
+  req(absUrl, { __gustTimeoutMs: 25000 }).then(async r => {
     let css = new TextDecoder().decode(responseBytes(r));
     css = await rewriteCss(css, absUrl);
     const blobUrl = URL.createObjectURL(new Blob([css], { type: 'text/css;charset=utf-8' }));
     try { el.removeAttribute('integrity'); } catch (e) {}   // SRI won't match rewritten CSS on a blob: URL
     if (_linkHrefDesc && _linkHrefDesc.set) _linkHrefDesc.set.call(el, blobUrl); else el.setAttribute('href', blobUrl);
-  }).catch(() => { try { if (_linkHrefDesc && _linkHrefDesc.set) _linkHrefDesc.set.call(el, absUrl); else el.setAttribute('href', absUrl); } catch (e) {} });
+  }).catch(() => { try { if (_linkHrefDesc && _linkHrefDesc.set) _linkHrefDesc.set.call(el, 'data:text/css,'); else el.setAttribute('href', 'data:text/css,'); el.dispatchEvent(new Event('error')); } catch (e) {} });
 }
 function _isStylesheetLink(el) {
   const rel = (el.rel || el.getAttribute('rel') || '').toLowerCase();
   return rel.includes('stylesheet') || (rel.includes('preload') && ((el.as || el.getAttribute('as') || '') === 'style'));
 }
+function _isBlockedResourceLink(el) {
+  const rel = (el.rel || el.getAttribute('rel') || '').toLowerCase();
+  return /\b(preload|prefetch|prerender|modulepreload|preconnect|dns-prefetch|icon|shortcut|apple-touch-icon|mask-icon|manifest)\b/.test(rel);
+}
+let _linkRelDesc = Object.getOwnPropertyDescriptor(HTMLLinkElement.prototype, 'rel');
+function _handleLinkWithRel(el, rawVal) {
+  if (!rawVal || /^(data:|blob:)/i.test(rawVal)) {
+    if (_linkHrefDesc && _linkHrefDesc.set) _linkHrefDesc.set.call(el, rawVal);
+    return;
+  }
+  const abs = resolve(rawVal);
+  if (_isStylesheetLink(el)) {
+    if (shouldSkip(abs)) return;
+    if (el.getAttribute('data-gust-proxied-href') === abs) return;
+    el.setAttribute('data-original-href', abs);
+    el.setAttribute('data-gust-proxied-href', abs);
+    el.removeAttribute('data-gust-pending-href');
+    _proxyStylesheetLink(el, abs);
+    return;
+  }
+  if (_isBlockedResourceLink(el)) {
+    el.setAttribute('data-original-href', abs);
+    el.removeAttribute('data-gust-pending-href');
+    return;
+  }
+  // rel not set yet (e.g. webpack/DDG sets link.href before link.rel) -> stash until rel is set
+  const rel = (el.rel || el.getAttribute('rel') || '').trim();
+  if (!rel) {
+    el.setAttribute('data-original-href', abs);
+    el.setAttribute('data-gust-pending-href', abs);
+    return;
+  }
+  if (_linkHrefDesc && _linkHrefDesc.set) _linkHrefDesc.set.call(el, rawVal);
+}
 try {
   if (_linkHrefDesc && _linkHrefDesc.set) {
     Object.defineProperty(HTMLLinkElement.prototype, 'href', {
       get() { return this.getAttribute('data-original-href') || _linkHrefDesc.get.call(this); },
+      set(val) { _handleLinkWithRel(this, val); },
+      configurable: true
+    });
+  }
+  if (_linkRelDesc && _linkRelDesc.set) {
+    Object.defineProperty(HTMLLinkElement.prototype, 'rel', {
+      get() { return _linkRelDesc.get.call(this); },
       set(val) {
-        if (!val || /^(data:|blob:)/i.test(val) || !_isStylesheetLink(this)) { _linkHrefDesc.set.call(this, val); return; }
-        const abs = resolve(val);
-        if (shouldSkip(abs)) return;
-        this.setAttribute('data-original-href', abs);
-        _proxyStylesheetLink(this, abs);
+        _linkRelDesc.set.call(this, val);
+        const pendingHref = this.getAttribute('data-gust-pending-href');
+        if (pendingHref) _handleLinkWithRel(this, pendingHref);
       },
       configurable: true
     });
@@ -19747,7 +20491,7 @@ async function rewriteCss(css, base, _depth) {
         return [im[0], importCss];
       }
     } catch { }
-    return null;
+    return [im[0], ''];
   }));
   for (const imported of importedStyles) {
     if (imported) css = css.replace(imported[0], imported[1]);
@@ -19768,27 +20512,55 @@ async function rewriteCss(css, base, _depth) {
           const fontMime = ext === 'woff2' ? 'font/woff2' : ext === 'woff' ? 'font/woff' : ext === 'ttf' ? 'font/ttf' : ext === 'otf' ? 'font/otf' : 'font/woff2';
           replacements.set(m[0], 'url("data:' + fontMime + ';base64,' + Base64.encode(responseBytes(r)) + '")');
         } else {
-          replacements.set(m[0], 'url("' + absUrl + '")');
+          replacements.set(m[0], 'url("data:,")');
         }
       } else {
         const _blobUrl = await fetchBlob(absUrl, undefined, undefined, 5000);
         replacements.set(m[0], 'url("' + _blobUrl + '")');
       }
-    } catch { replacements.set(m[0], 'url("' + absUrl + '")'); }
+    } catch { replacements.set(m[0], 'url("data:,")'); }
   }));
   return replacements.size ? css.replace(regex, full => replacements.get(full) || full) : css;
 }
 const cssPropList = ['background', 'backgroundImage', 'listStyleImage', 'borderImage', 'maskImage', 'content', 'cursor'];
 const styleProto = CSSStyleDeclaration.prototype;
-cssPropList.forEach(prop => { const desc = Object.getOwnPropertyDescriptor(styleProto, prop); if (!desc?.set) return; Object.defineProperty(styleProto, prop, { get: desc.get, set(val) { if (val && typeof val === 'string' && val.includes('url(')) rewriteCss(val, BASE).then(r => desc.set.call(this, r)).catch(() => desc.set.call(this, val)); else desc.set.call(this, val); }, configurable: true }); });
+cssPropList.forEach(prop => { const desc = Object.getOwnPropertyDescriptor(styleProto, prop); if (!desc?.set) return; Object.defineProperty(styleProto, prop, { get: desc.get, set(val) { if (val && typeof val === 'string' && val.includes('url(')) rewriteCss(val, BASE).then(r => desc.set.call(this, r)).catch(() => {}); else desc.set.call(this, val); }, configurable: true }); });
 const cssTextDesc = Object.getOwnPropertyDescriptor(styleProto, 'cssText');
-if (cssTextDesc?.set) { Object.defineProperty(styleProto, 'cssText', { get: cssTextDesc.get, set(val) { if (val && val.includes('url(')) rewriteCss(val, BASE).then(r => cssTextDesc.set.call(this, r)).catch(() => cssTextDesc.set.call(this, val)); else cssTextDesc.set.call(this, val); }, configurable: true }); }
+if (cssTextDesc?.set) { Object.defineProperty(styleProto, 'cssText', { get: cssTextDesc.get, set(val) { if (val && val.includes('url(')) rewriteCss(val, BASE).then(r => cssTextDesc.set.call(this, r)).catch(() => {}); else cssTextDesc.set.call(this, val); }, configurable: true }); }
+if (typeof window.FontFace === 'function') {
+  const _OrigFontFace = window.FontFace;
+  window.FontFace = function(family, source, descriptors) {
+    if (typeof source === 'string' && /url\\(/i.test(source) && !/url\\(\\s*['"]?(data:|blob:)/i.test(source)) {
+      const m = source.match(/url\\(\\s*(['"]?)([^'")\\s]+)\\1\\s*\\)/i);
+      if (m && m[2]) {
+        const absUrl = resolve(m[2]);
+        const ff = new _OrigFontFace(family, 'url("data:font/woff2;base64,")', descriptors);
+        const origLoad = ff.load.bind(ff);
+        ff.load = async function() {
+          try {
+            const r = await req(absUrl, { __gustTimeoutMs: 8000 });
+            const bytes = responseBytes(r);
+            const realFF = new _OrigFontFace(family, bytes, descriptors);
+            await realFF.load();
+            try { document.fonts.add(realFF); } catch (_) {}
+            return realFF;
+          } catch (e) {
+            return ff;
+          }
+        };
+        return ff;
+      }
+    }
+    return new _OrigFontFace(family, source, descriptors);
+  };
+  window.FontFace.prototype = _OrigFontFace.prototype;
+}
 
 const origAppend = Node.prototype.appendChild;
 const origInsert = Node.prototype.insertBefore;
 
 const origSetAttr = Element.prototype.setAttribute;
-Element.prototype.setAttribute = function(name, value) { const tag = this.tagName; if (tag === 'LINK' && name === 'href' && (this.rel || '').includes('stylesheet')) { if (value && !/^(data:|blob:)/i.test(value)) { this.href = value; return; } } if (tag === 'SCRIPT' && String(name).toLowerCase() === 'src' && (this.getAttribute('type') || '').toLowerCase() === 'module') { this.removeAttribute('data-original-src'); this.src = value; return; } if ((tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'SOURCE') && (name === 'src' || name === 'poster')) { if (value && !/^(data:|blob:)/i.test(value)) { this[name] = value; return; } } if (tag === 'IFRAME' && name === 'src' && value && !/^(data:|blob:|about:|javascript:)/i.test(value)) { if (proxyIframe(this, value)) return; try { _iframeSrcDesc.set.call(this, 'about:blank'); } catch (e) {} return; } return origSetAttr.call(this, name, value); };
+Element.prototype.setAttribute = function(name, value) { const tag = this.tagName; const lname = String(name).toLowerCase(); if (tag === 'LINK' && lname === 'href') { if (value && !/^(data:|blob:)/i.test(value)) { this.href = value; return; } } if (tag === 'LINK' && lname === 'rel') { const r = origSetAttr.call(this, name, value); const ph = this.getAttribute('data-gust-pending-href'); if (ph) _handleLinkWithRel(this, ph); return r; } if (tag === 'SCRIPT' && lname === 'src') { if (value && !/^(data:|blob:|about:)/i.test(value)) { this.removeAttribute('data-original-src'); this.src = value; return; } } if ((tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'SOURCE') && (lname === 'src' || lname === 'poster')) { if (value && !/^(data:|blob:)/i.test(value)) { this[lname] = value; return; } } if (tag === 'IFRAME' && lname === 'src' && value && !/^(data:|blob:|about:|javascript:)/i.test(value)) { if (proxyIframe(this, value)) return; try { _iframeSrcDesc.set.call(this, 'about:blank'); } catch (e) {} return; } if ((tag === 'OBJECT' && lname === 'data') || (tag === 'EMBED' && lname === 'src')) { if (value && !/^(data:|blob:)/i.test(value)) return; } return origSetAttr.call(this, name, value); };
 
 const processedEls = new WeakMap(); // url -> true, so we re-process if src changed
 const initialProxyEls = new Set();
@@ -19803,7 +20575,7 @@ function scheduleInitialProxy(el) {
       const queued = [...initialProxyEls];
       initialProxyEls.clear();
       queued.forEach(target => { if (target.isConnected) processEl(target); });
-    }, 1000);
+    }, 50);
   }, { once: true });
 }
 // SVG sprite <use> proxying. Sites render <use href="/assets/sprite.svg#icon">;
@@ -19930,11 +20702,25 @@ function processEl(el) {
   // Backstop for stylesheet <link>s inserted with rel set after href (so the
   // href setter above saw no rel yet) or built via setAttribute. data-original-href
   // marks ones already routed through the proxy, so we never double-process.
-  if (tag === 'LINK' && _isStylesheetLink(el) && !el.getAttribute('data-original-href')) {
-    const lhref = el.getAttribute('href');
+  if (tag === 'LINK' && _isStylesheetLink(el) && !el.getAttribute('data-gust-proxied-href')) {
+    const lhref = el.getAttribute('data-gust-pending-href') || el.getAttribute('href');
     if (lhref && !/^(data:|blob:)/i.test(lhref)) {
       const abs = resolve(lhref);
-      if (!shouldSkip(abs)) { el.setAttribute('data-original-href', abs); _proxyStylesheetLink(el, abs); }
+      if (!shouldSkip(abs)) {
+        el.setAttribute('data-original-href', abs);
+        el.setAttribute('data-gust-proxied-href', abs);
+        el.removeAttribute('data-gust-pending-href');
+        _proxyStylesheetLink(el, abs);
+      }
+    }
+  }
+  if (tag === 'STYLE' && !el.getAttribute('data-gust-style-done')) {
+    const cssTxt = el.textContent || '';
+    if ((cssTxt.includes('url(') && /url\\(\\s*['"]?(?!data:|blob:|#)/i.test(cssTxt)) || /@import/i.test(cssTxt)) {
+      el.setAttribute('data-gust-style-done', '1');
+      rewriteCss(cssTxt, BASE).then(rewritten => {
+        if (rewritten && rewritten !== el.textContent) el.textContent = rewritten;
+      }).catch(() => {});
     }
   }
   if (el.getAttribute('loading') === 'lazy') el.setAttribute('loading', 'eager');
@@ -20058,8 +20844,8 @@ try {
     writable: true, configurable: true
   });
 } catch {}
-try { Object.defineProperty(document, 'URL', { get: () => BASE, configurable: true }); } catch {}
-try { Object.defineProperty(document, 'documentURI', { get: () => BASE, configurable: true }); } catch {}
+try { Object.defineProperty(document, 'URL', { get: () => fakeLoc.href, configurable: true }); } catch {}
+try { Object.defineProperty(document, 'documentURI', { get: () => fakeLoc.href, configurable: true }); } catch {}
 // Spoof baseURI to the real page URL — but like a real browser, an author
 // <base href> (kept by the parent rewriter) wins; resolve() reads this.
 try { Object.defineProperty(document, 'baseURI', { get: () => { try { const b = document.querySelector('base'); const h = b && b.getAttribute('href'); if (h && /^https?:/i.test(h)) return h; } catch (e) {} return BASE; }, configurable: true }); } catch {}
@@ -20371,8 +21157,110 @@ if (fakeLoc.hostname === 'chromewebstore.google.com') {
 // proxy-navigate forms the page left to native submission.
 document.addEventListener('submit', e => { const form = e.target; if (!form || form.tagName !== 'FORM') return; if (e.defaultPrevented) return; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); const action = resolve(form.action || BASE); const method = (form.method || 'GET').toUpperCase(); const fd = new FormData(form); if (method === 'GET') { parent.postMessage({ t: 'n', u: action.split('?')[0] + '?' + new URLSearchParams(fd).toString(), form: 1 }, '*'); } else { parent.postMessage({ t: 'n', u: action, m: 'POST', b: new URLSearchParams(fd).toString(), form: 1 }, '*'); } }, false);
 
+// Rewrite http(s) targetOrigin in postMessage to '*' so cross-frame / self postMessage works in opaque 'null' origin
+try {
+  const _origPM = window.postMessage || Window.prototype.postMessage;
+  if (_origPM) {
+    const _wrappedPM = function(msg, targetOriginOrOpts, transfer) {
+      if (typeof targetOriginOrOpts === 'string' && /^https?:\\/\\//i.test(targetOriginOrOpts)) {
+        return transfer !== undefined
+          ? _origPM.call(this, msg, '*', transfer)
+          : _origPM.call(this, msg, '*');
+      }
+      if (targetOriginOrOpts && typeof targetOriginOrOpts === 'object' && typeof targetOriginOrOpts.targetOrigin === 'string' && /^https?:\\/\\//i.test(targetOriginOrOpts.targetOrigin)) {
+        const cloned = Object.assign({}, targetOriginOrOpts, { targetOrigin: '*' });
+        return _origPM.call(this, msg, cloned);
+      }
+      return transfer !== undefined
+        ? _origPM.call(this, msg, targetOriginOrOpts, transfer)
+        : _origPM.call(this, msg, targetOriginOrOpts);
+    };
+    try { Window.prototype.postMessage = _wrappedPM; } catch (e) {}
+    try { Object.defineProperty(window, 'postMessage', { value: _wrappedPM, writable: true, configurable: true }); } catch (e) { try { window.postMessage = _wrappedPM; } catch (_) {} }
+    try {
+      const _patchChildWin = function(cw) {
+        if (cw) {
+          try {
+            if (!cw.__gustPmPatched) {
+            const origCwPm = cw.postMessage.bind(cw);
+            Object.defineProperty(cw, 'postMessage', {
+              value(msg, targetOriginOrOpts, transfer) {
+                if (typeof targetOriginOrOpts === 'string' && /^https?:\\/\\//i.test(targetOriginOrOpts)) {
+                  return transfer !== undefined ? origCwPm(msg, '*', transfer) : origCwPm(msg, '*');
+                }
+                if (targetOriginOrOpts && typeof targetOriginOrOpts === 'object' && typeof targetOriginOrOpts.targetOrigin === 'string' && /^https?:\\/\\//i.test(targetOriginOrOpts.targetOrigin)) {
+                  return origCwPm(msg, Object.assign({}, targetOriginOrOpts, { targetOrigin: '*' }));
+                }
+                return transfer !== undefined ? origCwPm(msg, targetOriginOrOpts, transfer) : origCwPm(msg, targetOriginOrOpts);
+              },
+              configurable: true
+            });
+            try { Object.defineProperty(cw, 'localStorage', { value: _gustLocalStore, configurable: true }); } catch (_) {}
+            try { Object.defineProperty(cw, 'sessionStorage', { value: _gustSessionStore, configurable: true }); } catch (_) {}
+            cw.__gustPmPatched = true;
+            }
+          } catch (_) {}
+        }
+        return cw;
+      };
+      const _cwDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
+      if (_cwDesc && _cwDesc.get) {
+        Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+          get() { return _patchChildWin(_cwDesc.get.call(this)); },
+          configurable: true
+        });
+      }
+      const _cdDesc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentDocument');
+      if (_cdDesc && _cdDesc.get) {
+        Object.defineProperty(HTMLIFrameElement.prototype, 'contentDocument', {
+          get() {
+            const cd = _cdDesc.get.call(this);
+            try { if (cd && cd.defaultView) _patchChildWin(cd.defaultView); } catch (_) {}
+            return cd;
+          },
+          configurable: true
+        });
+      }
+      const _dvDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'defaultView');
+      if (_dvDesc && _dvDesc.get) {
+        Object.defineProperty(Document.prototype, 'defaultView', {
+          get() { return _patchChildWin(_dvDesc.get.call(this)); },
+          configurable: true
+        });
+      }
+    } catch (e) {}
+  }
+} catch (e) {}
+
 const _open = window.open;
-window.open = function(url, target, features) { if (!url || url === 'about:blank') return null; const resolved = resolve(url); parent.postMessage({ t: 'n', u: resolved }, '*'); return { closed: false, close: () => {}, focus: () => {}, blur: () => {}, postMessage: () => {}, location: { href: resolved }, document: { write: () => {}, close: () => {} } }; };
+window.open = function(url, target, features) {
+  let currentHref = (!url || url === 'about:blank') ? 'about:blank' : resolve(url);
+  if (currentHref !== 'about:blank' && /^https?:/i.test(currentHref)) {
+    parent.postMessage({ t: 'n', u: currentHref }, '*');
+  }
+  const navPopup = (u) => {
+    if (!u || u === 'about:blank') return;
+    currentHref = resolve(String(u));
+    if (/^https?:/i.test(currentHref)) parent.postMessage({ t: 'n', u: currentHref }, '*');
+  };
+  const fakePopupLoc = {
+    get href() { return currentHref; },
+    set href(v) { navPopup(v); },
+    assign(v) { navPopup(v); },
+    replace(v) { navPopup(v); },
+    toString() { return currentHref; }
+  };
+  return {
+    closed: false,
+    close() { this.closed = true; },
+    focus() {},
+    blur() {},
+    postMessage() {},
+    get location() { return fakePopupLoc; },
+    set location(v) { navPopup(v); },
+    document: { write() {}, writeln() {}, close() {}, open() {}, location: fakePopupLoc }
+  };
+};
 
 // Intercept the Navigation API (window.navigation) — used by Chromium-based SPAs
 // to navigate without touching location or firing a click event.
@@ -20443,30 +21331,248 @@ HTMLFormElement.prototype.submit = function() {
   }
 };
 
+function _syncFakeLoc(u) {
+  try {
+    const nu = new URL(resolve(String(u)));
+    fakeLoc.href = nu.href;
+    fakeLoc.origin = nu.origin;
+    fakeLoc.protocol = nu.protocol;
+    fakeLoc.host = nu.host;
+    fakeLoc.hostname = nu.hostname;
+    fakeLoc.port = nu.port;
+    fakeLoc.pathname = nu.pathname;
+    fakeLoc.search = nu.search;
+    fakeLoc.hash = nu.hash;
+  } catch {}
+}
 const origPush = history.pushState;
 const origReplace = history.replaceState;
-history.pushState = function(s, t, u) { if (u) { try { Object.assign(fakeLoc, new URL(resolve(u))); } catch {} parent.postMessage({ t: 'uc', u: fakeLoc.href }, '*'); } return origPush.call(this, s, t, null); };
-history.replaceState = function(s, t, u) { if (u) { try { Object.assign(fakeLoc, new URL(resolve(u))); } catch {} parent.postMessage({ t: 'uc', u: fakeLoc.href }, '*'); } return origReplace.call(this, s, t, null); };
+history.pushState = function(s, t, u) { if (u !== undefined && u !== null && u !== '') { _syncFakeLoc(u); parent.postMessage({ t: 'uc', u: fakeLoc.href }, '*'); } return origPush.call(this, s, t, null); };
+history.replaceState = function(s, t, u) { if (u !== undefined && u !== null && u !== '') { _syncFakeLoc(u); parent.postMessage({ t: 'uc', u: fakeLoc.href }, '*'); } return origReplace.call(this, s, t, null); };
 
 const OrigWorker = window.Worker;
 if (OrigWorker) {
+  function _collectJsUrls(obj, out, depth) {
+    if (!obj || depth > 5 || out.size > 16) return;
+    if (typeof obj === 'string') {
+      if (/^https?:\\/\\/[^\\s'"]+\\.m?js(\\?[^\\s'"]*)?$/i.test(obj)) out.add(obj);
+      return;
+    }
+    if (typeof obj !== 'object') return;
+    if (obj instanceof ArrayBuffer || ArrayBuffer.isView(obj) || obj instanceof Blob) return;
+    if (Array.isArray(obj)) {
+      for (let i = 0; i < Math.min(obj.length, 40); i++) _collectJsUrls(obj[i], out, depth + 1);
+      return;
+    }
+    try {
+      for (const k of Object.keys(obj)) _collectJsUrls(obj[k], out, depth + 1);
+    } catch (_) {}
+  }
+
+  function _buildWorkerPreamble(workerBase) {
+    return '(function(){' +
+      'var _WBASE=' + JSON.stringify(workerBase) + ';' +
+      'var _wScripts=Object.create(null);' +
+      'var _wPending=new Map();var _wRid=0;' +
+      'var _origPM=self.postMessage.bind(self);' +
+      'var _origFetch=self.fetch?self.fetch.bind(self):null;' +
+      'var _origImport=self.importScripts?self.importScripts.bind(self):null;' +
+      'try{if(typeof self.MediaSource!=="undefined"&&(!self.origin||self.origin==="null"||/^blob:null/i.test(String(self.location&&self.location.href||"")))){Object.defineProperty(self.MediaSource,"canConstructInDedicatedWorker",{get:function(){return false;},configurable:true});}}catch(e){}' +
+      'function _wResolve(u){try{return new URL(String(u),_WBASE).href;}catch(e){return String(u);}}' +
+      'self.addEventListener("message",function(ev){' +
+        'var d=ev&&ev.data;if(!d||typeof d!=="object")return;' +
+        'if(d.__gustWScript){_wScripts[d.url]=d.code;ev.stopImmediatePropagation();return;}' +
+        'if(d.__gustWRes){var p=_wPending.get(d.id);if(p){_wPending.delete(d.id);if(d.err)p.rj(new Error(d.err));else p.rs(d);}ev.stopImmediatePropagation();return;}' +
+      '},true);' +
+      'self.importScripts=function(){' +
+        'for(var i=0;i<arguments.length;i++){' +
+          'var raw=String(arguments[i]||"");' +
+          'if(/^(data:|blob:)/i.test(raw)){if(_origImport)_origImport(raw);continue;}' +
+          'var abs=_wResolve(raw);' +
+          'var code=_wScripts[abs]||_wScripts[raw];' +
+          'if(typeof code==="string"){(0,eval)(code+String.fromCharCode(10)+"//# sourceURL="+abs);}' +
+          'else if(_origImport){_origImport(raw);}' +
+        '}' +
+      '};' +
+      'function _wSendReq(url,method,headers,bodyVal){' +
+        'return Promise.resolve().then(function(){' +
+          'if(bodyVal==null)return {b:undefined,buf:null,ct:null};' +
+          'if(typeof bodyVal==="string")return {b:bodyVal,buf:null,ct:null};' +
+          'if(typeof URLSearchParams!=="undefined"&&bodyVal instanceof URLSearchParams)return {b:bodyVal.toString(),buf:null,ct:"application/x-www-form-urlencoded;charset=UTF-8"};' +
+          'if(bodyVal instanceof ArrayBuffer)return {b:undefined,buf:bodyVal.slice(0),ct:null};' +
+          'if(ArrayBuffer.isView(bodyVal))return {b:undefined,buf:bodyVal.buffer.slice(bodyVal.byteOffset,bodyVal.byteOffset+bodyVal.byteLength),ct:null};' +
+          'if(typeof Blob!=="undefined"&&bodyVal instanceof Blob){var bt=bodyVal.type||null;return bodyVal.arrayBuffer().then(function(ab){return {b:undefined,buf:ab,ct:bt};});}' +
+          'return {b:String(bodyVal),buf:null,ct:null};' +
+        '}).then(function(enc){' +
+          'if(enc.ct&&!headers["Content-Type"]&&!headers["content-type"])headers["Content-Type"]=enc.ct;' +
+          'return new Promise(function(rs,rj){' +
+            'var id=++_wRid;_wPending.set(id,{rs:rs,rj:rj});' +
+            'var msg={__gustWReq:true,id:id,url:url,opts:{method:method||"GET",headers:headers,body:enc.b},bodyBuf:enc.buf||undefined};' +
+            'if(enc.buf)_origPM(msg,[enc.buf]);else _origPM(msg);' +
+          '});' +
+        '});' +
+      '}' +
+      'self.fetch=function(input,init){' +
+        'var isReq=(typeof Request!=="undefined"&&input instanceof Request);' +
+        'var u=typeof input==="string"?input:(input&&input.url?input.url:String(input));' +
+        'if(/^(data:|blob:)/i.test(u)&&_origFetch)return _origFetch(input,init);' +
+        'var abs=_wResolve(u);' +
+        'var opts=init||{};var method=opts.method||(isReq?input.method:"GET");var headers={};' +
+        'if(isReq&&input.headers)input.headers.forEach(function(v,k){headers[k]=v;});' +
+        'if(opts.headers){if(opts.headers instanceof Headers)opts.headers.forEach(function(v,k){headers[k]=v;});else if(Array.isArray(opts.headers))opts.headers.forEach(function(p){if(p&&p.length>=2)headers[p[0]]=p[1];});else Object.assign(headers,opts.headers);}' +
+        'var bodyP=(opts.body!==undefined)?Promise.resolve(opts.body):(isReq&&!/^(GET|HEAD)$/i.test(method)?input.clone().arrayBuffer().then(function(ab){return ab.byteLength?ab:undefined;}).catch(function(){return undefined;}):Promise.resolve(undefined));' +
+        'return bodyP.then(function(bv){return _wSendReq(abs,method,headers,bv);}).then(function(d){' +
+          'var bytes=d.buf?new Uint8Array(d.buf):new Uint8Array(0);' +
+          'var st=d.s||200;var body=(st===204||st===205||st===304)?null:bytes;' +
+          'var resp=new Response(body,{status:st,headers:new Headers(d.h||{})});' +
+          'try{Object.defineProperty(resp,"url",{value:d.finalUrl||abs,configurable:true});}catch(e){}' +
+          'return resp;' +
+        '});' +
+      '};' +
+      'if(typeof self.XMLHttpRequest==="function"){' +
+        'var _OrigWXHR=self.XMLHttpRequest;' +
+        'self.XMLHttpRequest=function GustWorkerXHR(){' +
+          'var selfX=this,evM={};this.readyState=0;this.status=0;this.statusText="";this.responseType="";this.response="";this.responseText="";this.responseURL="";this.timeout=0;this.withCredentials=false;' +
+          'this.onreadystatechange=null;this.onload=null;this.onerror=null;this.onabort=null;this.onprogress=null;this.onloadend=null;this.onloadstart=null;this.ontimeout=null;' +
+          'var _m="GET",_u="",_rh={},_resh={},_aborted=false;' +
+          'function _fire(t,ex){var ev=Object.assign({type:t,target:selfX,currentTarget:selfX},ex||{});var h=selfX["on"+t];if(typeof h==="function")try{h.call(selfX,ev);}catch(e){}(evM[t]||[]).forEach(function(fn){try{fn.call(selfX,ev);}catch(e){}});}' +
+          'this.addEventListener=function(t,fn){(evM[t]=evM[t]||[]).push(fn);};' +
+          'this.removeEventListener=function(t,fn){if(evM[t])evM[t]=evM[t].filter(function(f){return f!==fn;});};' +
+          'this.dispatchEvent=function(ev){_fire(ev.type,ev);return true;};' +
+          'this.open=function(m,u){_m=String(m||"GET").toUpperCase();_u=_wResolve(u);this.readyState=1;_fire("readystatechange");};' +
+          'this.setRequestHeader=function(k,v){_rh[k]=v;};' +
+          'this.getResponseHeader=function(k){var lk=String(k).toLowerCase();for(var p in _resh){if(p.toLowerCase()===lk)return _resh[p];}return null;};' +
+          'this.getAllResponseHeaders=function(){return Object.keys(_resh).map(function(k){return k+": "+_resh[k];}).join(String.fromCharCode(13,10));};' +
+          'this.overrideMimeType=function(){};' +
+          'this.abort=function(){_aborted=true;this.readyState=0;_fire("abort");_fire("loadend");};' +
+          'this.send=function(body){' +
+            'if(/^(data:|blob:)/i.test(_u)){var nx=new _OrigWXHR();nx.open(_m,_u,true);nx.responseType=selfX.responseType;nx.onload=function(){selfX.status=nx.status;selfX.readyState=4;selfX.response=nx.response;try{selfX.responseText=nx.responseText;}catch(e){}_fire("readystatechange");_fire("load");_fire("loadend");};nx.onerror=function(){selfX.readyState=4;_fire("error");_fire("loadend");};nx.send(body);return;}' +
+            '_fire("loadstart");' +
+            '_wSendReq(_u,_m,_rh,body).then(function(d){' +
+              'if(_aborted)return;' +
+              'selfX.status=d.s||200;selfX.statusText=selfX.status===200?"OK":"";_resh=d.h||{};selfX.responseURL=d.finalUrl||_u;' +
+              'var bytes=d.buf?new Uint8Array(d.buf):new Uint8Array(0);' +
+              'selfX.readyState=2;_fire("readystatechange");selfX.readyState=3;_fire("readystatechange");' +
+              'if(selfX.responseType==="arraybuffer"){selfX.response=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);}' +
+              'else if(selfX.responseType==="blob"){selfX.response=new Blob([bytes]);}' +
+              'else if(selfX.responseType==="json"){try{selfX.response=JSON.parse(new TextDecoder().decode(bytes));}catch(e){selfX.response=null;}}' +
+              'else{var txt=new TextDecoder().decode(bytes);selfX.response=txt;selfX.responseText=txt;}' +
+              'selfX.readyState=4;_fire("readystatechange");_fire("progress",{lengthComputable:true,loaded:bytes.length,total:bytes.length});_fire("load");_fire("loadend");' +
+            '},function(){if(_aborted)return;selfX.readyState=4;selfX.status=0;_fire("readystatechange");_fire("error");_fire("loadend");});' +
+          '};' +
+        '};' +
+        'self.XMLHttpRequest.UNSENT=0;self.XMLHttpRequest.OPENED=1;self.XMLHttpRequest.HEADERS_RECEIVED=2;self.XMLHttpRequest.LOADING=3;self.XMLHttpRequest.DONE=4;' +
+      '}' +
+    '})();\\n';
+  }
+
   window.Worker = function(url, opts) {
     const absUrl = resolve(url);
-    const w = { onmessage: null, onerror: null, postMessage: () => {}, terminate: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+    const workerBase = /^(data:|blob:)/i.test(absUrl) ? BASE : absUrl;
+    const isModule = !!(opts && opts.type === 'module');
+    const earlyMsgs = [];
+    const earlyListeners = [];
+    const sentScripts = new Set();
+    let realWorker = null;
+    let terminated = false;
+
+    async function sendToReal(real, m, t) {
+      if (terminated) return;
+      const jsUrls = new Set();
+      _collectJsUrls(m, jsUrls, 0);
+      if (jsUrls.size) {
+        await Promise.all([...jsUrls].map(async u => {
+          if (sentScripts.has(u)) return;
+          sentScripts.add(u);
+          try {
+            const ir = await req(u, { __gustTimeoutMs: 12000 });
+            const code = new TextDecoder().decode(responseBytes(ir));
+            real.postMessage({ __gustWScript: true, url: u, code });
+          } catch (_) { sentScripts.delete(u); }
+        }));
+      }
+      if (terminated) return;
+      if (t !== undefined) real.postMessage(m, t);
+      else real.postMessage(m);
+    }
+
+    const w = {
+      onmessage: null, onerror: null,
+      postMessage: (m, t) => {
+        if (realWorker) sendToReal(realWorker, m, t);
+        else earlyMsgs.push([m, t]);
+      },
+      terminate: () => { terminated = true; if (realWorker) realWorker.terminate(); },
+      addEventListener: (t, fn, o) => {
+        if (realWorker) realWorker.addEventListener(t, fn, o);
+        else earlyListeners.push([t, fn, o]);
+      },
+      removeEventListener: (t, fn, o) => { if (realWorker) realWorker.removeEventListener(t, fn, o); }
+    };
+
     const p = /^(data:|blob:)/i.test(absUrl)
       ? _fetch.call(window, absUrl).then(r => r.arrayBuffer()).then(buf => { const arr = new Uint8Array(buf); return { d: Base64.encode(arr) }; })
       : req(absUrl);
-    p.then(r => {
+
+    p.then(async r => {
+      if (terminated) return;
       const arr = responseBytes(r);
-      const source = new TextDecoder().decode(arr);
-      const blob = new Blob([source], { type: 'application/javascript' });
+      let source = new TextDecoder().decode(arr);
+      if (!isModule && source.includes('importScripts')) {
+        const impRe = /importScripts\\s*\\(([^)]+)\\)/g;
+        const matches = [...source.matchAll(impRe)];
+        for (const m of matches) {
+          const urls = [...m[1].matchAll(/['"]([^'"]+)['"]/g)].map(u => u[1]);
+          if (!urls.length) continue;
+          const proxied = await Promise.all(urls.map(async rawU => {
+            if (/^(data:|blob:)/i.test(rawU)) return JSON.stringify(rawU);
+            try {
+              const uAbs = resolve(rawU, workerBase);
+              const ir = await req(uAbs, { __gustTimeoutMs: 12000 });
+              const ib = URL.createObjectURL(new Blob([responseBytes(ir)], { type: 'application/javascript' }));
+              return JSON.stringify(ib);
+            } catch (_) { return ''; }
+          }));
+          const valid = proxied.filter(Boolean);
+          source = source.replace(m[0], valid.length ? ('importScripts(' + valid.join(',') + ')') : 'void 0');
+        }
+      }
+      if (terminated) return;
+      const finalSource = _buildWorkerPreamble(workerBase) + source;
+      const blob = new Blob([finalSource], { type: 'application/javascript' });
       const real = new OrigWorker(URL.createObjectURL(blob), opts);
-      w.postMessage = m => real.postMessage(m);
-      w.terminate = () => real.terminate();
-      w.addEventListener = (t, fn) => real.addEventListener(t, fn);
-      w.removeEventListener = (t, fn) => real.removeEventListener(t, fn);
-      real.onmessage = e => w.onmessage?.(e);
+      realWorker = real;
+      real.addEventListener('message', async ev => {
+        const d = ev && ev.data;
+        if (d && d.__gustWReq) {
+          ev.stopImmediatePropagation();
+          try {
+            const wOpts = Object.assign({}, d.opts || {});
+            wOpts.headers = Object.assign({}, wOpts.headers || {});
+            if (d.bodyBuf instanceof ArrayBuffer) {
+              wOpts.body = Base64.encode(new Uint8Array(d.bodyBuf));
+              wOpts.headers['__body_b64__'] = '1';
+            }
+            const rr = await req(d.url, wOpts);
+            const bytes = responseBytes(rr);
+            const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+            real.postMessage({ __gustWRes: true, id: d.id, s: rr.s || 200, h: rr.h || {}, finalUrl: rr.finalUrl || d.url, buf }, [buf]);
+          } catch (err) {
+            real.postMessage({ __gustWRes: true, id: d.id, err: err?.message || 'Worker fetch failed' });
+          }
+          return;
+        }
+        w.onmessage?.(ev);
+      });
       real.onerror = e => w.onerror?.(e);
+      for (const [t, fn, o] of earlyListeners) {
+        if (t === 'message') {
+          real.addEventListener('message', ev => { if (ev?.data?.__gustWReq) return; fn.call(w, ev); }, o);
+        } else {
+          real.addEventListener(t, fn, o);
+        }
+      }
+      for (const [m, t] of earlyMsgs) await sendToReal(real, m, t);
     }).catch(e => w.onerror?.(new ErrorEvent('error', { message: e.message })));
     return w;
   };
@@ -20888,6 +21994,20 @@ try { document.querySelectorAll('input, textarea').forEach(el => el.spellcheck =
     getRegistrations: function(){ const out = []; _swRegs.forEach(function(v){ if (v.reg) out.push(v.reg); }); return Promise.resolve(out); }
   };
   try { Object.defineProperty(navigator, 'serviceWorker', { get: function(){ return swContainer; }, configurable: true }); } catch(e) {}
+  try {
+    if (typeof window.ServiceWorkerRegistration === 'undefined') {
+      window.ServiceWorkerRegistration = function ServiceWorkerRegistration(){};
+      window.ServiceWorkerRegistration.prototype.showNotification = function(){ return Promise.resolve(); };
+      window.ServiceWorkerRegistration.prototype.getNotifications = function(){ return Promise.resolve([]); };
+      window.ServiceWorkerRegistration.prototype.update = function(){ return Promise.resolve(this); };
+      window.ServiceWorkerRegistration.prototype.unregister = function(){ return Promise.resolve(true); };
+    }
+    if (typeof window.PushManager === 'undefined') {
+      window.PushManager = function PushManager(){};
+      window.PushManager.prototype.getSubscription = function(){ return Promise.resolve(null); };
+      window.PushManager.prototype.permissionState = function(){ return Promise.resolve('denied'); };
+    }
+  } catch(e) {}
   try { if (window.ServiceWorkerRegistration && !window.ServiceWorkerRegistration.prototype.showNotification) window.ServiceWorkerRegistration.prototype.showNotification = function(){ return Promise.resolve(); }; } catch(e) {}
 })();
 
@@ -20921,8 +22041,41 @@ parent.postMessage({ t: 'ready' }, '*');
                 if (!isHtml) return null;
                 const idoc = new DOMParser().parseFromString(html, 'text/html');
                 if (!idoc.head) idoc.documentElement.insertBefore(idoc.createElement('head'), idoc.documentElement.firstChild);
+                idoc.querySelectorAll('meta[http-equiv]').forEach(m => {
+                    const v = (m.getAttribute('http-equiv') || '').toLowerCase();
+                    if (v === 'content-security-policy' || v === 'content-security-policy-report-only' || v === 'refresh') m.remove();
+                });
+                idoc.querySelectorAll('link[rel]').forEach(link => {
+                    const rels = (link.getAttribute('rel') || '').toLowerCase().split(/\s+/);
+                    if (rels.includes('stylesheet')) {
+                        const h = link.getAttribute('href');
+                        if (h && !/^(data:|blob:)/i.test(h)) {
+                            try {
+                                const abs = new URL(h, resolvedIu).href;
+                                link.setAttribute('data-gust-pending-href', abs);
+                                link.removeAttribute('href');
+                                link.removeAttribute('integrity');
+                            } catch (_) { link.remove(); }
+                        }
+                        return;
+                    }
+                    if (rels.some(r => ['preconnect', 'dns-prefetch', 'prerender', 'prefetch', 'preload', 'modulepreload', 'icon', 'shortcut', 'apple-touch-icon', 'mask-icon', 'manifest'].includes(r))) {
+                        link.remove();
+                    }
+                });
+                idoc.querySelectorAll('script[src]').forEach(scr => {
+                    const s = scr.getAttribute('src');
+                    if (!s || /^(data:|blob:)/i.test(s)) return;
+                    try {
+                        const abs = new URL(s, resolvedIu).href;
+                        scr.setAttribute('data-gust-deferred-src', abs);
+                        scr.setAttribute('data-gust-deferred-phase', 'async');
+                        scr.removeAttribute('src');
+                        scr.removeAttribute('integrity');
+                    } catch (_) { scr.remove(); }
+                });
                 const ibase = idoc.createElement('base'); ibase.href = resolvedIu; idoc.head.prepend(ibase);
-                const icsp = idoc.createElement('meta'); icsp.setAttribute('http-equiv', 'Content-Security-Policy'); icsp.setAttribute('content', 'frame-src blob: data: about:; img-src blob: data:; media-src blob: data:;'); idoc.head.insertBefore(icsp, idoc.head.firstChild);   // block direct child-frame and media loads
+                const icsp = idoc.createElement('meta'); icsp.setAttribute('http-equiv', 'Content-Security-Policy'); icsp.setAttribute('content', GUST_STRICT_FRAME_CSP); idoc.head.insertBefore(icsp, idoc.head.firstChild);
                 const iBlock = blockEnabled && !((() => { try { const al = JSON.parse(ls.getItem('gust:adblock:allowlist:v1') || '[]'); return al.includes(new URL(resolvedIu).hostname); } catch (e) { return false; } })());
                 const ips = idoc.createElement('script');
                 ips.textContent = makeProxyScript(resolvedIu, iBlock, mediaPref('gust:webrtc:block:v1'), (() => { try { return ls.getItem('gust:ua:page:v1') || null; } catch { return null; } })(), (() => { try { return ls.getItem('gust:spellcheck:v1') === 'true'; } catch { return false; } })());
@@ -21103,7 +22256,7 @@ parent.postMessage({ t: 'ready' }, '*');
                         targetOrigin = new URL(pageUrl).origin;
                     } catch { return; }
                     if (d.origin !== sourceOrigin || (d.targetOrigin !== targetOrigin && d.targetOrigin !== 'null')) return;
-                    frame.contentWindow?.postMessage({
+                    _sendToFrame(frame.contentWindow, {
                         __gustFrameBridgeV1: true,
                         direction: 'to-parent',
                         origin: sourceOrigin,
@@ -21187,7 +22340,7 @@ parent.postMessage({ t: 'ready' }, '*');
                     // Cached + deduped: watchPosition polls every 10s and file:// hosts
                     // often don't persist the grant, so ask the host at most once and
                     // serve the cache after — never re-prompt the user per request.
-                    const send = m => { try { _replyTo?.postMessage(m, '*'); } catch (e) {} };
+                    const send = m => { try { _sendToFrame(_replyTo, m, '*'); } catch (e) {} };
                     if (!navigator.geolocation) { send({ t: 'geoResp', i: d.i, code: 2, message: 'Geolocation unavailable' }); return; }
                     (async () => {
                         if (_geoCache && Date.now() - _geoCache.ts < 60000) { send({ t: 'geoResp', i: d.i, ok: 1, coords: _geoCache.coords }); return; }
@@ -21215,7 +22368,7 @@ parent.postMessage({ t: 'ready' }, '*');
                     (async () => {
                         let result;
                         try { result = await GustExt.handleBridge(d.kind, d.payload); } catch (e) { result = undefined; }
-                        _replyTo?.postMessage({ t: 'ext:bridgeResp', i: d.i, result }, '*');
+                        _sendToFrame(_replyTo, { t: 'ext:bridgeResp', i: d.i, result }, '*');
                     })();
                     return;
                 }
@@ -21261,7 +22414,7 @@ parent.postMessage({ t: 'ready' }, '*');
                         }, priority);
                         if (requestController.signal.aborted) return;
                         if (r.skipped) {
-                            _replyTo?.postMessage({
+                            _sendToFrame(_replyTo, {
                                 t: 'r',
                                 i,
                                 k: requestKey,
@@ -21275,7 +22428,7 @@ parent.postMessage({ t: 'ready' }, '*');
                         if (r.fromCache) log(`<i class="fas fa-bolt" style="color: #22d3ee;"></i> ${url.slice(0, 45)} (${(r.buf.byteLength / 1024).toFixed(0)}K cache)`, "cache");
                         else log(`<i class="fas fa-check" style="color:var(--ok)"></i>${url.slice(0, 45)} (${(r.buf.byteLength / 1024).toFixed(0)}K)`, "ok");
                         const transferBuf = r.buf.slice(0);
-                        _replyTo?.postMessage({
+                        _sendToFrame(_replyTo, {
                             t: 'r',
                             i,
                             k: requestKey,
@@ -21288,7 +22441,7 @@ parent.postMessage({ t: 'ready' }, '*');
                     } catch (e) {
                         if (e.name === 'AbortError' || requestController.signal.aborted) return;
                         log(`<i class="fas fa-xmark" style="color:var(--err)"></i>${url.slice(0, 45)} - ${e.message}`, "err");
-                        _replyTo?.postMessage({
+                        _sendToFrame(_replyTo, {
                             t: 'r',
                             i,
                             k: requestKey,
@@ -21309,7 +22462,7 @@ parent.postMessage({ t: 'ready' }, '*');
                     const { i, url } = d;
                     const msgTabId = fromPageFrame ? frameTabId : activeTabId;
                     const requestKey = typeof d.k === 'string' ? d.k : null;
-                    if (closedTabIds.has(msgTabId)) { _replyTo?.postMessage({ t: 'r', i, k: requestKey, e: 'closed' }, '*'); return; }
+                    if (closedTabIds.has(msgTabId)) { _sendToFrame(_replyTo, { t: 'r', i, k: requestKey, e: 'closed' }, '*'); return; }
                     const msgSignal = tabRequestControllers.get(msgTabId)?.signal || tabAbortControllers.get(msgTabId)?.signal || abortCtrl?.signal;
                     const requestController = new AbortController();
                     const pendingRequest = { source: _replyTo, controller: requestController };
@@ -21320,8 +22473,8 @@ parent.postMessage({ t: 'ready' }, '*');
                     try {
                         const r = await queueFetch(url, { signal: requestController.signal, tabId: msgTabId, frameUrl: d.frameUrl }, PRIORITY.js);
                         if (requestController.signal.aborted) return;
-                        if (r.status < 200 || r.status >= 300) { _replyTo?.postMessage({ t: 'r', i, k: requestKey, e: 'HTTP ' + r.status }, '*'); return; }
-                        if (r.skipped || !r.buf || !r.buf.byteLength) { _replyTo?.postMessage({ t: 'r', i, k: requestKey, e: 'empty' }, '*'); return; }
+                        if (r.status < 200 || r.status >= 300) { _sendToFrame(_replyTo, { t: 'r', i, k: requestKey, e: 'HTTP ' + r.status }, '*'); return; }
+                        if (r.skipped || !r.buf || !r.buf.byteLength) { _sendToFrame(_replyTo, { t: 'r', i, k: requestKey, e: 'empty' }, '*'); return; }
                         let jsText = new TextDecoder('utf-8').decode(new Uint8Array(r.buf));
                         try {
                             if (typeof window.__gustRewriteJsAsync === 'function') {
@@ -21334,10 +22487,10 @@ parent.postMessage({ t: 'ready' }, '*');
                         const bytes = new TextEncoder().encode(jsText);
                         const dataUrl = 'data:text/javascript;charset=utf-8;base64,' + Base64.encode(bytes);
                         log(`<i class="fas fa-code" style="color:#a78bfa"></i> dyn-js ${url.slice(0, 40)} (${(bytes.length / 1024).toFixed(0)}K)`, "ok");
-                        _replyTo?.postMessage({ t: 'r', i, k: requestKey, d: dataUrl }, '*');
+                        _sendToFrame(_replyTo, { t: 'r', i, k: requestKey, d: dataUrl }, '*');
                     } catch (e) {
                         if (e.name === 'AbortError' || requestController.signal.aborted) return;
-                        _replyTo?.postMessage({ t: 'r', i, k: requestKey, e: e.message }, '*');
+                        _sendToFrame(_replyTo, { t: 'r', i, k: requestKey, e: e.message }, '*');
                     } finally {
                         if (requestKey && pendingFrameRequests.get(requestKey) === pendingRequest) pendingFrameRequests.delete(requestKey);
                         msgSignal?.removeEventListener('abort', abortWithTab);
@@ -21350,9 +22503,9 @@ parent.postMessage({ t: 'ready' }, '*');
                         const graph = typeof window.__gustEsmGraph === 'function' && /^https?:/i.test(url || '')
                             ? await window.__gustEsmGraph(url, Array.isArray(d.known) ? d.known : [])
                             : null;
-                        _replyTo?.postMessage({ t: 'r', i, d: graph }, '*');
+                        _sendToFrame(_replyTo, { t: 'r', i, d: graph }, '*');
                     } catch (e) {
-                        _replyTo?.postMessage({ t: 'r', i, e: String(e?.message || e) }, '*');
+                        _sendToFrame(_replyTo, { t: 'r', i, e: String(e?.message || e) }, '*');
                     }
                     return;
                 }
@@ -21372,10 +22525,10 @@ parent.postMessage({ t: 'ready' }, '*');
                     try {
                         const html = await buildProxiedIframeHtml(url, requestController.signal);
                         if (requestController.signal.aborted) return;
-                        _replyTo?.postMessage({ t: 'r', i, k: requestKey, d: html || '' }, '*');
+                        _sendToFrame(_replyTo, { t: 'r', i, k: requestKey, d: html || '' }, '*');
                     } catch (e) {
                         if (e.name === 'AbortError' || requestController.signal.aborted) return;
-                        _replyTo?.postMessage({ t: 'r', i, k: requestKey, e: e.message }, '*');
+                        _sendToFrame(_replyTo, { t: 'r', i, k: requestKey, e: e.message }, '*');
                     } finally {
                         if (requestKey && pendingFrameRequests.get(requestKey) === pendingRequest) pendingFrameRequests.delete(requestKey);
                         msgSignal?.removeEventListener('abort', abortWithTab);
@@ -21398,7 +22551,7 @@ parent.postMessage({ t: 'ready' }, '*');
                     return;
                 }
                 if (d.t === "ws") {
-                    if (d.a === "open") handleWsOpen(d.i, d.url, d.protocols, d.origin);
+                    if (d.a === "open") handleWsOpen(d.i, d.url, d.protocols, d.origin, _replyTo);
                     else if (d.a === "send") handleWsSend(d.i, d.d, d.b64);
                     else if (d.a === "close") handleWsClose(d.i, d.code, d.reason);
                     return;
@@ -21428,7 +22581,7 @@ parent.postMessage({ t: 'ready' }, '*');
                         if (typeof GustExt !== 'undefined') {
                             const sid = GustExt.storeId(d.u || pageUrl || '');
                             const installed = !!(sid && (GustExt.list().some(x => x.storeId === sid) || GustExt.themeList().some(x => x.storeId === sid)));
-                            _replyTo.postMessage({ t: 'extstate', installed }, '*');
+                            _sendToFrame(_replyTo, { t: 'extstate', installed }, '*');
                         }
                     } catch (e) {}
                     return;
@@ -21448,7 +22601,7 @@ parent.postMessage({ t: 'ready' }, '*');
                             }
                         }
                     } catch (e) {}
-                    try { _replyTo.postMessage({ t: 'extremoved', ok: removed }, '*'); } catch (e) {}
+                    try { _sendToFrame(_replyTo, { t: 'extremoved', ok: removed }, '*'); } catch (e) {}
                     return;
                 }
                 if (d.t === "n") {
@@ -21461,7 +22614,7 @@ parent.postMessage({ t: 'ready' }, '*');
                             await routeNestedNavigation(_replyTo, d.u, d.m || 'GET', d.b || null, d.frameUrl, nestedSignal);
                         } catch (e) {
                             log('[nav] nested-frame navigation failed: ' + e.message, 'err');
-                            _replyTo.postMessage({ t: 'gust:navigate-frame-error', error: e.message }, '*');
+                            _sendToFrame(_replyTo, { t: 'gust:navigate-frame-error', error: e.message }, '*');
                         }
                         return;
                     }
@@ -21487,8 +22640,18 @@ parent.postMessage({ t: 'ready' }, '*');
                     // prior intercept (Navigation API + click double-post) gets
                     // normalised before the async go() fetch completes.
                     const fromURL = pageUrl;
-                    if (d.u) {
-                        const cleaned = normUrl(d.u);
+                    let navTarget = d.u;
+                    if (navTarget && !/^gust:\/\//i.test(navTarget)) {
+                        try {
+                            const resolved = new URL(navTarget, fromURL || undefined);
+                            if (!/^https?:$/i.test(resolved.protocol)) return;
+                            navTarget = resolved.href;
+                        } catch {
+                            return; // Never convert a malformed page-initiated link click into a search query
+                        }
+                    }
+                    if (navTarget) {
+                        const cleaned = normUrl(navTarget);
                         if (cleaned && !cleaned.startsWith('gust://')) {
                             urlInput.value = cleaned;
                             pageUrl = cleaned;
@@ -21498,7 +22661,7 @@ parent.postMessage({ t: 'ready' }, '*');
                             try { updateBookmarkButton(); } catch {}
                         }
                     }
-                    go(d.u, true, d.m, d.b, false, fromURL);
+                    go(navTarget, true, d.m, d.b, false, fromURL);
                     return;
                 }
                 if (d.t === "rl") {
@@ -21517,7 +22680,7 @@ parent.postMessage({ t: 'ready' }, '*');
                                 await routeNestedNavigation(_replyTo, d.frameUrl, 'GET', null, d.frameUrl, nestedSignal);
                             } catch (e) {
                                 log('[nav] nested-frame reload failed: ' + e.message, 'err');
-                                _replyTo.postMessage({ t: 'gust:navigate-frame-error', error: e.message }, '*');
+                                _sendToFrame(_replyTo, { t: 'gust:navigate-frame-error', error: e.message }, '*');
                             }
                         } else {
                             log('[nav] nested location.reload()' + cookieFlag + ' suppressed (too soon after page load)', 'warn');
@@ -21722,15 +22885,17 @@ parent.postMessage({ t: 'ready' }, '*');
             }
 
             // ── Build viewer HTML pages ────────────────────────────────────
-            function makePdfViewer(buf, filename, origUrl) {
+            function makePdfViewer(buf, filename, origUrl, pdfBlobUrls) {
                 const arr = new Uint8Array(buf);
                 const b64 = Base64.encode(arr);
                 const jB64      = JSON.stringify(b64);
                 const jFilename = JSON.stringify(filename);
+                const pdfLibUrl = (pdfBlobUrls && pdfBlobUrls.lib) || '';
+                const pdfWorkerUrl = (pdfBlobUrls && pdfBlobUrls.worker) || '';
 
                 return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
 '<title>' + filename.replace(/</g,'&lt;') + '</title>' +
-'<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">' +
+getProxiedFaStyleTag() +
 '<style>' +
 _VIEWER_BASE_CSS +
 '#viewerWrap{flex:1;overflow-y:auto;overflow-x:auto;background:#252b33;display:flex;flex-direction:column;align-items:center;padding:16px;gap:10px}' +
@@ -21762,8 +22927,8 @@ _VIEWER_BASE_CSS +
 '</div>' +
 '<div id="viewerWrap"></div>' +
 '<script type="module">' +
-'import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs";' +
-'pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.worker.min.mjs";' +
+'import * as pdfjsLib from ' + JSON.stringify(pdfLibUrl) + ';' +
+'pdfjsLib.GlobalWorkerOptions.workerSrc = ' + JSON.stringify(pdfWorkerUrl) + ';' +
 'const B64 = ' + jB64 + ';' +
 'const FILENAME = ' + jFilename + ';' +
 'function b64ToBytes(b){if(!b)return new Uint8Array(0);b=b.replace(/\\s/g,"");var r=b.length%4;if(r===2)b+="==";else if(r===3)b+="=";var C="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",E=new Uint8Array(256);for(var k=0;k<64;k++)E[C.charCodeAt(k)]=k;E[61]=0;var len=b.length,bl=(len/4)*3;if(b[len-1]==="=")bl--;if(b[len-2]==="=")bl--;var o=new Uint8Array(bl),p=0;for(var i=0;i<len;i+=4){var e0=E[b.charCodeAt(i)],e1=E[b.charCodeAt(i+1)],e2=E[b.charCodeAt(i+2)],e3=E[b.charCodeAt(i+3)];o[p++]=(e0<<2)|(e1>>4);if(p<bl)o[p++]=((e1&0x0f)<<4)|(e2>>2);if(p<bl)o[p++]=((e2&0x03)<<6)|e3;}return o;}' +
@@ -21890,7 +23055,7 @@ _VIEWER_BASE_CSS +
 
                 return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
 '<title>' + filename.replace(/</g,'&lt;') + '</title>' +
-'<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">' +
+getProxiedFaStyleTag() +
 '<style>' + _VIEWER_BASE_CSS +
 '#wrap{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:grab;position:relative;user-select:none;background:#0d0f12}' +
 '#wrap.grabbing{cursor:grabbing}' +
@@ -21947,7 +23112,7 @@ _VIEWER_DL_JS +
 
                 return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
 '<title>' + filename.replace(/</g,'&lt;') + '</title>' +
-'<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">' +
+getProxiedFaStyleTag() +
 '<style>' + _VIEWER_BASE_CSS +
 '#vwrap{flex:1;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}' +
 'video{max-width:100%;max-height:100%;outline:none}' +
@@ -21973,7 +23138,7 @@ _VIEWER_DL_JS +
 
                 return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
 '<title>' + filename.replace(/</g,'&lt;') + '</title>' +
-'<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">' +
+getProxiedFaStyleTag() +
 '<style>' + _VIEWER_BASE_CSS +
 '#content{flex:1;display:flex;align-items:center;justify-content:center;padding:32px 16px}' +
 '.player{background:#181c21;border:1px solid #2e3540;border-radius:12px;padding:24px 28px;display:flex;flex-direction:column;align-items:center;gap:14px;max-width:420px;width:100%}' +
@@ -22047,7 +23212,7 @@ _VIEWER_DL_JS +
                 return [
                     '<!DOCTYPE html><html><head><meta charset="utf-8">',
                     '<title>' + esc_fn + '</title>',
-                    '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">',
+                    getProxiedFaStyleTag(),
                     '<style>',
                     _VIEWER_BASE_CSS,
                     '#codewrap{flex:1;overflow:auto}',
@@ -22079,7 +23244,7 @@ _VIEWER_DL_JS +
 
                 return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
 '<title>Cannot open ' + esc_fn + '</title>' +
-'<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">' +
+getProxiedFaStyleTag() +
 '<style>' +
 '*{margin:0;padding:0;box-sizing:border-box}' +
 'html,body{height:100%;background:#0d0f12;font-family:\'Space Grotesk\',\'Segoe UI\',sans-serif;color:#f0f4f8;display:flex;align-items:center;justify-content:center}' +
@@ -22132,7 +23297,7 @@ _VIEWER_DL_JS +
 
                 return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
 '<title>' + esc_fn + '</title>' +
-'<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">' +
+getProxiedFaStyleTag() +
 '<style>' +
 '*{margin:0;padding:0;box-sizing:border-box}' +
 'html,body{height:100%;background:#0d0f12;font-family:\'Space Grotesk\',\'Segoe UI\',sans-serif;color:#f0f4f8;display:flex;align-items:center;justify-content:center}' +
@@ -22501,6 +23666,15 @@ _VIEWER_DL_JS +
                         emptyResponseError.status = r.status;
                         throw emptyResponseError;
                     }
+                    if (!_isRetry && r.status === 403 && (!r.mime || /html/i.test(r.mime)) && r.buf && r.buf.byteLength < 20480) {
+                        const _snip = new TextDecoder('utf-8', { fatal: false }).decode(r.buf.slice(0, 2048));
+                        if (/Request blocked|Access Denied|Attention Required|CloudFront|cloudflare|403 Forbidden|Forbidden|EdgeCast|Akamai|Imperva|Incapsula/i.test(_snip)) {
+                            const _blkErr = new Error('HTTP 403 (relay IP blocked by origin CDN/WAF)');
+                            _blkErr.status = 403;
+                            _blkErr.isRelayBlock = true;
+                            throw _blkErr;
+                        }
+                    }
 
                     // If the server redirected us, update url to the final landing URL.
                     // This keeps the URL bar, <base href>, and makeProxyScript(BASE) correct.
@@ -22533,7 +23707,8 @@ _VIEWER_DL_JS +
                         const _filename = decodeURIComponent(url.split('?')[0].split('/').pop() || 'file');
 
                         if (_ftype === 'pdf' && mediaPref('gust:media:pdf:v1')) {
-                            loadViewerPage(makePdfViewer(r.buf, _filename, url), _filename, url, initiatorTabId);
+                            const pdfUrls = await getProxiedPdfJsUrls();
+                            loadViewerPage(makePdfViewer(r.buf, _filename, url, pdfUrls), _filename, url, initiatorTabId);
                             return;
                         }
 
@@ -22620,7 +23795,7 @@ _VIEWER_DL_JS +
                     const _renderHints = [];
                     doc.querySelectorAll('link[rel]').forEach(link => {
                         const rels = (link.getAttribute('rel') || '').toLowerCase().split(/\s+/);
-                        if (rels.includes('preconnect') || rels.includes('dns-prefetch')) {
+                        if (rels.some(r => ['preconnect', 'dns-prefetch', 'icon', 'shortcut', 'apple-touch-icon', 'mask-icon', 'manifest'].includes(r))) {
                             link.remove();
                             return;
                         }
@@ -22667,7 +23842,7 @@ _VIEWER_DL_JS +
                     // Keep original media attrs for hydration; only proxied blob/data media may load.
                     const cspMeta = doc.createElement('meta');
                     cspMeta.setAttribute('http-equiv', 'Content-Security-Policy');
-                    cspMeta.setAttribute('content', 'frame-src blob: data: about:; img-src blob: data:; media-src blob: data:;');
+                    cspMeta.setAttribute('content', GUST_STRICT_FRAME_CSP);
                     doc.head.insertBefore(cspMeta, doc.head.firstChild);
 
                     // ── Preserve <noscript> warnings and remove them only if JS actually runs ──
@@ -22855,13 +24030,13 @@ _VIEWER_DL_JS +
                                             const dataUri = `data:${mime};base64,${Base64.encode(arr)}`;
                                             replacements.set(m[0], `url("${dataUri}")`);
                                         } else {
-                                            replacements.set(m[0], `url("${absUrl}")`);
+                                            replacements.set(m[0], 'url("data:,")');
                                         }
                                     } catch (_fe) {
-                                        replacements.set(m[0], `url("${absUrl}")`);
+                                        replacements.set(m[0], 'url("data:,")');
                                     }
                                 } else {
-                                    replacements.set(m[0], `url("${absUrl}")`);
+                                    replacements.set(m[0], 'url("data:,")');
                                 }
                             } catch { }
                         }));
@@ -22879,7 +24054,8 @@ _VIEWER_DL_JS +
                             if (tabCtrl.signal.aborted || activeTabId !== initiatorTabId) return;
                             const link = cssLinks[nextCssLink++];
                             const href = link.getAttribute("href");
-                            if (!href || /^(data:|blob:)/i.test(href) || shouldSkip(href)) continue;
+                            if (!href || /^(data:|blob:)/i.test(href)) continue;
+                            if (shouldSkip(href)) { link.setAttribute('href', 'data:text/css,'); continue; }
                             try {
                                 const cssUrl = new URL(href, url).href;
                                 const cssR = await queueFetchWithTimeout(cssUrl, {
@@ -22921,6 +24097,7 @@ _VIEWER_DL_JS +
                                 link.removeAttribute('crossorigin');
                                 link.setAttribute('href', 'data:text/css,');
                             } catch (e) {
+                                try { link.setAttribute('href', 'data:text/css,'); } catch (_) {}
                                 if (e.name !== 'AbortError') log("CSS err: " + e.message, "warn");
                             }
                         }
@@ -22929,34 +24106,25 @@ _VIEWER_DL_JS +
                     })();
 
                     const _inlineCssPhase = Promise.all(inlineStyles.map(async styleEl => {
-                        const css = styleEl.textContent;
-                        if (!css || !css.includes('url(')) return;
+                        let css = styleEl.textContent;
+                        if (!css || (!css.includes('url(') && !/@import/i.test(css))) return;
                         try {
-                            const seen = new Set();
-                            let result = css;
-                            const urlMatches = [...css.matchAll(/url\(\s*(['"]?)([^'")\s]+)\1\s*\)/gi)];
-                            await Promise.all(urlMatches.map(async m => {
-                                if (/^(data:|blob:|#)/i.test(m[2]) || seen.has(m[0])) return;
-                                seen.add(m[0]);
-                                try {
-                                    const absUrl = new URL(m[2], url).href;
-                                    const ext = absUrl.split('?')[0].split('.').pop().toLowerCase();
-                                    const isFont = /woff2?|ttf|otf|eot/.test(ext);
-                                    if (isFont) {
-                                        const r = await queueFetchWithTimeout(absUrl, { signal: tabCtrl.signal }, PRIORITY.font, 5000);
-                                        if (r.buf && r.buf.byteLength > 0) {
-                                            const fontMime = ext === 'woff2' ? 'font/woff2' : ext === 'woff' ? 'font/woff' : ext === 'ttf' ? 'font/ttf' : ext === 'otf' ? 'font/otf' : 'font/woff2';
-                                            const arr = new Uint8Array(r.buf);
-                                            result = result.split(m[0]).join(`url("data:${fontMime};base64,${Base64.encode(arr)}")`);
-                                        } else {
-                                            result = result.split(m[0]).join(`url("${absUrl}")`);
+                            const importMatches = [...css.matchAll(/@import\s+(?:url\()?['"]?([^'")\s;]+)['"]?\)?[^;]*;/gi)];
+                            if (importMatches.length) {
+                                const importedStyles = await Promise.all(importMatches.map(async im => {
+                                    try {
+                                        const importUrl = new URL(im[1], url).href;
+                                        const importR = await queueFetchWithTimeout(importUrl, { signal: tabCtrl.signal }, PRIORITY.css, 8000);
+                                        if (importR.status < 400 && !/html/i.test(importR.mime || '') && importR.buf.byteLength > 0) {
+                                            const importCss = await rewriteCssUrls(new TextDecoder().decode(importR.buf), importUrl);
+                                            return [im[0], importCss];
                                         }
-                                    } else {
-                                        result = result.split(m[0]).join(`url("${absUrl}")`);
-                                    }
-                                } catch { }
-                            }));
-                            styleEl.textContent = result;
+                                    } catch { }
+                                    return [im[0], ''];
+                                }));
+                                for (const [m0, rep] of importedStyles) css = css.replace(m0, rep);
+                            }
+                            styleEl.textContent = await rewriteCssUrls(css, url);
                         } catch { }
                     }));
 
@@ -23042,7 +24210,7 @@ _VIEWER_DL_JS +
                     // a file that both shadows AND reads the global keeps the global read
                     // unrewritten; per-scope resolution is the upgrade if that bites.
                     function rewriteLocationRefs(src) {
-                        if (!src || src.indexOf('location') === -1) return src;
+                        if (!src || (src.indexOf('location') === -1 && src.indexOf('.top') === -1 && src.indexOf('.parent') === -1)) return src;
                         let ast;
                         try {
                             ast = acorn.parse(src, { ecmaVersion: 'latest', allowReturnOutsideFunction: true,
@@ -23065,10 +24233,15 @@ _VIEWER_DL_JS +
                             else if (n.type === 'CatchClause') pat(n.param);
                             else if (n.type === 'ImportDefaultSpecifier' || n.type === 'ImportNamespaceSpecifier' || n.type === 'ImportSpecifier') mark(n.local);
                         });
-                        if (declared) return src;
                         const edits = [];
                         acorn.walk.ancestor(ast, {
                             MemberExpression(n) {
+                                if (!n.computed && n.object.type === 'Identifier' &&
+                                    (n.object.name === 'window' || n.object.name === 'self' || n.object.name === 'globalThis') &&
+                                    n.property.type === 'Identifier' && (n.property.name === 'top' || n.property.name === 'parent')) {
+                                    edits.push({ start: n.property.start, end: n.property.end, text: n.property.name === 'top' ? '__gustTopWin' : '__gustParentWin' });
+                                    return;
+                                }
                                 const dot = !n.computed && n.property.type === 'Identifier' && n.property.name === 'location';
                                 const br = n.computed && n.property.type === 'Literal' && n.property.value === 'location';   // obj["location"] — minified/obfuscated form the dot-case missed
                                 if ((!dot && !br) || n.object.type === 'Super') return;
@@ -23077,7 +24250,8 @@ _VIEWER_DL_JS +
                                 // boundary caught ours and unmounted the SERP. __gustSafe substitutes
                                 // a shim for receivers whose named-property access throws.
                                 const seq = n.object.type === 'SequenceExpression';   // (a,b).location — extra parens keep it one argument
-                                edits.push({ start: n.object.start, end: n.object.start, text: seq ? '__gustSafe((' : '__gustSafe(' });
+                                const pad = n.object.start > 0 && /[$_a-zA-Z0-9]/.test(src[n.object.start - 1]) ? ' ' : '';
+                                edits.push({ start: n.object.start, end: n.object.start, text: pad + (seq ? '__gustSafe((' : '__gustSafe(') });
                                 // An optional link below this access (a?.b.location) short-circuits
                                 // the original to undefined; __gustSafe(undefined).__gustLoc$ would
                                 // throw TypeError, so make our access optional too.
@@ -23092,7 +24266,7 @@ _VIEWER_DL_JS +
                                 }
                             },
                             Identifier(n, _st, anc) {
-                                if (n.name !== 'location') return;
+                                if (declared || n.name !== 'location') return;
                                 const p = anc[anc.length - 2];
                                 if (!p) return;
                                 if (p.type === 'MemberExpression' && !p.computed && p.property === n) return;   // .location, handled above
@@ -23101,7 +24275,7 @@ _VIEWER_DL_JS +
                                 edits.push({ start: n.start, end: n.end, text: '__gustLoc' });
                             },
                             VariablePattern(n, _st, anc) {   // acorn-walk routes assignment targets here, not Identifier
-                                if (n.name !== 'location') return;
+                                if (declared || n.name !== 'location') return;
                                 const p = anc[anc.length - 2];
                                 if (p && p.type === 'AssignmentExpression' && p.left === n)   // `location = x`
                                     edits.push({ start: n.start, end: n.end, text: '__gustLoc' });
@@ -23395,14 +24569,14 @@ _VIEWER_DL_JS +
                         try {
                             await proxyEsmModule(jsUrl);
                             if (activeTabId !== initiatorTabId) return;
-                            if (_esmBlobCache.get(jsUrl) !== 'src') { scr.setAttribute('src', jsUrl); return; }
+                            if (_esmBlobCache.get(jsUrl) !== 'src') { scr.removeAttribute('src'); return; }
                             scr.removeAttribute('src');
                             scr.removeAttribute('integrity');
                             scr.removeAttribute('crossorigin');
                             scr.setAttribute('data-gust-esm-entry', '1');
                             scr.textContent = 'import ' + JSON.stringify(jsUrl) + ';';
                         } catch (e) {
-                            try { scr.setAttribute('src', jsUrl); } catch (_) {}
+                            try { scr.removeAttribute('src'); } catch (_) {}
                         }
                     });
                     await _inlineModPhase;
@@ -23492,10 +24666,10 @@ _VIEWER_DL_JS +
                                 scr.removeAttribute('integrity');   // SRI hash won't match a data: URL; bytes already came via our proxy
                                 scr.setAttribute('src', dataUrl);
                             } else {
-                                scr.setAttribute('src', jsUrl);   // empty → external fallback
+                                scr.removeAttribute('src');   // never fall back to unproxied direct load
                             }
                         } catch (e) {
-                            try { scr.setAttribute('src', jsUrl); } catch (_) {}   // failed/timeout → external
+                            try { scr.removeAttribute('src'); } catch (_) {}
                         }
                     }));
 
@@ -23661,7 +24835,7 @@ _VIEWER_DL_JS +
                     const _triggerMatches = (_isDns && _fbDns) || (_isTimeout && _fbTimeout) || (_is5xx && _fb5xx)
                         || (!_isDns && !_isTimeout && !_is5xx); // generic errors always eligible
 
-                    const _mainRetries = (() => { try { return parseInt(ls.getItem('gust:main:retries'), 10) || 3; } catch { return 3; } })();
+                    const _mainRetries = e?.isRelayBlock ? 0 : (() => { try { return parseInt(ls.getItem('gust:main:retries'), 10) || 3; } catch { return 3; } })();
                     const _primaryHost = WISP.replace(/^wss?:\/\//, '').split('/')[0];
 
                     if (!_isRetry && _triggerMatches && !tabAbortControllers.get(initiatorTabId)?.signal?.aborted) {
@@ -23696,7 +24870,7 @@ _VIEWER_DL_JS +
                         const _navHost = (() => { try { return new URL(url).hostname; } catch { return ''; } })();
                         const _poolOn = poolModeOn();
                         markWispFailed(WISP, _navHost);
-                        let _candidates = _poolOn ? rankPoolCandidates(_navHost, WISP).slice(0, 4) : [];
+                        let _candidates = (_poolOn || e?.isRelayBlock) ? rankPoolCandidates(_navHost, WISP).slice(0, 4) : [];
                         if (_fbEnabled && _fbWisp && !_candidates.includes(_fbWisp)) _candidates.push(_fbWisp);
 
                         if (_candidates.length) {
@@ -23724,6 +24898,8 @@ _VIEWER_DL_JS +
                                         if (tabAbortControllers.get(initiatorTabId)?.signal?.aborted) break;
                                         await go(url, false, method, body, true);
                                         _candSuccess = true;
+                                        WISP = _cand;
+                                        _navWispGeneration++;
                                         persistWorkingWisp(_cand);
                                         log(`<i class="fas fa-circle-check" style="color:var(--ok)"></i>Loaded: ${url} <span style="color:var(--tx3);font-size:11px;font-family:var(--mono)">via ${_candHost} (retry ${_ri + 1}/${_fbRetries})</span>`, 'ok');
                                         break;
@@ -25080,6 +26256,7 @@ _VIEWER_DL_JS +
                         await libcurl.load_wasm();
                         _gustNewCurl(WISP, MAX_CONCURRENT);
                         persistWorkingWisp(WISP);
+                        loadShellAssetsViaWisp();
                         log(`<i class="fas fa-circle-check" style="color:var(--ok)"></i><span style="color:var(--ok)">libcurl initialized successfully</span>`, "ok");
                         log(`Ready! (${MAX_CONCURRENT} connections, 1h cache) <span style="color:var(--tx3);font-size:11px;font-family:var(--mono)">via ${WISP.replace(/^wss?:\/\//, '').split('/')[0]}</span>`, "ok");
                     } catch (e) {
@@ -25103,11 +26280,11 @@ _VIEWER_DL_JS +
                             const bench = benchmarkWispPool(setBootBenchmarkProgress).then(() => { try { rememberFastestRelay(); } catch (e) {} });
                             // live progress even when setup started the benchmark first
                             const tick = setInterval(() => {
-                                const pool = getWispPool();
+                                const pool = getBenchmarkTargetPool();
                                 setBootBenchmarkProgress(pool.filter(u => wispHealth[u]).length, pool.length);
                             }, 200);
                             const firstRound = new Promise(r => {
-                                const check = () => getWispPool().every(u => _wispProbedNow.has(u)) ? r() : setTimeout(check, 25);
+                                const check = () => getBenchmarkTargetPool().every(u => _wispProbedNow.has(u)) ? r() : setTimeout(check, 25);
                                 check();
                             });
                             await Promise.race([bench, firstRound, new Promise(r => setTimeout(r, 25000))]);
@@ -25394,14 +26571,33 @@ _VIEWER_DL_JS +
                 extStoreLoad(query);
             }
 
+            let _wispPoolVisibleLimit = 80;
             function renderWispPoolList() {
                 const list = $("settingsPoolList");
                 if (!list) return;
                 const pool = getWispPool();
-                const ranked = [...pool].sort((a, b) => (wispHealth[a]?.latency ?? 1e9) - (wispHealth[b]?.latency ?? 1e9));
-                list.innerHTML = ranked.map(url => {
+                const q = ($("settingsPoolSearch")?.value || '').trim().toLowerCase();
+                const filtered = q ? pool.filter(u => {
+                    const m = wispMeta.get(u);
+                    return u.toLowerCase().includes(q) || (m && m.proto && m.proto.toLowerCase().includes(q));
+                }) : pool;
+                const ranked = [...filtered].sort((a, b) => {
+                    if (a === WISP) return -1;
+                    if (b === WISP) return 1;
+                    const la = wispHealth[a]?.latency;
+                    const lb = wispHealth[b]?.latency;
+                    if (la != null && lb != null) return la - lb;
+                    if (la != null) return -1;
+                    if (lb != null) return 1;
+                    return (wispMeta.get(b)?.dl || 0) - (wispMeta.get(a)?.dl || 0);
+                });
+                const slice = ranked.slice(0, _wispPoolVisibleLimit);
+                const escHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                let html = slice.map(url => {
                     const h = wispHealth[url];
-                    const host = url.replace(/^wss?:\/\//, '').split('/')[0];
+                    const m = wispMeta.get(url);
+                    const isActive = url === WISP;
+                    const disp = url.replace(/^wss?:\/\//, '');
                     let dotColor = 'var(--tx3)', label = 'not tested';
                     if (h) {
                         const suffix = h.samples > 1 ? ` avg×${h.samples}` : '';
@@ -25409,18 +26605,42 @@ _VIEWER_DL_JS +
                         else if (h.latency < 300) { dotColor = 'var(--ok)'; label = Math.round(h.latency) + 'ms' + suffix; }
                         else if (h.latency < 800) { dotColor = 'var(--warn)'; label = Math.round(h.latency) + 'ms' + suffix; }
                         else { dotColor = 'var(--warn)'; label = Math.round(h.latency) + 'ms (slow)' + suffix; }
+                    } else if (m && m.dl > 0) {
+                        dotColor = 'var(--ac)';
+                        label = m.dl >= 1 ? m.dl.toFixed(1) + ' MB/s' : Math.round(m.dl * 1000) + ' KB/s';
                     }
-                    return `<div style="display:flex;align-items:center;gap:8px;font-size:12px;font-family:var(--mono);color:var(--tx2);padding:4px 6px;border-radius:4px;background:rgba(255,255,255,0.03);">
+                    const dlBadge = (h && m && m.dl > 0) ? `<span style="color:var(--ok);font-size:11px;">${m.dl.toFixed(1)} MB/s</span>` : '';
+                    const protoBadge = (m && m.proto) ? `<span style="font-size:10px;padding:1px 5px;border-radius:3px;background:rgba(255,255,255,0.07);color:var(--tx2);">${escHtml(m.proto)}</span>` : '';
+                    const borderStyle = isActive ? 'border:1px solid var(--ac);background:rgba(157,229,255,0.08);' : 'background:rgba(255,255,255,0.03);';
+                    return `<div class="gust-pool-row" data-wisp-url="${escHtml(url)}" title="Click to use ${escHtml(url)}" style="display:flex;align-items:center;gap:8px;font-size:12px;font-family:var(--mono);color:var(--tx2);padding:5px 8px;border-radius:5px;cursor:pointer;${borderStyle}">
                         <span style="width:8px;height:8px;border-radius:50%;background:${dotColor};flex-shrink:0;"></span>
-                        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${host}</span>
-                        <span style="color:var(--tx3);">${label}</span>
+                        <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(disp)}</span>
+                        ${protoBadge}${dlBadge}
+                        <span style="color:var(--tx3);flex-shrink:0;">${label}</span>
                     </div>`;
                 }).join('');
+                if (ranked.length > slice.length) {
+                    html += `<button id="settingsPoolShowMore" class="settings-btn-icon" style="width:100%;height:30px;font-size:12px;margin-top:4px;">Show more (${slice.length.toLocaleString()} of ${ranked.length.toLocaleString()})</button>`;
+                }
+                list.innerHTML = html || '<div class="settings-hint" style="margin:4px 0;">No matching WISP servers.</div>';
+                const moreBtn = $("settingsPoolShowMore");
+                if (moreBtn) {
+                    moreBtn.onclick = () => { _wispPoolVisibleLimit += 100; renderWispPoolList(); };
+                }
                 const statusEl = $("settingsPoolBenchmarkStatus");
                 if (statusEl) {
                     const tested = pool.filter(u => wispHealth[u]).length;
-                    statusEl.textContent = tested ? `${tested}/${pool.length} servers benchmarked` : "Not benchmarked yet";
+                    const impCount = wispImportedUrls.length;
+                    let totalDl = 0;
+                    if (impCount) { for (const u of wispImportedUrls) totalDl += (wispMeta.get(u)?.dl || 0); }
+                    const dlPart = totalDl > 0 ? ` · ${Math.round(totalDl).toLocaleString()} MB/s down` : '';
+                    const impPart = impCount ? `${impCount.toLocaleString()} imported${dlPart} · ` : '';
+                    statusEl.textContent = impPart + (tested ? `${tested}/${pool.length.toLocaleString()} benchmarked` : `${pool.length.toLocaleString()} servers`);
                 }
+                const clearBtn = $("settingsWispClearImportBtn");
+                const fastestBtn = $("settingsWispUseFastestBtn");
+                if (clearBtn) clearBtn.style.display = wispImportedUrls.length ? '' : 'none';
+                if (fastestBtn) fastestBtn.style.display = wispImportedUrls.length ? '' : 'none';
             }
 
             function settingsPopulate() {
@@ -25490,9 +26710,11 @@ _VIEWER_DL_JS +
                     _navWispGeneration++;
                     _navWispBase = null;
                     WISP = val;
+                    try { ls.setItem('gust:wisp:poolmode:v1', '0'); } catch {}
                     try {
                         await libcurl.load_wasm();
                         _gustNewCurl(val, MAX_CONCURRENT);
+                        loadShellAssetsViaWisp();
                         log(`WISP switched to <span style="color:var(--tx3);font-size:11px;font-family:var(--mono)">${val.replace(/^wss?:\/\//, '').split('/')[0]}</span>`, 'ok');
                     } catch (e) {
                         log('WISP reconnect failed: ' + e.message, 'err');
@@ -25531,6 +26753,116 @@ _VIEWER_DL_JS +
                     };
                 }
 
+                // ── WISP list file upload (CSV, JSON, MD, TXT) ──────────
+                const wispFileInput = $("settingsWispFileInput");
+                const wispUploadBtn = $("settingsWispUploadBtn");
+                const wispUploadDrop = $("settingsWispUploadDrop");
+                const wispSkipDown = $("settingsWispSkipDown");
+                const wispImportStatus = $("settingsWispImportStatus");
+                const wispClearImportBtn = $("settingsWispClearImportBtn");
+                const wispUseFastestBtn = $("settingsWispUseFastestBtn");
+                const poolSearchInput = $("settingsPoolSearch");
+                const poolListEl = $("settingsPoolList");
+
+                async function handleWispListUpload(file) {
+                    if (!file) return;
+                    if (wispImportStatus) {
+                        wispImportStatus.style.color = 'var(--tx2)';
+                        wispImportStatus.textContent = `Parsing ${file.name}…`;
+                    }
+                    try {
+                        const text = await file.text();
+                        const skipDown = wispSkipDown ? !!wispSkipDown.checked : true;
+                        const res = parseWispListFile(text, file.name, skipDown);
+                        if (!res.entries.length) {
+                            showStatusMsg(wispImportStatus, `No valid ws:// or wss:// URLs found in ${file.name}`, 'err');
+                            return;
+                        }
+                        const saved = saveImportedWisps(res.entries);
+                        _wispPoolVisibleLimit = 80;
+                        renderWispPoolList();
+                        if (typeof renderGXWispList === 'function') renderGXWispList();
+                        const dlStr = res.totalDownloadMbps > 0 ? ` · ${Math.round(res.totalDownloadMbps).toLocaleString()} MB/s total down` : '';
+                        const skippedStr = res.downSkipped ? ` (${res.downSkipped.toLocaleString()} DOWN skipped)` : '';
+                        const persistNote = saved.persisted < res.entries.length ? ` · ${saved.persisted.toLocaleString()} saved to storage` : '';
+                        showStatusMsg(
+                            wispImportStatus,
+                            `Imported ${res.entries.length.toLocaleString()} ${res.format.toUpperCase()} URLs${skippedStr}${dlStr}${persistNote}`,
+                            'ok'
+                        );
+                        log(`Imported ${res.entries.length.toLocaleString()} WISP servers from ${file.name} (${res.format.toUpperCase()})${dlStr}`, 'ok');
+                    } catch (e) {
+                        showStatusMsg(wispImportStatus, 'Failed to parse file: ' + (e.message || e), 'err');
+                    }
+                }
+
+                if (wispUploadBtn && wispFileInput) {
+                    wispUploadBtn.onclick = () => { wispFileInput.value = ''; wispFileInput.click(); };
+                    wispFileInput.onchange = () => {
+                        const f = wispFileInput.files && wispFileInput.files[0];
+                        if (f) handleWispListUpload(f);
+                    };
+                }
+                if (wispUploadDrop) {
+                    wispUploadDrop.addEventListener('dragover', e => {
+                        e.preventDefault();
+                        wispUploadDrop.style.borderColor = 'var(--ac)';
+                        wispUploadDrop.style.background = 'rgba(157,229,255,0.06)';
+                    });
+                    wispUploadDrop.addEventListener('dragleave', () => {
+                        wispUploadDrop.style.borderColor = '';
+                        wispUploadDrop.style.background = 'rgba(255,255,255,0.02)';
+                    });
+                    wispUploadDrop.addEventListener('drop', e => {
+                        e.preventDefault();
+                        wispUploadDrop.style.borderColor = '';
+                        wispUploadDrop.style.background = 'rgba(255,255,255,0.02)';
+                        const f = e.dataTransfer?.files && e.dataTransfer.files[0];
+                        if (f) handleWispListUpload(f);
+                    });
+                }
+                if (wispClearImportBtn) {
+                    wispClearImportBtn.onclick = () => {
+                        saveImportedWisps([]);
+                        _wispPoolVisibleLimit = 80;
+                        renderWispPoolList();
+                        if (typeof renderGXWispList === 'function') renderGXWispList();
+                        showStatusMsg(wispImportStatus, 'Cleared imported WISP list', 'ok');
+                    };
+                }
+                if (wispUseFastestBtn) {
+                    wispUseFastestBtn.onclick = async () => {
+                        const best = wispImportedUrls[0];
+                        if (!best) return;
+                        if (wispInput) wispInput.value = best;
+                        try { ls.setItem('gust:wisp:v1', best); } catch (_) {}
+                        showStatusMsg(wispStatus, 'Switching to fastest imported server…', 'ok');
+                        await applyWispUrl(best);
+                        renderWispPoolList();
+                        showStatusMsg(wispStatus, 'Connected to ' + best.replace(/^wss?:\/\//, ''), 'ok');
+                    };
+                }
+                if (poolSearchInput) {
+                    poolSearchInput.addEventListener('input', () => {
+                        _wispPoolVisibleLimit = 80;
+                        renderWispPoolList();
+                    });
+                }
+                if (poolListEl) {
+                    poolListEl.addEventListener('click', async e => {
+                        const row = e.target && e.target.closest ? e.target.closest('.gust-pool-row') : null;
+                        if (!row) return;
+                        const url = row.getAttribute('data-wisp-url');
+                        if (!url) return;
+                        if (wispInput) wispInput.value = url;
+                        try { ls.setItem('gust:wisp:v1', url); } catch (_) {}
+                        showStatusMsg(wispStatus, 'Switching WISP…', 'ok');
+                        await applyWispUrl(url);
+                        renderWispPoolList();
+                        showStatusMsg(wispStatus, 'Saved & connected!', 'ok');
+                    });
+                }
+
                 // ── WISP pool status / benchmark ────────────────────────
                 const poolBenchmarkBtn = $("settingsPoolBenchmarkBtn");
                 const poolBenchmarkStatus = $("settingsPoolBenchmarkStatus");
@@ -25538,10 +26870,10 @@ _VIEWER_DL_JS +
                     poolBenchmarkBtn.onclick = async () => {
                         if (wispBenchmarking) return;
                         poolBenchmarkBtn.disabled = true;
-                        if (poolBenchmarkStatus) poolBenchmarkStatus.textContent = "Benchmarking…";
+                        if (poolBenchmarkStatus) poolBenchmarkStatus.textContent = "Benchmarking top servers…";
                         await benchmarkWispPool();
                         poolBenchmarkBtn.disabled = false;
-                        if (poolBenchmarkStatus) poolBenchmarkStatus.textContent = "Last run: just now";
+                        renderWispPoolList();
                     };
                 }
 
@@ -25998,7 +27330,7 @@ _VIEWER_DL_JS +
                         const nowOn = spellSwitch.classList.toggle("on");
                         try { ls.setItem(spellKey, nowOn ? 'true' : 'false'); } catch (_) { }
                         document.querySelectorAll('input[type=text], textarea').forEach(el => el.spellcheck = nowOn);
-                        try { frame.contentWindow?.postMessage({ type: 'gust:spellcheck', enabled: nowOn }, '*'); } catch (_) { }
+                        try { _sendToFrame(frame.contentWindow, { type: 'gust:spellcheck', enabled: nowOn }, '*'); } catch (_) { }
                     };
                 }
 
@@ -27585,20 +28917,29 @@ _VIEWER_DL_JS +
                 function _loadTesseract() {
                     if (window.Tesseract?.createWorker) return Promise.resolve(window.Tesseract);
                     if (_tesseractLoad) return _tesseractLoad;
-                    _tesseractLoad = new Promise((resolve, reject) => {
-                        const script = document.createElement('script');
-                        script.src = _TESSERACT_SCRIPT;
-                        script.async = true;
-                        script.referrerPolicy = 'no-referrer';
-                        script.onload = () => window.Tesseract?.createWorker
-                            ? resolve(window.Tesseract)
-                            : reject(new Error('The OCR library loaded but did not initialize.'));
-                        script.onerror = () => {
-                            script.remove();
-                            reject(new Error('Could not load the OCR library. Check your connection and try again.'));
-                        };
-                        document.head.appendChild(script);
-                    }).catch(error => {
+                    _tesseractLoad = (async () => {
+                        if (typeof queueFetch !== 'function') throw new Error('WISP proxy is not ready for OCR library load.');
+                        const r = await queueFetch(_TESSERACT_SCRIPT, { internal: true }, PRIORITY.script || 2);
+                        if (!r || !r.buf || !r.buf.byteLength) throw new Error('Could not fetch OCR library through WISP.');
+                        const blobUrl = URL.createObjectURL(new Blob([r.buf], { type: 'text/javascript' }));
+                        return await new Promise((resolve, reject) => {
+                            const script = document.createElement('script');
+                            script.src = blobUrl;
+                            script.async = true;
+                            script.onload = () => {
+                                URL.revokeObjectURL(blobUrl);
+                                window.Tesseract?.createWorker
+                                    ? resolve(window.Tesseract)
+                                    : reject(new Error('The OCR library loaded but did not initialize.'));
+                            };
+                            script.onerror = () => {
+                                URL.revokeObjectURL(blobUrl);
+                                script.remove();
+                                reject(new Error('Could not load the OCR library. Check your WISP connection and try again.'));
+                            };
+                            document.head.appendChild(script);
+                        });
+                    })().catch(error => {
                         _tesseractLoad = null;
                         throw error;
                     });
@@ -28173,7 +29514,10 @@ _VIEWER_DL_JS +
                             let res;
                             try {
                                 _requestStarted = true;
-                                res = await (_routeViaWisp ? curl.fetch(POLLINATIONS, requestOptions) : fetch(POLLINATIONS, requestOptions));
+                                if (typeof curl === 'undefined' || curl === null) {
+                                    throw new Error('libcurl not ready — WISP connection required (direct requests are disabled)');
+                                }
+                                res = await curl.fetch(POLLINATIONS, requestOptions);
                             } finally {
                                 clearTimeout(to);
                             }
@@ -32123,7 +33467,7 @@ _VIEWER_DL_JS +
                     closeTabs(ids) { ids.forEach(i => { try { closeTabAnimated(i); } catch (e) { } }); },
                     openExtTab(id, path) { API.openPage(id, path); },
                     notify(title, msg) { try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body: msg }); } catch (e) { } log('<i class="fas fa-puzzle-piece" style="color:#a78bfa"></i> ' + title + ': ' + msg, 'ok'); },
-                    tabMessage(tid, extId, msg) { try { const w = (tid === activeTabId) ? frame.contentWindow : null; if (w) w.postMessage({ t: 'ext:tabMsg', extId, msg }, '*'); return true; } catch (e) { return false; } },
+                    tabMessage(tid, extId, msg) { try { const w = (tid === activeTabId) ? frame.contentWindow : null; if (w) _sendToFrame(w, { t: 'ext:tabMsg', extId, msg }, '*'); return true; } catch (e) { return false; } },
                     // Content realm is opaque/cross-origin — can't reach into it. ponytail:
                     // background→page code injection is a no-op; upgrade needs a same-origin proxy.
                     execInTab() { }, execCode() { }, insertCSS() { }, openPopup(id) { API.togglePopup(id); }
@@ -32608,7 +33952,7 @@ _VIEWER_DL_JS +
                 // button label can settle.
                 let storeBusy = false;
                 async function installFromStore(idOrUrl, replyTo) {
-                    if (storeBusy) { try { if (replyTo) replyTo.postMessage({ t: 'extinstalled', ok: false }, '*'); } catch (e) {} return; }
+                    if (storeBusy) { try { if (replyTo) _sendToFrame(replyTo, { t: 'extinstalled', ok: false }, '*'); } catch (e) {} return; }
                     storeBusy = true;
                     let ok = false;
                     try {
@@ -32621,7 +33965,7 @@ _VIEWER_DL_JS +
                         alert('Could not install from Web Store: ' + (e && e.message || e) + '\n\nSome items are themes/apps (not extensions) or region-locked. You can also download the .crx and use "Load extension".');
                     } finally {
                         storeBusy = false;
-                        try { if (replyTo) replyTo.postMessage({ t: 'extinstalled', ok }, '*'); } catch (e) {}
+                        try { if (replyTo) _sendToFrame(replyTo, { t: 'extinstalled', ok }, '*'); } catch (e) {}
                     }
                 }
                 GustExt._installUI = installFromStore;
@@ -32670,20 +34014,7 @@ _VIEWER_DL_JS +
                 let _updateInProgress = false;
 
                 async function fetchUpdateResource(url, asJson = false) {
-                    // 1. Try direct fetch first (works on file:// and unblocked networks)
-                    const ctrl = new AbortController();
-                    const timer = setTimeout(() => ctrl.abort(), 9000);
-                    try {
-                        const resp = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
-                        if (resp.ok) {
-                            return asJson ? await resp.json() : await resp.text();
-                        }
-                    } catch (e) {
-                    } finally {
-                        clearTimeout(timer);
-                    }
-
-                    // 2. Fallback to GUST's WISP/libcurl tunnel if available
+                    // Always route update checks and downloads strictly through GUST's WISP tunnel
                     if (typeof curl !== 'undefined' && curl !== null && typeof queueFetch === 'function') {
                         const res = await queueFetch(url, {
                             internal: true,
@@ -32694,7 +34025,7 @@ _VIEWER_DL_JS +
                             return asJson ? JSON.parse(text) : text;
                         }
                     }
-                    throw new Error('Could not reach GitHub');
+                    throw new Error('Could not reach GitHub via WISP');
                 }
 
                 function extractPatcherData() {
