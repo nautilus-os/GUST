@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Discord Anywhere</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  :root{
+    --rail:#1e1f22; --side:#2b2d31; --main:#313338; --input:#383a40; --card:#111214;
+    --text:#dbdee1; --muted:#949ba4; --bright:#f2f3f5; --accent:#5865f2; --link:#00a8fc;
+    --hover:#35373c; --sel:#404249; --green:#23a55a; --yellow:#f0b232; --red:#f23f42; --grey:#80848e;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{font-family:"gg sans","Helvetica Neue",Helvetica,Arial,sans-serif;
+    background:var(--main); color:var(--text); overflow:hidden; -webkit-font-smoothing:antialiased; font-size:16px}
+  #app{display:flex; height:100vh}
+  button{font-family:inherit}
+
+  /* server rail */
+  #rail{width:72px; background:var(--rail); display:flex; flex-direction:column; align-items:center;
+    padding:12px 0; gap:8px; overflow-y:auto; flex-shrink:0}
+  #rail::-webkit-scrollbar{width:0}
+  .guild{width:48px; height:48px; border-radius:24px; background:var(--side); display:flex;
+    align-items:center; justify-content:center; cursor:pointer; color:var(--text); font-size:15px;
+    font-weight:600; overflow:hidden; transition:border-radius .15s,background .15s; flex-shrink:0;
+    user-select:none; position:relative}
+  .guild img{width:100%; height:100%; object-fit:cover}
+  .guild:hover,.guild.active{border-radius:16px; background:var(--accent); color:#fff}
+  .guild .pill{position:absolute; left:-12px; width:4px; background:#fff; border-radius:0 4px 4px 0;
+    height:8px; transition:height .15s}
+  .guild:hover .pill{height:20px}
+  .guild.active .pill{height:40px}
+  .guild .badge{position:absolute; bottom:-2px; right:-2px; background:var(--red); color:#fff;
+    border-radius:10px; min-width:18px; height:18px; font-size:11px; font-weight:700; display:flex;
+    align-items:center; justify-content:center; border:3px solid var(--rail); padding:0 4px}
+  .rail-sep{width:32px; height:2px; background:#35363c; border-radius:1px; flex-shrink:0}
+
+  /* channel sidebar */
+  #side{width:240px; background:var(--side); display:flex; flex-direction:column; flex-shrink:0}
+  #side-head{height:48px; padding:0 16px; display:flex; align-items:center; justify-content:space-between;
+    font-weight:600; color:var(--bright); box-shadow:0 1px 0 rgba(0,0,0,.2); font-size:15px; flex-shrink:0; cursor:pointer}
+  #side-head:hover{background:var(--hover)}
+  #channels{flex:1; overflow-y:auto; padding:8px 8px 0}
+  .cat{color:var(--grey); font-size:12px; font-weight:600; text-transform:uppercase; padding:16px 8px 4px;
+    letter-spacing:.02em; cursor:pointer; user-select:none}
+  .chan{display:flex; align-items:center; gap:6px; padding:6px 8px; border-radius:4px; color:var(--muted);
+    cursor:pointer; font-size:15px; margin-bottom:2px; user-select:none; position:relative}
+  .chan:hover{background:var(--hover); color:var(--text)}
+  .chan.active{background:var(--sel); color:var(--bright)}
+  .chan.unread{color:var(--bright); font-weight:500}
+  .chan.unread::before{content:""; position:absolute; left:-8px; width:4px; height:8px; background:#fff; border-radius:0 4px 4px 0}
+  .chan .ico{font-size:20px; color:var(--grey); line-height:1; width:20px; text-align:center; flex-shrink:0}
+  .chan .av{width:24px;height:24px;border-radius:50%;background:var(--rail);flex-shrink:0;object-fit:cover}
+  .chan span.nm{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1}
+  .chan .mb{background:var(--red); color:#fff; border-radius:8px; font-size:11px; font-weight:700;
+    min-width:16px; height:16px; display:flex; align-items:center; justify-content:center; padding:0 4px}
+  .dot{width:10px;height:10px;border-radius:50%;position:absolute;bottom:-1px;right:-1px;border:2px solid var(--side)}
+  .dot.online{background:var(--green)} .dot.idle{background:var(--yellow)}
+  .dot.dnd{background:var(--red)} .dot.offline{background:var(--grey)}
+  .avwrap{position:relative; flex-shrink:0}
+
+  /* user footer */
+  #me{height:52px; background:#232428; padding:0 8px; display:flex; align-items:center; gap:8px; flex-shrink:0}
+  #me .av{width:32px;height:32px;border-radius:50%;object-fit:cover;background:var(--accent)}
+  #me .info{flex:1; min-width:0}
+  #me .nm{color:var(--bright); font-size:14px; font-weight:600; overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #me .st{color:var(--muted); font-size:12px; cursor:pointer}
+  #me .st:hover{text-decoration:underline}
+
+  /* main */
+  #main{flex:1; display:flex; flex-direction:column; min-width:0}
+  #main-head{height:48px; padding:0 16px; display:flex; align-items:center; gap:12px;
+    box-shadow:0 1px 0 rgba(0,0,0,.2); flex-shrink:0}
+  #main-head .title{color:var(--bright); font-weight:600; display:flex; align-items:center; gap:6px}
+  #main-head .topic{color:var(--muted); font-size:14px; border-left:1px solid #3f4147; padding-left:12px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1}
+  #main-head .acts{display:flex; gap:16px; margin-left:auto}
+  .iconbtn{background:none; border:0; color:var(--muted); cursor:pointer; font-size:20px; line-height:1; padding:2px}
+  .iconbtn:hover{color:var(--bright)}
+  .iconbtn.on{color:var(--bright)}
+  #midwrap{flex:1; display:flex; min-height:0}
+  #center{flex:1; display:flex; flex-direction:column; min-width:0}
+  #msgs{flex:1; overflow-y:auto; padding:16px 16px 8px; display:flex; flex-direction:column}
+  .daysep{display:flex; align-items:center; gap:8px; color:var(--grey); font-size:12px; font-weight:600; margin:16px 0 8px}
+  .daysep::before,.daysep::after{content:""; flex:1; height:1px; background:#3f4147}
+  .msg{display:flex; gap:16px; padding:2px 8px; position:relative}
+  .msg:hover{background:#2e3035}
+  .msg.grouped{margin-top:0; padding-top:1px}
+  .msg.first{margin-top:16px}
+  .msg .gutter{width:40px; flex-shrink:0; text-align:right}
+  .msg .av{width:40px; height:40px; border-radius:50%; object-fit:cover; background:var(--accent); cursor:pointer}
+  .msg.grouped .ts-mini{display:none; font-size:11px; color:var(--grey); line-height:1.375; padding-top:3px}
+  .msg.grouped:hover .ts-mini{display:block}
+  .msg .body{min-width:0; flex:1}
+  .msg .head{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap}
+  .msg .name{color:var(--bright); font-weight:500; cursor:pointer}
+  .msg .rtag{background:var(--accent); color:#fff; font-size:10px; padding:1px 4px; border-radius:3px; font-weight:600; text-transform:uppercase}
+  .msg .time{color:var(--muted); font-size:12px}
+  .msg .content{color:var(--text); line-height:1.375; white-space:pre-wrap; word-wrap:break-word; overflow-wrap:anywhere}
+  .msg .content a{color:var(--link); text-decoration:none} .msg .content a:hover{text-decoration:underline}
+  .msg .edited{color:var(--grey); font-size:10px; margin-left:4px}
+  .reply-ctx{display:flex; align-items:center; gap:6px; color:var(--muted); font-size:14px; margin-bottom:2px; margin-left:8px}
+  .reply-ctx::before{content:""; width:32px; height:12px; border-left:2px solid #4e5058; border-top:2px solid #4e5058;
+    border-top-left-radius:6px; margin-left:20px; align-self:flex-end; margin-bottom:-4px}
+  .reply-ctx .av{width:16px;height:16px;border-radius:50%}
+  .reply-ctx .nm{color:#a5a7ab;font-weight:500}
+  .actions{position:absolute; top:-16px; right:16px; background:var(--main); border:1px solid #292b2f;
+    border-radius:8px; display:none; gap:2px; padding:2px; box-shadow:0 2px 8px rgba(0,0,0,.3)}
+  .msg:hover .actions{display:flex}
+  .actions button{background:none;border:0;color:var(--muted);cursor:pointer;padding:6px;font-size:16px;border-radius:4px}
+  .actions button:hover{background:var(--hover); color:var(--bright)}
+  .att{margin-top:4px; max-width:520px}
+  .att img,.att video{max-width:100%; max-height:350px; border-radius:8px; cursor:pointer; display:block}
+  .att .file{display:flex; align-items:center; gap:10px; background:#2b2d31; border:1px solid #232428;
+    border-radius:8px; padding:12px; max-width:400px}
+  .att .file a{color:var(--link)}
+  .embed{border-left:4px solid #4e5058; background:#2b2d31; border-radius:4px; padding:8px 12px; margin-top:4px; max-width:520px}
+  .embed .etitle{color:var(--bright); font-weight:600; margin-bottom:2px}
+  .embed .edesc{font-size:14px; color:#d0d3d7}
+  .embed img{max-width:100%; max-height:300px; border-radius:4px; display:block}
+  .reacts{display:flex; gap:4px; flex-wrap:wrap; margin-top:4px}
+  .react{display:flex; align-items:center; gap:4px; background:#2b2d31; border:1px solid transparent; border-radius:8px;
+    padding:2px 6px; font-size:14px; cursor:pointer; color:var(--muted)}
+  .react:hover{border-color:#4e5058}
+  .react.me{background:rgba(88,101,242,.15); border-color:var(--accent); color:#c9cdfb}
+  .react img{width:16px;height:16px}
+  .emoji{width:22px;height:22px;vertical-align:bottom;object-fit:contain}
+  .emoji.jumbo{width:44px;height:44px}
+  .mention{background:rgba(88,101,242,.3); color:#c9cdfb; border-radius:3px; padding:0 2px; font-weight:500}
+  .spoiler{background:#202225; color:transparent; border-radius:4px; cursor:pointer}
+  .spoiler.shown{background:rgba(0,0,0,.1); color:inherit}
+  code.inline{background:#1e1f22; padding:2px 5px; border-radius:4px; font-family:monospace; font-size:13px}
+  pre.block{background:#1e1f22; border:1px solid #232428; border-radius:4px; padding:8px; margin:4px 0;
+    overflow-x:auto; font-family:monospace; font-size:13px; white-space:pre-wrap}
+  blockquote{border-left:4px solid #4e5058; padding-left:12px; margin:2px 0; color:#d0d3d7}
+  .mdh{font-weight:700; color:var(--bright)} .mdh1{font-size:24px} .mdh2{font-size:20px} .mdh3{font-size:16px}
+
+  #typing{height:24px; padding:0 16px; color:var(--muted); font-size:13px; display:flex; align-items:center; gap:6px}
+  #compose{padding:0 16px 24px; flex-shrink:0; position:relative}
+  #center.dragover{outline:2px dashed var(--accent); outline-offset:-6px}
+  .replybar{background:#2b2d31; border-radius:8px 8px 0 0; padding:6px 12px; font-size:13px; color:var(--muted);
+    display:none; justify-content:space-between; align-items:center}
+  .replybar b{color:var(--bright)}
+  .replybar .x{cursor:pointer}
+  .cbox{background:var(--input); border-radius:8px; display:flex; align-items:flex-end; gap:8px; padding:0 12px}
+  .cbox.replying{border-radius:0 0 8px 8px}
+  .cbox button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:22px;padding:11px 0}
+  .cbox button:hover{color:var(--bright)}
+  #input{flex:1; background:none; border:0; color:var(--text); font-size:16px; outline:none; font-family:inherit;
+    padding:11px 0; resize:none; max-height:200px; line-height:1.375}
+  #input::placeholder{color:#6d7178}
+  .files-preview{display:flex; gap:8px; flex-wrap:wrap; padding:8px 12px 0; background:var(--input); border-radius:8px 8px 0 0}
+  .files-preview .fp{background:#2b2d31; border-radius:6px; padding:8px; font-size:12px; position:relative}
+  .files-preview .fp img{max-width:120px; max-height:80px; border-radius:4px; display:block}
+  .files-preview .fp .rm{position:absolute; top:-6px; right:-6px; background:var(--red); color:#fff;
+    border-radius:50%; width:20px; height:20px; cursor:pointer; border:0}
+
+  /* members */
+  #members{width:240px; background:var(--side); overflow-y:auto; flex-shrink:0; padding:16px 8px}
+  #members.hidden{display:none}
+  .mrole{color:var(--grey); font-size:12px; font-weight:600; text-transform:uppercase; padding:16px 8px 4px}
+  .member{display:flex; align-items:center; gap:12px; padding:4px 8px; border-radius:4px; cursor:pointer}
+  .member:hover{background:var(--hover)}
+  .member .av{width:32px;height:32px;border-radius:50%;object-fit:cover;background:var(--accent)}
+  .member .nm{font-size:15px; color:var(--muted); overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .member.on .nm{color:var(--text)}
+
+  /* generic modal */
+  .modal{position:fixed; inset:0; background:rgba(0,0,0,.7); display:flex; align-items:center; justify-content:center; z-index:20}
+  .modal .box{background:var(--main); border-radius:8px; max-width:600px; width:90%; max-height:80vh; overflow-y:auto; padding:20px}
+  .modal h2{color:var(--bright); margin-bottom:12px; display:flex; justify-content:space-between}
+  .modal .x{cursor:pointer; color:var(--muted)}
+  .modal input,.modal select{width:100%; background:var(--input); border:0; border-radius:4px; padding:10px;
+    color:var(--text); margin-bottom:10px; outline:none; font-size:15px}
+  .modal .btn{background:var(--accent); color:#fff; border:0; border-radius:4px; padding:10px 16px; cursor:pointer; font-size:15px}
+  .modal .btn.danger{background:var(--red)}
+  #lightbox{position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; z-index:30; cursor:zoom-out}
+  #lightbox img,#lightbox video{max-width:92%; max-height:92%; border-radius:8px}
+  .profile .banner{height:80px; background:var(--accent); border-radius:8px 8px 0 0; margin:-20px -20px 0}
+  .profile .pav{width:80px;height:80px;border-radius:50%;border:6px solid var(--main);margin-top:-40px;object-fit:cover;background:var(--accent)}
+  .profile .pbio{background:var(--card); border-radius:8px; padding:12px; margin-top:12px; white-space:pre-wrap; font-size:14px}
+  .emojipick{position:absolute; bottom:70px; right:16px; width:340px; height:300px; background:var(--card);
+    border-radius:8px; padding:8px; overflow-y:auto; display:none; z-index:15; box-shadow:0 4px 12px rgba(0,0,0,.4)}
+  .emojipick .eg{display:grid; grid-template-columns:repeat(8,1fr); gap:2px}
+  .emojipick .eg button{background:none;border:0;font-size:22px;cursor:pointer;padding:4px;border-radius:4px}
+  .emojipick .eg button:hover{background:var(--hover)}
+  .emojipick .eg img{width:24px;height:24px}
+  .emojipick input{width:100%; background:var(--input); border:0; border-radius:4px; padding:8px 10px;
+    color:var(--text); outline:none; margin-bottom:6px; font-size:14px; position:sticky; top:0}
+  .emojipick .cat{padding:8px 4px 2px}
+  .searchres .sr{padding:8px; border-radius:4px; margin-bottom:6px; background:var(--card); cursor:pointer}
+  .searchres .sr:hover{background:var(--hover)}
+  .searchres .sr .h{font-size:13px; color:var(--muted); margin-bottom:2px}
+
+  .empty{margin:auto; color:var(--muted); text-align:center; padding:40px}
+  .toast{position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--card); color:var(--text);
+    padding:10px 18px; border-radius:8px; z-index:40; box-shadow:0 4px 12px rgba(0,0,0,.4); font-size:14px}
+
+  /* gate */
+  #gate{position:fixed; inset:0; background:#1e1f22; display:flex; align-items:center; justify-content:center; z-index:50; padding:20px}
+  #gate .card{background:var(--main); border-radius:8px; padding:32px; max-width:520px; width:100%}
+  #gate h1{color:var(--bright); font-size:22px; margin-bottom:8px}
+  #gate p{color:var(--muted); font-size:14px; line-height:1.5; margin-bottom:8px}
+  #gate .warn{color:var(--yellow); font-size:13px; background:rgba(240,178,50,.1); border-radius:6px; padding:10px 12px; margin:12px 0}
+  #gate textarea{width:100%; height:70px; background:var(--input); border:0; border-radius:6px; padding:12px;
+    color:var(--text); font-family:monospace; font-size:13px; resize:vertical; outline:none; margin-top:12px}
+  #gate button{margin-top:12px; background:var(--accent); color:#fff; border:0; border-radius:6px; padding:11px 20px;
+    font-size:15px; font-weight:500; cursor:pointer; width:100%}
+  #gate button:hover{background:#4752c4} #gate button:disabled{opacity:.6}
+  #gate .status{color:var(--muted); font-size:13px; margin-top:12px; min-height:18px}
+  #gate .status.err{color:var(--red)}
+  #gate details{margin-top:16px;color:var(--muted);font-size:13px} #gate summary{cursor:pointer;color:var(--text)}
+  #gate code{background:var(--rail); padding:1px 5px; border-radius:3px; font-size:11px; word-break:break-all}
+  ::-webkit-scrollbar{width:8px;height:8px} ::-webkit-scrollbar-thumb{background:#1a1b1e;border-radius:4px}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  /* ===== SKIN: Nebula (near-black base, teal ambient glow, purple member gradient, green accents) ===== */
+  body[data-skin="nebula"]{
+    --rail:#0b1418; --side:#0c161a; --main:#0b1318; --input:#0a1216; --card:#080f13;
+    --hover:#15242a; --sel:#172a30; --accent:#3ba55d; --link:#43c692; --bright:#e9f0f2; --text:#c0ccd2; --muted:#6f8791;
+  }
+  body[data-skin="nebula"] #rail{ background:linear-gradient(180deg,#0d1f22 0%,#0a1013 60%); }
+  body[data-skin="nebula"] #side{ background:linear-gradient(180deg,#0e1e21 0%,#0a1114 70%); }
+  body[data-skin="nebula"] #main{ background:
+      radial-gradient(60% 55% at 100% -5%, rgba(92,42,124,.20), transparent 58%),
+      radial-gradient(55% 45% at 0% -5%, rgba(30,84,88,.12), transparent 55%),
+      linear-gradient(170deg,#0d141b 0%,#0a1015 60%,#080d12 100%); }
+  body[data-skin="nebula"] #members{ background:linear-gradient(180deg,#3a1760 0%,#341453 36%,#2a1145 66%,#1c1233 100%); }
+  body[data-skin="nebula"] #me{ background:rgba(0,0,0,.3); }
+  body[data-skin="nebula"] #main-head,body[data-skin="nebula"] #side-head{ background:rgba(0,0,0,.15); }
+  /* chat bubbles (purple-tinted, like the reference) */
+  body[data-skin="nebula"] .msg:hover{ background:transparent; }
+  body[data-skin="nebula"] .msg .content{ background:rgba(140,128,182,.09); padding:8px 12px; border-radius:10px; display:inline-block; max-width:100%; }
+  body[data-skin="nebula"] .cbox{ background:var(--input); box-shadow:0 0 0 1px rgba(59,165,93,.2); }
+  body[data-skin="nebula"] .embed,body[data-skin="nebula"] .att .file,body[data-skin="nebula"] .react{ background:rgba(255,255,255,.04); }
+  /* green links + selected channel */
+  body[data-skin="nebula"] .chan.active{ background:linear-gradient(90deg,rgba(59,165,93,.18),transparent); color:#4fd17f; }
+  body[data-skin="nebula"] .chan.active .ico{ color:#4fd17f; }
+  /* role-colored glow rings (--glow set per element in JS) */
+  body[data-skin="nebula"] .member .av{ box-shadow:0 0 0 2px var(--glow,transparent), 0 0 9px var(--glow,transparent); }
+  body[data-skin="nebula"] .msg .av{ box-shadow:0 0 7px -1px var(--glow,transparent); }
+  body[data-skin="nebula"] .member .nm{ text-shadow:0 0 12px var(--glow,transparent); }
+  body[data-skin="nebula"] .guild.active,body[data-skin="nebula"] .guild:hover{ box-shadow:0 0 12px rgba(59,165,93,.4); }
+  body[data-skin="nebula"] .cat,body[data-skin="nebula"] .mrole{ text-transform:none; letter-spacing:0; }
+</style>
+</head>
+<body>
+<div id="app" style="display:none">
+  <div id="rail"></div>
+  <div id="side">
+    <div id="side-head"><span id="side-title">Discord Anywhere</span></div>
+    <div id="channels"></div>
+    <div id="me">
+      <div class="avwrap"><img class="av" id="me-av"><span class="dot online" id="me-dot"></span></div>
+      <div class="info"><div class="nm" id="me-nm">…</div><div class="st" id="me-st">Online ▾</div></div>
+      <button class="iconbtn" id="settings-btn" title="Settings">⚙</button>
+    </div>
+  </div>
+  <div id="main">
+    <div id="main-head">
+      <div class="title" id="mh-title"></div>
+      <div class="topic" id="mh-topic"></div>
+      <div class="acts">
+        <button class="iconbtn" id="btn-threads" title="Threads"><i class="fa-solid fa-comments"></i></button>
+        <button class="iconbtn" id="btn-pins" title="Pinned"><i class="fa-solid fa-thumbtack"></i></button>
+        <button class="iconbtn" id="btn-members" title="Members"><i class="fa-solid fa-users"></i></button>
+        <button class="iconbtn" id="btn-search" title="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+      </div>
+    </div>
+    <div id="midwrap">
+      <div id="center">
+        <div id="msgs"><div class="empty">Pick a channel.</div></div>
+        <div id="typing"></div>
+        <div id="compose">
+          <div class="files-preview" id="files-preview" style="display:none"></div>
+          <div class="replybar" id="replybar"><span id="reply-label"></span><span class="x" id="reply-x"><i class="fa-solid fa-xmark"></i></span></div>
+          <div class="cbox" id="cbox">
+            <button id="upload-btn" title="Upload">＋</button>
+            <button id="slash-btn" title="Slash commands">/</button>
+            <textarea id="input" placeholder="Message" rows="1" disabled></textarea>
+            <button id="emoji-btn" title="Emoji"><i class="fa-solid fa-face-smile"></i></button>
+          </div>
+          <input type="file" id="file-input" multiple style="display:none">
+          <div class="emojipick" id="emojipick"></div>
+        </div>
+      </div>
+      <div id="members" class="hidden"></div>
+    </div>
+  </div>
+</div>
+<div id="lightbox"></div>
+<div id="modal-root"></div>
+
+<div id="gate">
+  <div class="card">
+    <h1>Discord Anywhere</h1>
+    <p>Full Discord client that runs from a local file. Every request and the realtime gateway are tunneled through a public Wisp relay (WASM TLS-over-WebSocket), so it works from <code>file://</code> even where discord.com is blocked.</p>
+    <div class="warn"><i class="fa-solid fa-triangle-exclamation"></i> Scripting Discord with a user token ("selfbotting") violates Discord's Terms and can get your account terminated. <b>Voice/video/screen-share is the one unsupported feature</b> — browsers forbid raw UDP, so the only in-browser voice path is WebRTC, and WebRTC media bypasses this tunnel to reach Discord's (blocked) voice servers directly. Every text/data feature works.</div>
+    <textarea id="tok" placeholder="paste token (or bake into BAKED_TOKEN)" spellcheck="false"></textarea>
+    <button id="go">Connect</button>
+    <div class="status" id="gstatus"></div>
+    <details><summary>How to get your token</summary>
+      <p style="margin-top:8px">At <code>discord.com/app</code>, DevTools → Network tab → filter <code>messages</code> → click a channel → open any <code>/api</code> request → Request Headers → copy the <code>authorization</code> value.</p>
+    </details>
+  </div>
+</div>
+
+<!-- Standalone build: use this page’s own browser storage. -->
+<script type="module">
+import init, { EpoxyClient, EpoxyClientOptions, EpoxyHandlers }
+  from "https://cdn.jsdelivr.net/npm/@mercuryworkshop/epoxy-tls@2.1.19-1/full/epoxy-bundled.js";
+
+/* ============ paste your token between the quotes to bake it in ============ */
+const BAKED_TOKEN = "";
+/* ========================================================================== */
+
+const API='https://discord.com/api/v9';
+const CDN='https://cdn.discordapp.com';
+const MEDIA='https://media.discordapp.net';
+const GATEWAY='wss://gateway.discord.gg/?v=9&encoding=json';
+const WISPS=["wss://freewisp.org/","wss://anura.pro/","wss://wisp.terbiumon.top/wisp/"];
+const UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
+
+let token = BAKED_TOKEN || localStorage.getItem('dtoken') || '';
+let client=null, epoxyReady=false, ws=null, sendQueue=[];
+
+/* ---------- global state ---------- */
+const G={
+  user:null,
+  guilds:new Map(),        // id -> guild (with channels[], roles[], emojis[])
+  channels:new Map(),      // id -> channel (incl DMs)
+  dmOrder:[],              // dm channel ids
+  users:new Map(),         // id -> user
+  members:new Map(),       // guildId -> Map(userId -> member{roles,nick})
+  presences:new Map(),     // userId -> status
+  messages:new Map(),      // channelId -> [msg]
+  readState:new Map(),     // channelId -> last_message_id acked
+  mentionCounts:new Map(), // channelId -> count
+  unread:new Set(),        // channels marked unread by a live message (works without READY read_state)
+  typing:new Map(),        // channelId -> Map(userId -> timeoutId)
+  memberList:new Map(),    // guildId -> [{role, members[]}]
+  activeGuild:'@me',
+  activeChannel:null,
+  replyTo:null,
+  pendingFiles:[],
+  seq:null, sessionId:null, heartbeat:null, reconnectTimer:null, status:'online'
+};
+
+const $=s=>document.querySelector(s);
+const el=(t,c,h)=>{const e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e;};
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const initials=n=>((n||'?').replace(/[^a-zA-Z0-9]/g,'').slice(0,2).toUpperCase()||'#');
+const gstatus=(t,e)=>{const x=$('#gstatus'); x.textContent=t; x.className='status'+(e?' err':'');};
+const toast=m=>{const t=el('div','toast',esc(m)); document.body.appendChild(t); setTimeout(()=>t.remove(),3000);};
+
+/* ============ Epoxy tunnel: REST ============ */
+function probeWisp(url,ms=7000){return new Promise(res=>{
+  let done=false,w; const fin=v=>{if(!done){done=true;res(v);}};
+  try{w=new WebSocket(url);}catch{return fin(false);}
+  const t=setTimeout(()=>{try{w.close();}catch{} fin(false);},ms);
+  w.onopen=()=>{clearTimeout(t);try{w.close();}catch{} fin(true);};
+  w.onerror=()=>{clearTimeout(t);fin(false);};
+});}
+let wispUrl='';
+async function connect(){
+  if(client) return;
+  if(!epoxyReady){ gstatus('Loading WASM TLS…'); await init(); epoxyReady=true; }
+  const saved=localStorage.getItem('wisp');
+  for(const w of [...new Set([saved,...WISPS].filter(Boolean))]){
+    gstatus('Probing relay '+w+' …');
+    if(await probeWisp(w)){ wispUrl=w; break; }
+  }
+  if(!wispUrl) throw new Error('No Wisp relay reachable from this network.');
+  gstatus('Connecting via '+wispUrl+' …');
+  const o=new EpoxyClientOptions(); o.user_agent=UA; o.wisp_v2=false; o.udp_extension_required=false;
+  client=new EpoxyClient(wispUrl,o); localStorage.setItem('wisp',wispUrl);
+}
+async function api(path,opts={}){
+  if(!client) throw new Error('tunnel down');
+  const headers=Object.assign({'Authorization':token},opts.headers||{});
+  if(opts.body!==undefined && !headers['Content-Type'] && !opts.raw) headers['Content-Type']='application/json';
+  const res=await client.fetch(API+path,{method:opts.method||'GET',headers,body:opts.body});
+  if(res.status===401){ localStorage.removeItem('dtoken'); token=''; throw new Error('401 token rejected'); }
+  const txt=await res.text();
+  if(res.status<200||res.status>=300) throw new Error(path+' → '+res.status+' '+txt.slice(0,140));
+  return txt?JSON.parse(txt):null;
+}
+
+/* ============ image tunneling: direct <img> first, fall back to tunnel->blob ============ */
+const blobCache=new Map();
+window.__timg=async function(img){
+  const url=img.dataset.url; if(!url||img.dataset.tried) return; img.dataset.tried='1';
+  if(blobCache.has(url)){ img.src=blobCache.get(url); return; }
+  try{
+    const res=await client.fetch(url,{headers:{'User-Agent':UA}});
+    if(res.status>=400) throw 0;
+    const buf=await res.arrayBuffer();
+    const b=URL.createObjectURL(new Blob([buf]));
+    blobCache.set(url,b); img.src=b;
+  }catch{ img.replaceWith(document.createTextNode(img.dataset.fallback||'')); }
+};
+const imgTag=(url,cls,fallback)=>`<img class="${cls||''}" src="${url}" data-url="${url}" data-fallback="${esc(fallback||'')}" onerror="window.__timg(this)">`;
+const avatarUrl=(u)=> u.avatar ? `${CDN}/avatars/${u.id}/${u.avatar}.${u.avatar.startsWith('a_')?'gif':'png'}?size=64`
+                              : `${CDN}/embed/avatars/${Number((BigInt(u.id||'0')>>22n)%6n)}.png`;
+const guildIconUrl=g=>g.icon?`${CDN}/icons/${g.id}/${g.icon}.png?size=96`:null;
+
+/* ============ Rich-message markdown ============ */
+const UNI_JUMBO=/^(\s*(\p{Emoji_Presentation}|\p{Extended_Pictographic}|<a?:\w+:\d+>)\s*){1,3}$/u;
+function renderMarkdown(text, big){
+  if(!text) return '';
+  const codes=[]; // protect code blocks
+  text=text.replace(/```(?:(\w+)\n)?([\s\S]*?)```/g,(m,l,c)=>{codes.push(`<pre class="block">${esc(c)}</pre>`);return `${codes.length-1}`;});
+  text=text.replace(/`([^`\n]+)`/g,(m,c)=>{codes.push(`<code class="inline">${esc(c)}</code>`);return `${codes.length-1}`;});
+  let h=esc(text);
+  // custom emoji
+  h=h.replace(/&lt;(a?):(\w+):(\d+)&gt;/g,(m,a,n,id)=>imgTag(`${CDN}/emojis/${id}.${a?'gif':'png'}?size=48`,'emoji'+(big?' jumbo':''),':'+n+':'));
+  // mentions
+  h=h.replace(/&lt;@!?(\d+)&gt;/g,(m,id)=>{const u=G.users.get(id); return `<span class="mention">@${esc(u?(u.global_name||u.username):'user')}</span>`;});
+  h=h.replace(/&lt;#(\d+)&gt;/g,(m,id)=>{const c=G.channels.get(id); return `<span class="mention">#${esc(c?c.name:'channel')}</span>`;});
+  h=h.replace(/&lt;@&amp;(\d+)&gt;/g,(m,id)=>`<span class="mention">@role</span>`);
+  h=h.replace(/@(everyone|here)/g,'<span class="mention">@$1</span>');
+  // timestamps <t:unix:style>
+  h=h.replace(/&lt;t:(\d+)(?::([tTdDfFR]))?&gt;/g,(m,ts)=>`<span class="mention">${esc(new Date(ts*1000).toLocaleString())}</span>`);
+  // links
+  h=h.replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
+  // headers (line start)
+  h=h.replace(/^### (.+)$/gm,'<span class="mdh mdh3">$1</span>').replace(/^## (.+)$/gm,'<span class="mdh mdh2">$1</span>').replace(/^# (.+)$/gm,'<span class="mdh mdh1">$1</span>');
+  // blockquote
+  h=h.replace(/^&gt; (.+)$/gm,'<blockquote>$1</blockquote>');
+  // list
+  h=h.replace(/^[-*] (.+)$/gm,'• $1');
+  // spoiler / bold / italic / underline / strike
+  h=h.replace(/\|\|([^|]+)\|\|/g,'<span class="spoiler" onclick="this.classList.add(\'shown\')">$1</span>');
+  h=h.replace(/\*\*\*([^*]+)\*\*\*/g,'<b><i>$1</i></b>');
+  h=h.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+  h=h.replace(/__([^_]+)__/g,'<u>$1</u>');
+  h=h.replace(/\*([^*]+)\*/g,'<i>$1</i>').replace(/(?<!\w)_([^_]+)_(?!\w)/g,'<i>$1</i>');
+  h=h.replace(/~~([^~]+)~~/g,'<s>$1</s>');
+  // restore code
+  h=h.replace(/(\d+)/g,(m,i)=>codes[+i]);
+  return h;
+}
+
+/* ============ gateway (tunneled WebSocket) ============ */
+function gwSend(op,d){ const s=JSON.stringify({op,d}); if(ws){ try{ ws.send(s); }catch(e){ console.warn('gwSend',e); } } else sendQueue.push(s); }
+async function openGateway(){
+  sendQueue=[];
+  const handlers=new EpoxyHandlers(
+    ()=>{ /* opened */ },
+    ()=>{ scheduleReconnect(); },
+    err=>{ console.warn('gw error',err); },
+    msg=>{ let s=typeof msg==='string'?msg:new TextDecoder().decode(msg); onGateway(JSON.parse(s)); }
+  );
+  ws=await client.connect_websocket(handlers, GATEWAY, [], {});
+  for(const s of sendQueue){ try{ ws.send(s); }catch(e){ console.warn('flush',e); } } sendQueue=[];
+}
+function scheduleReconnect(){
+  clearInterval(G.heartbeat); ws=null;
+  if(G.reconnectTimer) return;
+  G.reconnectTimer=setTimeout(async()=>{ G.reconnectTimer=null; try{ await openGateway(); }catch{ scheduleReconnect(); } }, 4000);
+}
+function identify(){
+  gwSend(2,{
+    token,
+    capabilities:30717,
+    properties:{os:'Windows',browser:'Chrome',device:'',system_locale:'en-US',
+      browser_user_agent:UA,browser_version:'128.0.0.0',os_version:'10',referrer:'',referring_domain:'',
+      referrer_current:'',referring_domain_current:'',release_channel:'stable',client_build_number:333216,client_event_source:null},
+    presence:{status:G.status,since:0,activities:[],afk:false},
+    compress:false,
+    client_state:{guild_versions:{}}
+  });
+}
+function onGateway(p){
+  if(p.s!=null) G.seq=p.s;
+  if(p.op===10){ const iv=p.d.heartbeat_interval; clearInterval(G.heartbeat);
+    G.heartbeat=setInterval(()=>gwSend(1,G.seq),iv); identify(); return; }
+  if(p.op===1){ gwSend(1,G.seq); return; }
+  if(p.op===7||p.op===9){ scheduleReconnect(); return; }
+  if(p.op!==0) return;
+  dispatch(p.t, p.d);
+}
+
+/* ============ dispatch handlers ============ */
+function dispatch(t,d){
+  switch(t){
+    case 'READY': onReady(d); break;
+    case 'MESSAGE_CREATE': onMessage(d); break;
+    case 'MESSAGE_UPDATE': onMessageUpdate(d); break;
+    case 'MESSAGE_DELETE': onMessageDelete(d); break;
+    case 'MESSAGE_REACTION_ADD': onReaction(d,1); break;
+    case 'MESSAGE_REACTION_REMOVE': onReaction(d,-1); break;
+    case 'TYPING_START': onTyping(d); break;
+    case 'PRESENCE_UPDATE': if(d.user) G.presences.set(d.user.id, d.status); refreshMemberDots(); break;
+    case 'CHANNEL_CREATE': case 'CHANNEL_UPDATE': ingestChannel(d); if(G.activeGuild===d.guild_id) renderChannels(); break;
+    case 'CHANNEL_DELETE': G.channels.delete(d.id); if(G.activeGuild===d.guild_id) renderChannels(); break;
+    case 'GUILD_CREATE': ingestGuild(d); renderRail(); break;
+    case 'GUILD_DELETE': G.guilds.delete(d.id); renderRail(); break;
+    case 'GUILD_MEMBER_LIST_UPDATE': onMemberList(d); break;
+    case 'MESSAGE_ACK': G.readState.set(d.channel_id, d.message_id); G.mentionCounts.set(d.channel_id,0); G.unread.delete(d.channel_id); renderChannels(); renderRail(); break;
+  }
+}
+function onReady(d){
+  G.user=d.user; G.users.set(d.user.id,d.user);
+  G.sessionId=d.session_id; G.resumeUrl=d.resume_gateway_url;
+  G.relationships=d.relationships||[];
+  for(const r of G.relationships){ if(r.user) G.users.set(r.user.id,r.user); }
+  for(const u of d.users||[]) G.users.set(u.id,u);   // cache users first so recipient_ids resolve
+  for(const g of d.guilds||[]) ingestGuild(g);
+  for(const c of d.private_channels||[]) ingestChannel(c);
+  for(const rs of (d.read_state?.entries||d.read_state||[])){ if(rs.id) G.readState.set(rs.id, rs.last_message_id); if(rs.mention_count) G.mentionCounts.set(rs.id,rs.mention_count); }
+  for(const mp of d.merged_presences?.friends||[]){ if(mp.user_id) G.presences.set(mp.user_id, mp.status); }
+  renderMe(); renderRail(); renderChannels();   // merge READY data without disrupting current navigation
+}
+function ingestGuild(g){
+  if(g.properties) Object.assign(g,g.properties);   // user-gateway nests name/icon/banner under properties
+  G.guilds.set(g.id,g);
+  for(const c of g.channels||[]){ c.guild_id=g.id; ingestChannel(c); }
+  for(const m of g.members||[]) setMember(g.id,m);
+  for(const p of g.presences||[]){ if(p.user) G.presences.set(p.user.id,p.status); }
+}
+function ingestChannel(c){
+  if((!c.recipients||!c.recipients.length) && c.recipient_ids) c.recipients=c.recipient_ids.map(id=>G.users.get(id)).filter(Boolean);
+  const prev=G.channels.get(c.id);
+  if(prev&&prev.recipients&&prev.recipients.length&&(!c.recipients||!c.recipients.length)) c.recipients=prev.recipients; // don't clobber known recipients
+  if(prev&&c.last_message_id==null&&prev.last_message_id) c.last_message_id=prev.last_message_id;
+  G.channels.set(c.id,c);
+  if(c.recipients) for(const u of c.recipients) if(u&&u.id) G.users.set(u.id,u);
+}
+function setMember(gid,m){ if(!m.user) return; G.users.set(m.user.id,m.user); if(!G.members.has(gid))G.members.set(gid,new Map()); G.members.get(gid).set(m.user.id,m); }
+
+function onMessage(d){
+  ingestMsgAuthor(d);
+  const arr=G.messages.get(d.channel_id); if(arr){ arr.push(d); if(arr.length>200)arr.shift(); }
+  const ch=G.channels.get(d.channel_id); if(ch) ch.last_message_id=d.id;   // else isUnread() never sees the new message
+  if(d.channel_id===G.activeChannel){ appendMessage(d); ackChannel(d.channel_id); }
+  else if(d.author.id!==G.user?.id){
+    G.unread.add(d.channel_id);
+    if((d.mentions||[]).some(u=>u.id===G.user?.id)||d.mention_everyone){
+      G.mentionCounts.set(d.channel_id,(G.mentionCounts.get(d.channel_id)||0)+1); notify(d);
+    }
+    renderChannels(); renderRail();
+  }
+}
+function ingestMsgAuthor(d){ if(d.author) G.users.set(d.author.id,d.author); }
+function onMessageUpdate(d){
+  const arr=G.messages.get(d.channel_id); if(!arr) return;
+  const i=arr.findIndex(m=>m.id===d.id); if(i<0) return;
+  arr[i]=Object.assign(arr[i],d);
+  if(d.channel_id===G.activeChannel) renderMessages();
+}
+function onMessageDelete(d){
+  const arr=G.messages.get(d.channel_id); if(arr){ const i=arr.findIndex(m=>m.id===d.id); if(i>=0)arr.splice(i,1); }
+  if(d.channel_id===G.activeChannel) renderMessages();
+}
+function onReaction(d,dir){
+  const arr=G.messages.get(d.channel_id); if(!arr) return;
+  const m=arr.find(x=>x.id===d.message_id); if(!m) return;
+  m.reactions=m.reactions||[];
+  const key=d.emoji.id||d.emoji.name;
+  let r=m.reactions.find(x=>(x.emoji.id||x.emoji.name)===key);
+  if(dir>0){ if(!r){ r={emoji:d.emoji,count:0,me:false}; m.reactions.push(r);} r.count++; if(d.user_id===G.user?.id)r.me=true; }
+  else if(r){ r.count--; if(d.user_id===G.user?.id)r.me=false; if(r.count<=0)m.reactions.splice(m.reactions.indexOf(r),1); }
+  if(d.channel_id===G.activeChannel) renderMessages();
+}
+function onTyping(d){
+  if(d.channel_id!==G.activeChannel) return;
+  if(!G.typing.has(d.channel_id)) G.typing.set(d.channel_id,new Map());
+  const m=G.typing.get(d.channel_id);
+  clearTimeout(m.get(d.user_id));
+  m.set(d.user_id, setTimeout(()=>{ m.delete(d.user_id); renderTyping(); },9000));
+  renderTyping();
+}
+function onMemberList(d){
+  const rows=[];
+  for(const op of d.ops||[]){
+    if(op.op==='SYNC'){ for(const it of op.items){ if(it.group) rows.push({group:it.group}); else if(it.member) rows.push({member:it.member}); } }
+  }
+  if(rows.length){ G.memberList.set(d.guild_id, rows); for(const r of rows) if(r.member) setMember(d.guild_id,r.member); if(G.activeGuild===d.guild_id) renderMembers(); }
+}
+
+/* ============ notifications ============ */
+/* ponytail: this frame is an opaque origin, so a grant here never persists — it
+   re-prompts every launch and can't fire notifications. Hand both to the shell. */
+function notify(m){
+  if(document.hasFocus()&&m.channel_id===G.activeChannel) return;
+  const a=m.author, ch=G.channels.get(m.channel_id);
+  try{ parent.postMessage({t:'discordNotify',
+    title:(a.global_name||a.username)+(ch&&ch.name?' • #'+ch.name:''),
+    body:(m.content||'[attachment]').slice(0,120)},'*'); }catch(e){}
+}
+
+/* ============ RENDER: rail ============ */
+function renderMe(){
+  if(!G.user) return;
+  $('#me-av').src=avatarUrl(G.user); $('#me-av').dataset.url=avatarUrl(G.user);
+  $('#me-nm').textContent=G.user.global_name||G.user.username;
+  $('#me-dot').className='dot '+G.status;
+}
+function guildUnread(gid){
+  let unread=false, mentions=0;
+  for(const c of G.channels.values()){
+    if(gid==='@me' ? !(c.type===1||c.type===3) : c.guild_id!==gid) continue;   // DMs carry no guild_id
+    mentions+=G.mentionCounts.get(c.id)||0;
+    if(isUnread(c)) unread=true;
+  }
+  return {unread,mentions};
+}
+function isUnread(c){
+  if(c.type!==0&&c.type!==5&&c.type!==1&&c.type!==3&&c.type!==11&&c.type!==12) return false;
+  if(G.unread.has(c.id)) return true;   // live gateway message, no read-state needed
+  if(!G.readState.size) return false;   // no read-state data (gateway READY didn't arrive over tunnel) → don't guess
+  const last=c.last_message_id; if(!last) return false;
+  const read=G.readState.get(c.id);
+  return read!==last && String(last)>String(read||'0');
+}
+function renderRail(){
+  const rail=$('#rail'); rail.innerHTML='';
+  const dmu=guildUnread('@me');
+  const dm=el('div','guild'+(G.activeGuild==='@me'?' active':''),
+    '<span class="pill"'+(dmu.unread?'':' style="height:0"')+'></span>DM'+(dmu.mentions?`<span class="badge">${dmu.mentions}</span>`:''));
+  dm.title='Direct Messages'; dm.onclick=()=>selectGuild('@me'); rail.appendChild(dm);
+  rail.appendChild(el('div','rail-sep'));
+  for(const g of G.guilds.values()){
+    const {unread,mentions}=guildUnread(g.id);
+    const d=el('div','guild'+(G.activeGuild===g.id?' active':'')); d.title=g.name;
+    d.innerHTML='<span class="pill"'+(unread?'':' style="height:0"')+'></span>';
+    const ic=guildIconUrl(g);
+    if(ic) d.innerHTML+=imgTag(ic,'',initials(g.name)); else d.appendChild(document.createTextNode(initials(g.name)));
+    if(mentions) d.innerHTML+=`<span class="badge">${mentions}</span>`;
+    d.onclick=()=>selectGuild(g.id); rail.appendChild(d);
+  }
+  const add=el('div','guild','＋'); add.title='Join server'; add.style.color='var(--green)';
+  add.onclick=joinServerModal; rail.appendChild(add);
+}
+
+/* ============ RENDER: sidebar ============ */
+async function selectGuild(gid){
+  G.activeGuild=gid; renderRail();
+  $('#side-head').querySelector('#side-title').textContent = gid==='@me'?'Direct Messages':(G.guilds.get(gid)?.name||'');
+  if(gid!=='@me' && !guildLoaded(gid)){
+    $('#channels').innerHTML='<div class="empty" style="font-size:13px">Loading…</div>';
+    try{ await loadGuild(gid); }catch(e){ $('#channels').innerHTML='<div class="empty" style="font-size:13px">Failed: '+esc(e.message)+'</div>'; return; }
+    if(G.activeGuild!==gid) return;
+  }
+  renderChannels();
+  if(gid!=='@me') requestMemberList(gid);
+}
+$('#side-head').onclick=()=>{ if(G.activeGuild!=='@me') serverSettings(G.activeGuild); };
+function channelIcon(c){
+  if(c.type===2) return '<i class="fa-solid fa-volume-high"></i>'; if(c.type===13) return '<i class="fa-solid fa-microphone"></i>'; if(c.type===15) return '<i class="fa-solid fa-folder"></i>';
+  if(c.type===5) return '<i class="fa-solid fa-bullhorn"></i>'; if(c.type===4) return '';
+  if(c.type===1||c.type===3) return null; // dm avatar handled
+  return '#';
+}
+function renderChannels(){
+  const box=$('#channels'); box.innerHTML='';
+  if(G.activeGuild==='@me'){
+    const fr=el('div','chan'+(G.activeChannel==='__friends'?' active':''),`<span class="ico"><i class="fa-solid fa-users"></i></span><span class="nm">Friends</span>`);
+    const pending=(G.relationships||[]).filter(r=>r.type===3).length;
+    if(pending) fr.innerHTML+=`<span class="mb">${pending}</span>`;
+    fr.onclick=showFriends; box.appendChild(fr);
+    box.appendChild(el('div','cat','Direct Messages'));
+    const dms=[...G.channels.values()].filter(c=>c.type===1||c.type===3)
+      .sort((a,b)=>String(b.last_message_id||0)>String(a.last_message_id||0)?1:-1);
+    for(const c of dms){
+      const other=(c.recipients||[])[0];
+      const nm=c.type===3?(c.name||(c.recipients||[]).map(r=>r.global_name||r.username).join(', ')||'Group'):
+               (other?(other.global_name||other.username):'DM');
+      const row=el('div','chan'+(c.id===G.activeChannel?' active':'')+(isUnread(c)?' unread':''));
+      const av = c.type===3 ? '<i class="fa-solid fa-user-group"></i>' : (other?imgTag(avatarUrl(other),'av',initials(nm)):'');
+      const dotCls = other?('dot '+(G.presences.get(other.id)||'offline')):'';
+      row.innerHTML=`<div class="avwrap">${typeof av==='string'&&av.startsWith('<')?av:`<span class="ico">${av}</span>`}${other?`<span class="${dotCls}"></span>`:''}</div><span class="nm">${esc(nm)}</span>`;
+      const mc=G.mentionCounts.get(c.id); if(mc) row.innerHTML+=`<span class="mb">${mc}</span>`;
+      row.onclick=()=>selectChannel(c.id); box.appendChild(row);
+    }
+    return;
+  }
+  const chans=[...G.channels.values()].filter(c=>c.guild_id===G.activeGuild).sort((a,b)=>(a.position??0)-(b.position??0));
+  const cats={}; const noCat=[];
+  const catChans=chans.filter(c=>c.type===4);
+  for(const c of chans){ if(c.type===4) continue; if(c.parent_id) (cats[c.parent_id]=cats[c.parent_id]||[]).push(c); else noCat.push(c); }
+  const addChan=c=>{
+    const ic=channelIcon(c); if(ic===null) return;
+    const row=el('div','chan'+(c.id===G.activeChannel?' active':'')+(isUnread(c)?' unread':''));
+    row.innerHTML=`<span class="ico">${ic}</span><span class="nm">${esc(c.name)}</span>`;
+    const mc=G.mentionCounts.get(c.id); if(mc) row.innerHTML+=`<span class="mb">${mc}</span>`;
+    if(c.type===0||c.type===5||c.type===15) row.onclick=()=>selectChannel(c.id);
+    else row.onclick=()=>toast(c.type===2?'Voice not supported (needs WebRTC)':'Unsupported channel type');
+    box.appendChild(row);
+  };
+  for(const c of noCat.sort((a,b)=>(a.position??0)-(b.position??0))) addChan(c);
+  for(const cat of catChans){
+    box.appendChild(el('div','cat',esc(cat.name)));
+    for(const c of (cats[cat.id]||[]).sort((a,b)=>(a.position??0)-(b.position??0))) addChan(c);
+  }
+}
+
+/* ============ member list (op 14 lazy) ============ */
+function requestMemberList(gid){
+  const chan=[...G.channels.values()].find(c=>c.guild_id===gid&&(c.type===0||c.type===5));
+  if(!chan) return;
+  gwSend(14,{guild_id:gid, typing:true, threads:false, activities:true, channels:{[chan.id]:[[0,99]]}});
+}
+
+/* ============ open a channel ============ */
+async function selectChannel(cid){
+  G.activeChannel=cid; G.replyTo=null; hideReply();
+  const c=G.channels.get(cid);
+  renderChannels();
+  const isDM=c.type===1||c.type===3;
+  const nm=isDM?(c.type===3?(c.name||'Group DM'):((c.recipients||[])[0]?.global_name||(c.recipients||[])[0]?.username||'DM')):c.name;
+  $('#mh-title').innerHTML=(isDM?'@ ':'<span style="color:var(--grey);font-size:20px">#</span> ')+esc(nm);
+  $('#mh-topic').textContent=c.topic||'';
+  $('#input').disabled=false; $('#input').placeholder='Message '+(isDM?nm:'#'+nm);
+  $('#msgs').innerHTML='<div class="empty">Loading…</div>';
+  try{
+    const msgs=await api(`/channels/${cid}/messages?limit=50`);
+    if(cid!==G.activeChannel) return;
+    msgs.reverse(); G.messages.set(cid,msgs);
+    for(const m of msgs) ingestMsgAuthor(m);
+    renderMessages(true); ackChannel(cid);
+    startPoll(cid);   // fallback in case gateway realtime misses events
+  }catch(e){ $('#msgs').innerHTML=`<div class="empty">Failed: ${esc(e.message)}</div>`; }
+}
+function startPoll(cid){
+  clearInterval(G.pollTimer);
+  G.pollTimer=setInterval(async()=>{
+    if(cid!==G.activeChannel) return;
+    try{
+      const msgs=await api(`/channels/${cid}/messages?limit=50`);
+      if(cid!==G.activeChannel) return;
+      msgs.reverse();
+      const cur=G.messages.get(cid)||[];
+      if(cur.length && msgs.length && cur[cur.length-1].id===msgs[msgs.length-1].id && cur.length===msgs.length) return; // unchanged
+      for(const m of msgs) ingestMsgAuthor(m);
+      G.messages.set(cid,msgs); renderMessages();
+    }catch{}
+  },5000);
+}
+async function ackChannel(cid){
+  const arr=G.messages.get(cid); if(!arr||!arr.length) return;
+  const last=arr[arr.length-1].id; G.readState.set(cid,last); G.mentionCounts.set(cid,0); G.unread.delete(cid);
+  renderChannels(); renderRail();
+  try{ await api(`/channels/${cid}/messages/${last}/ack`,{method:'POST',body:JSON.stringify({token:null})}); }catch{}
+}
+
+/* ============ RENDER: messages ============ */
+function fmtTime(ts){ const d=new Date(ts); const now=new Date();
+  const same=d.toDateString()===now.toDateString();
+  return same?('Today at '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})):d.toLocaleString([],{dateStyle:'short',timeStyle:'short'}); }
+// Stick-to-bottom: avatars/attachments/embeds finish loading AFTER a render and
+// grow the list, so a scrollTop set at render time lands above the real bottom.
+// Re-pin on every child load instead of guessing final heights.
+let stickBottom=true;
+function pinBottom(){ const box=$('#msgs'); if(stickBottom) box.scrollTop=box.scrollHeight; }
+(function(){ const box=$('#msgs');
+  box.addEventListener('scroll',()=>{ stickBottom=box.scrollHeight-box.scrollTop-box.clientHeight<150; });
+  box.addEventListener('load',pinBottom,true);   // capture: img/video load doesn't bubble
+})();
+function renderMessages(force){
+  const box=$('#msgs'); box.style.display=''; const arr=G.messages.get(G.activeChannel)||[];
+  if(force) stickBottom=true;
+  if(!arr.length){ box.innerHTML='<div class="empty">No messages yet. Say hi 👋</div>'; return; }
+  const keep=box.scrollTop;   // a rebuild resets scrollTop to 0; don't yank a reader off their place
+  box.innerHTML=''; let prev=null, prevDay=null;
+  for(const m of arr){
+    const day=new Date(m.timestamp).toDateString();
+    if(day!==prevDay){ box.appendChild(el('div','daysep',esc(new Date(m.timestamp).toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'})))); prevDay=day; prev=null; }
+    box.appendChild(buildMsg(m, prev));
+    prev=m;
+  }
+  if(stickBottom) pinBottom(); else box.scrollTop=keep;
+}
+function appendMessage(m){
+  const box=$('#msgs'); const empty=box.querySelector('.empty'); if(empty) box.innerHTML='';
+  const arr=G.messages.get(G.activeChannel)||[]; const prev=arr[arr.length-2];
+  box.appendChild(buildMsg(m,prev));
+  pinBottom();
+}
+function displayName(uid,guildId){
+  const mem=guildId&&G.members.get(guildId)?.get(uid); if(mem&&mem.nick) return mem.nick;
+  const u=G.users.get(uid); return u?(u.global_name||u.username):'Unknown';
+}
+function buildMsg(m, prev){
+  const a=m.author; G.users.set(a.id,a);
+  const grouped = prev && prev.author.id===a.id && !m.referenced_message && !m.message_reference &&
+    (new Date(m.timestamp)-new Date(prev.timestamp)<7*60000);
+  const row=el('div','msg '+(grouped?'grouped':'first'));
+  const guildId=G.channels.get(m.channel_id)?.guild_id;
+  row.style.setProperty('--glow', roleHex(a.id,guildId)||'transparent');
+  const nm=displayName(a.id,guildId);
+  // reply context
+  let replyHtml='';
+  const ref=m.referenced_message;
+  if(m.message_reference && ref){
+    replyHtml=`<div class="reply-ctx">${imgTag(avatarUrl(ref.author),'av',initials(ref.author.username))}<span class="nm">${esc(ref.author.global_name||ref.author.username)}</span><span>${esc((ref.content||'[attachment]').slice(0,80))}</span></div>`;
+  } else if(m.message_reference && !ref){ replyHtml=`<div class="reply-ctx"><span><i class="fa-solid fa-reply"></i> replying to a message</span></div>`; }
+  const big = UNI_JUMBO.test(m.content||'');
+  // Embedded content can replace a standalone media URL in the message body.
+  const soleEmbedUrl=(m.embeds||[]).some(e=>['gifv','image','video'].includes(e.type)&&e.url&&(m.content||'').trim()===e.url.trim());
+  let content = soleEmbedUrl ? '' : renderMarkdown(m.content, big);
+  if(content && m.edited_timestamp) content+=`<span class="edited" title="${esc(fmtTime(m.edited_timestamp))}">(edited)</span>`;
+  // attachments
+  let atts='';
+  for(const at of m.attachments||[]){
+    if((at.content_type||'').startsWith('image/')||/\.(png|jpe?g|gif|webp)$/i.test(at.filename))
+      atts+=`<div class="att">${imgTag(at.url,'',at.filename)}</div>`.replace('<img ','<img onclick="window.__lightbox(this.src)" ');
+    else if((at.content_type||'').startsWith('video/')||/\.(mp4|webm|mov)$/i.test(at.filename))
+      atts+=`<div class="att"><video src="${at.url}" controls></video></div>`;
+    else atts+=`<div class="att"><div class="file"><i class="fa-solid fa-paperclip"></i> <a href="${at.url}" target="_blank">${esc(at.filename)}</a> <span style="color:var(--grey)">${(at.size/1024|0)}KB</span></div></div>`;
+  }
+  // embeds
+  let embeds='';
+  for(const e of m.embeds||[]){
+    // GIFs (Tenor/Giphy/Klipy) arrive as gifv with a video mp4 — autoplay + loop, no controls
+    if(e.type==='gifv'&&e.video){
+      embeds+=`<div class="att"><video src="${e.video.url}" autoplay loop muted playsinline ${e.thumbnail?`poster="${e.thumbnail.url}"`:''} onclick="this.paused?this.play():this.pause()"></video></div>`; continue;
+    }
+    // real video files (not third-party player embeds)
+    if(e.type==='video'&&e.video&&/\.(mp4|webm|mov)(\?|$)/i.test(e.video.url||'')){
+      embeds+=`<div class="att"><video src="${e.video.url}" controls ${e.thumbnail?`poster="${e.thumbnail.url}"`:''}></video></div>`; continue;
+    }
+    // plain image embeds
+    if(e.type==='image'&&(e.image||e.thumbnail)){
+      embeds+=`<div class="att">${imgTag((e.image||e.thumbnail).url,'',' ')}</div>`.replace('<img ','<img onclick="window.__lightbox(this.src)" '); continue;
+    }
+    // rich embeds (link previews, videos, articles) — skip if truly empty
+    if(e.title||e.description||e.image||e.thumbnail){
+      embeds+=`<div class="embed">${e.title?`<div class="etitle">${e.url?`<a href="${e.url}" target="_blank">${esc(e.title)}</a>`:esc(e.title)}</div>`:''}${e.description?`<div class="edesc">${renderMarkdown(e.description)}</div>`:''}${(e.image||e.thumbnail)?`<div style="margin-top:6px">${imgTag((e.image||e.thumbnail).url,'',' ')}</div>`:''}</div>`;
+    }
+  }
+  // reactions
+  let reacts='';
+  if(m.reactions&&m.reactions.length){
+    reacts='<div class="reacts">'+m.reactions.map(r=>{
+      const e=r.emoji.id?imgTag(`${CDN}/emojis/${r.emoji.id}.png?size=32`,'',r.emoji.name):esc(r.emoji.name);
+      return `<span class="react${r.me?' me':''}" data-emoji="${esc(r.emoji.id?r.emoji.name+':'+r.emoji.id:r.emoji.name)}">${e} ${r.count}</span>`;
+    }).join('')+'</div>';
+  }
+  const gutter = grouped ? `<span class="ts-mini">${new Date(m.timestamp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>`
+                         : imgTag(avatarUrl(a),'av',initials(nm));
+  const head = grouped ? '' : `<div class="head"><span class="name" style="${authorColor(a.id,guildId)}">${esc(nm)}</span>${a.bot?'<span class="rtag">bot</span>':''}<span class="time">${esc(fmtTime(m.timestamp))}</span></div>`;
+  row.innerHTML=`<div class="gutter">${gutter}</div><div class="body">${replyHtml}${head}${content?`<div class="content">${content}</div>`:''}${atts}${embeds}${reacts}
+    <div class="actions">
+      <button title="React" data-act="react"><i class="fa-solid fa-face-smile"></i></button>
+      <button title="Reply" data-act="reply"><i class="fa-solid fa-reply"></i></button>
+      ${a.id===G.user?.id?'<button title="Edit" data-act="edit"><i class="fa-solid fa-pen"></i></button><button title="Delete" data-act="del"><i class="fa-solid fa-trash"></i></button>':''}
+      <button title="Pin" data-act="pin"><i class="fa-solid fa-thumbtack"></i></button>
+      <button title="Mark unread" data-act="unread">📭</button>
+      <button title="Copy link" data-act="link"><i class="fa-solid fa-link"></i></button>
+    </div>`;
+  // wire actions
+  row.querySelector('.av')?.addEventListener('click',()=>showProfile(a.id));
+  row.querySelector('.name')?.addEventListener('click',()=>showProfile(a.id));
+  row.querySelectorAll('.actions button').forEach(b=>b.onclick=()=>msgAction(b.dataset.act,m,b));
+  row.querySelectorAll('.react').forEach(r=>r.onclick=()=>toggleReaction(m,r.dataset.emoji,r.classList.contains('me')));
+  return row;
+}
+function roleHex(uid,gid){
+  const mem=gid&&G.members.get(gid)?.get(uid); if(!mem||!mem.roles) return '';
+  const g=G.guilds.get(gid); if(!g) return '';
+  let best=null,bp=-1;
+  for(const rid of mem.roles){ const r=(g.roles||[]).find(x=>x.id===rid); if(r&&r.color&&r.position>bp){best=r;bp=r.position;} }
+  return best?'#'+best.color.toString(16).padStart(6,'0'):'';
+}
+const authorColor=(uid,gid)=>{ const h=roleHex(uid,gid); return h?'color:'+h:''; };
+const STATUS_HEX={online:'#23a55a',idle:'#f0b232',dnd:'#f23f42',offline:''};
+
+/* ============ message actions ============ */
+function msgAction(act,m,btn){
+  if(act==='reply'){ setReply(m); }
+  else if(act==='del'){ if(confirm('Delete message?')) api(`/channels/${m.channel_id}/messages/${m.id}`,{method:'DELETE'}).catch(e=>toast(e.message)); }
+  else if(act==='edit'){ editMessage(m); }
+  else if(act==='pin'){ api(`/channels/${m.channel_id}/pins/${m.id}`,{method:'PUT'}).then(()=>toast('Pinned')).catch(e=>toast(e.message)); }
+  else if(act==='react'){ openEmojiPicker(e=>toggleReaction(m,e,false)); }
+  else if(act==='link'){ const g=G.channels.get(m.channel_id)?.guild_id||'@me'; navigator.clipboard?.writeText(`https://discord.com/channels/${g}/${m.channel_id}/${m.id}`); toast('Link copied'); }
+  else if(act==='unread'){ const arr=G.messages.get(m.channel_id); const idx=arr.indexOf(m); const prev=idx>0?arr[idx-1].id:'0';
+    api(`/channels/${m.channel_id}/messages/${prev}/ack`,{method:'POST',body:JSON.stringify({manual:true,mention_count:0})}).then(()=>{ G.readState.set(m.channel_id,prev); G.unread.add(m.channel_id); renderChannels(); renderRail(); toast('Marked unread'); }).catch(e=>toast(e.message)); }
+}
+function editMessage(m){
+  const nv=prompt('Edit message:',m.content); if(nv==null||nv===m.content) return;
+  api(`/channels/${m.channel_id}/messages/${m.id}`,{method:'PATCH',body:JSON.stringify({content:nv})}).catch(e=>toast(e.message));
+}
+function toggleReaction(m,emoji,have){
+  const enc=encodeURIComponent(emoji);
+  const method=have?'DELETE':'PUT';
+  api(`/channels/${m.channel_id}/messages/${m.id}/reactions/${enc}/@me`,{method}).catch(e=>toast(e.message));
+}
+function setReply(m){ G.replyTo=m; $('#reply-label').innerHTML='Replying to <b>'+esc(m.author.global_name||m.author.username)+'</b>';
+  $('#replybar').style.display='flex'; $('#cbox').classList.add('replying'); $('#input').focus(); }
+function hideReply(){ G.replyTo=null; $('#replybar').style.display='none'; $('#cbox').classList.remove('replying'); }
+$('#reply-x').onclick=hideReply;
+
+/* ============ typing ============ */
+let lastTypingSent=0;
+function renderTyping(){
+  const m=G.typing.get(G.activeChannel); const box=$('#typing');
+  if(!m||!m.size){ box.innerHTML=''; return; }
+  const names=[...m.keys()].map(id=>displayName(id,G.channels.get(G.activeChannel)?.guild_id)).slice(0,3);
+  box.innerHTML=`<b>${esc(names.join(', '))}</b> ${names.length>1?'are':'is'} typing…`;
+}
+function refreshMemberDots(){ if(G.activeGuild!=='@me') renderMembers(); else renderChannels(); }
+
+/* ============ compose ============ */
+const input=$('#input');
+input.addEventListener('input',()=>{ input.style.height='auto'; input.style.height=Math.min(input.scrollHeight,200)+'px';
+  const now=Date.now(); if(now-lastTypingSent>8000&&G.activeChannel){ lastTypingSent=now; api(`/channels/${G.activeChannel}/typing`,{method:'POST'}).catch(()=>{}); }
+});
+input.addEventListener('keydown',async e=>{
+  if(e.key!=='Enter'||e.shiftKey) return; e.preventDefault();
+  const raw=input.value.trim();
+  if((!raw&&!G.pendingFiles.length)||!G.activeChannel||G.activeChannel==='__friends') return;
+  const text=emojify(raw);                     // :fire: -> 🔥
+  input.value=''; input.style.height='auto';
+  const files=G.pendingFiles; G.pendingFiles=[]; renderFilePreview();
+  const reply=G.replyTo; hideReply();
+  try{
+    if(files.length) await sendWithFiles(text,files,reply);
+    else await api(`/channels/${G.activeChannel}/messages`,{method:'POST',body:JSON.stringify(
+      Object.assign({content:text},reply?{message_reference:{message_id:reply.id,channel_id:reply.channel_id}}:{}))});
+  }catch(err){ input.value=raw; toast('Send failed: '+err.message); }
+});
+
+/* ---- file upload: button, paste, and drag-and-drop ---- */
+$('#upload-btn').onclick=()=>$('#file-input').click();
+$('#slash-btn').onclick=()=>{ if(G.activeChannel&&G.activeChannel!=='__friends') runSlash(); };
+async function addFiles(list){
+  for(const f of list){ if(!f) continue; const buf=await f.arrayBuffer();
+    G.pendingFiles.push({name:f.name||('pasted-'+new Date().toISOString().replace(/[:.]/g,'-')+'.png'),type:f.type,buf}); }
+  renderFilePreview();
+}
+$('#file-input').onchange=async e=>{ await addFiles(e.target.files); e.target.value=''; };
+input.addEventListener('paste',async e=>{
+  const files=[...(e.clipboardData?.items||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean);
+  if(files.length){ e.preventDefault(); await addFiles(files); }
+});
+const center=$('#center');
+center.addEventListener('dragover',e=>{ if(e.dataTransfer?.types?.includes('Files')){ e.preventDefault(); center.classList.add('dragover'); } });
+center.addEventListener('dragleave',e=>{ if(e.target===center) center.classList.remove('dragover'); });
+center.addEventListener('drop',async e=>{ e.preventDefault(); center.classList.remove('dragover');
+  if(!G.activeChannel||G.activeChannel==='__friends'||!e.dataTransfer?.files?.length) return; await addFiles(e.dataTransfer.files); });
+function renderFilePreview(){
+  const box=$('#files-preview');
+  if(!G.pendingFiles.length){ box.style.display='none'; box.innerHTML=''; return; }
+  box.style.display='flex'; box.innerHTML='';
+  G.pendingFiles.forEach((f,i)=>{
+    const fp=el('div','fp');
+    if(f.type.startsWith('image/')){ const u=URL.createObjectURL(new Blob([f.buf],{type:f.type})); fp.innerHTML=`<img src="${u}">`; }
+    else fp.innerHTML=`<i class="fa-solid fa-paperclip"></i> ${esc(f.name)}`;
+    const rm=el('button','rm','<i class="fa-solid fa-xmark"></i>'); rm.onclick=()=>{ G.pendingFiles.splice(i,1); renderFilePreview(); }; fp.appendChild(rm);
+    box.appendChild(fp);
+  });
+}
+async function sendWithFiles(text,files,reply){
+  const boundary='----DA'+Math.floor(performance.now())+Math.floor(performance.timeOrigin);
+  const enc=new TextEncoder(); const parts=[];
+  const payload=Object.assign({content:text,attachments:files.map((f,i)=>({id:i,filename:f.name}))},
+    reply?{message_reference:{message_id:reply.id,channel_id:reply.channel_id}}:{});
+  parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="payload_json"\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(payload)}\r\n`));
+  files.forEach((f,i)=>{
+    parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="files[${i}]"; filename="${f.name}"\r\nContent-Type: ${f.type||'application/octet-stream'}\r\n\r\n`));
+    parts.push(new Uint8Array(f.buf)); parts.push(enc.encode('\r\n'));
+  });
+  parts.push(enc.encode(`--${boundary}--\r\n`));
+  let len=0; for(const p of parts)len+=p.length; const body=new Uint8Array(len); let o=0; for(const p of parts){body.set(p,o);o+=p.length;}
+  await api(`/channels/${G.activeChannel}/messages`,{method:'POST',raw:true,
+    headers:{'Content-Type':`multipart/form-data; boundary=${boundary}`}, body});
+}
+
+/* ============ emoji: shortcode map + picker ============ */
+const EMOJI_MAP={
+ grinning:'😀',smile:'😄',laughing:'😆',joy:'😂',rofl:'🤣',sweat_smile:'😅',wink:'😉',blush:'😊',
+ slight_smile:'🙂',upside_down:'🙃',heart_eyes:'😍',kissing_heart:'😘',yum:'😋',stuck_out_tongue:'😛',
+ sunglasses:'😎',smirk:'😏',thinking:'🤔',neutral_face:'😐',expressionless:'😑',roll_eyes:'🙄',
+ relieved:'😌',pensive:'😔',confused:'😕',worried:'😟',cry:'😢',sob:'😭',sleepy:'😪',sleeping:'😴',
+ pleading_face:'🥺',flushed:'😳',fearful:'😨',cold_sweat:'😰',scream:'😱',angry:'😠',rage:'😡',
+ triumph:'😤',exploding_head:'🤯',face_with_raised_eyebrow:'🤨',nerd:'🤓',cowboy:'🤠',partying_face:'🥳',
+ hugging:'🤗',shush:'🤫',salute:'🫡',melting:'🫠',yawning:'🥱',woozy:'🥴',zany:'🤪',
+ skull:'💀',ghost:'👻',alien:'👽',robot:'🤖',clown_face:'🤡',poop:'💩',
+ heart:'❤️',orange_heart:'🧡',yellow_heart:'💛',green_heart:'💚',blue_heart:'💙',purple_heart:'💜',
+ black_heart:'🖤',white_heart:'🤍',broken_heart:'💔',sparkling_heart:'💖',two_hearts:'💕',
+ fire:'🔥',star:'⭐',star2:'🌟',sparkles:'✨',boom:'💥',zap:'⚡',dizzy:'💫','100':'💯',
+ thumbsup:'👍','+1':'👍',thumbsdown:'👎','-1':'👎',ok_hand:'👌',punch:'👊',fist:'✊',v:'✌️',
+ wave:'👋',raised_hands:'🙌',pray:'🙏',clap:'👏',muscle:'💪',point_up:'☝️',point_down:'👇',
+ point_left:'👈',point_right:'👉',eyes:'👀',brain:'🧠',handshake:'🤝',crossed_fingers:'🤞',
+ rocket:'🚀',tada:'🎉',confetti_ball:'🎊',balloon:'🎈',gift:'🎁',trophy:'🏆',medal:'🏅',
+ crown:'👑',gem:'💎',moneybag:'💰',dollar:'💵',
+ check:'✅',white_check_mark:'✅',x:'❌',heavy_check_mark:'✔️',warning:'⚠️',question:'❓',
+ exclamation:'❗',bell:'🔔',bulb:'💡',lock:'🔒',key:'🔑',mag:'🔍',link:'🔗',pushpin:'📌',
+ paperclip:'📎',pencil:'✏️',memo:'📝',books:'📚',computer:'💻',phone:'📱',hourglass:'⏳',
+ pizza:'🍕',hamburger:'🍔',fries:'🍟',coffee:'☕',beer:'🍺',cake:'🎂',doughnut:'🍩',
+ dog:'🐶',cat:'🐱',fox:'🦊',bear:'🐻',panda_face:'🐼',unicorn:'🦄',monkey:'🐵',
+ sun:'☀️',moon:'🌙',rainbow:'🌈',snowflake:'❄️',cloud:'☁️',ocean:'🌊',earth:'🌍',
+ ok:'🆗',cool:'🆒',new:'🆕',up:'🆙',hot:'🥵',cold:'🥶'
+};
+const emojify=t=>t.replace(/:([a-z0-9_+-]+):/gi,(m,n)=>EMOJI_MAP[n.toLowerCase()]||m);
+let emojiCb=null;
+$('#emoji-btn').onclick=()=>{ const p=$('#emojipick'); if(p.style.display==='block'){p.style.display='none';return;} openEmojiPicker(e=>{ insertAtCursor(input,e); input.focus(); }); };
+function insertAtCursor(ta,text){
+  const s=ta.selectionStart??ta.value.length, e=ta.selectionEnd??ta.value.length;
+  ta.value=ta.value.slice(0,s)+text+ta.value.slice(e); const pos=s+text.length; ta.selectionStart=ta.selectionEnd=pos;
+}
+function openEmojiPicker(cb){
+  emojiCb=cb; const p=$('#emojipick');
+  const g=G.guilds.get(G.activeGuild); const custom=(g&&g.emojis)||[];
+  let html='<input id="emoji-search" placeholder="Search emoji…" autocomplete="off" spellcheck="false">';
+  html+='<div class="eg">'+Object.entries(EMOJI_MAP).map(([n,ch])=>`<button data-e="${ch}" data-name="${n}" title=":${n}:">${ch}</button>`).join('')+'</div>';
+  if(custom.length) html+='<div class="cat">'+esc(g.name)+'</div><div class="eg">'+
+    custom.map(e=>`<button data-ce="${e.name}:${e.id}" data-name="${esc(e.name)}" title=":${e.name}:">${imgTag(`${CDN}/emojis/${e.id}.${e.animated?'gif':'png'}?size=32`,'',':'+e.name+':')}</button>`).join('')+'</div>';
+  p.innerHTML=html; p.style.display='block';
+  const search=p.querySelector('#emoji-search');
+  search.oninput=()=>{ const v=search.value.toLowerCase(); p.querySelectorAll('button[data-name]').forEach(b=>{ b.style.display=(!v||b.dataset.name.toLowerCase().includes(v))?'':'none'; }); };
+  p.querySelectorAll('button[data-e],button[data-ce]').forEach(b=>b.onclick=()=>{ p.style.display='none';
+    if(b.dataset.e) emojiCb(b.dataset.e); else emojiCb('<:'+b.dataset.ce+'>'); });
+  search.focus();
+}
+document.addEventListener('click',e=>{ if(!e.target.closest('#emojipick')&&!e.target.closest('#emoji-btn')&&!e.target.closest('[data-act=react]')) $('#emojipick').style.display='none'; });
+
+/* ============ members ============ */
+$('#btn-members').onclick=()=>{ const m=$('#members'); m.classList.toggle('hidden'); $('#btn-members').classList.toggle('on',!m.classList.contains('hidden')); if(!m.classList.contains('hidden')) renderMembers(); };
+function renderMembers(){
+  const box=$('#members'); if(box.classList.contains('hidden')) return;
+  if(G.activeGuild==='@me'){ box.innerHTML='<div class="empty" style="font-size:13px">DMs have no member list.</div>'; return; }
+  const rows=G.memberList.get(G.activeGuild);
+  box.innerHTML='';
+  if(!rows){ box.innerHTML='<div class="empty" style="font-size:13px">Loading members…</div>'; requestMemberList(G.activeGuild); return; }
+  for(const r of rows){
+    if(r.group){ const cnt=r.group.count!=null?' — '+r.group.count:'';
+      const g=G.guilds.get(G.activeGuild); const role=(g?.roles||[]).find(x=>x.id===r.group.id);
+      const label=r.group.id==='online'?'Online':r.group.id==='offline'?'Offline':(role?.name||'Members');
+      const hdr=el('div','mrole',esc(label)+cnt);
+      if(role&&role.color) hdr.style.color='#'+role.color.toString(16).padStart(6,'0');
+      box.appendChild(hdr); }
+    else if(r.member){ const m=r.member,u=m.user; const st=G.presences.get(u.id)||(m.presence?.status)||'offline';
+      const row=el('div','member'+(st!=='offline'?' on':''));
+      row.style.setProperty('--glow', roleHex(u.id,G.activeGuild)||STATUS_HEX[st]||'transparent');
+      row.innerHTML=`<div class="avwrap">${imgTag(avatarUrl(u),'av',initials(u.username))}<span class="dot ${st}"></span></div><span class="nm" style="${authorColor(u.id,G.activeGuild)}">${esc(m.nick||u.global_name||u.username)}</span>`;
+      row.onclick=()=>showProfile(u.id); box.appendChild(row);
+    }
+  }
+}
+
+/* ============ modals ============ */
+function modal(html){
+  const root=$('#modal-root'); root.innerHTML=`<div class="modal"><div class="box">${html}</div></div>`;
+  root.querySelector('.modal').onclick=e=>{ if(e.target.classList.contains('modal')) root.innerHTML=''; };
+  root.querySelector('.x')?.addEventListener('click',()=>root.innerHTML='');
+  return root.querySelector('.box');
+}
+const closeModal=()=>$('#modal-root').innerHTML='';
+window.__lightbox=src=>{ const lb=$('#lightbox'); lb.innerHTML=`<img src="${src}">`; lb.style.display='flex'; };
+$('#lightbox').onclick=()=>{ $('#lightbox').style.display='none'; };
+
+async function showProfile(uid){
+  const box=modal('<div class="profile"><div class="empty">Loading…</div></div>');
+  try{
+    const p=await api(`/users/${uid}/profile?with_mutual_guilds=true`);
+    const u=p.user; const bio=p.user.bio||p.user_profile?.bio||'';
+    box.innerHTML=`<div class="profile">
+      <div class="banner" style="${u.banner?`background:url(${CDN}/banners/${u.id}/${u.banner}.png?size=480) center/cover`:''}"></div>
+      ${imgTag(avatarUrl(u),'pav',initials(u.username))}
+      <h2 style="margin-top:8px">${esc(u.global_name||u.username)} <span class="x"><i class="fa-solid fa-xmark"></i></span></h2>
+      <div style="color:var(--muted)">@${esc(u.username)}${u.discriminator&&u.discriminator!=='0'?'#'+u.discriminator:''}</div>
+      ${bio?`<div class="pbio">${renderMarkdown(bio)}</div>`:''}
+      <div style="margin-top:12px;color:var(--muted);font-size:13px">Mutual servers: ${(p.mutual_guilds||[]).length}</div>
+      <div style="margin-top:12px;display:flex;gap:8px">
+        ${uid!==G.user?.id?'<button class="btn" id="dm-btn">Message</button>':''}
+        ${uid!==G.user?.id?'<button class="btn" id="fr-btn">Add friend</button>':''}
+        ${G.activeGuild!=='@me'&&uid!==G.user?.id?'<button class="btn danger" id="mod-btn">Manage</button>':''}
+      </div></div>`;
+    box.querySelector('.x').onclick=closeModal;
+    box.querySelector('#dm-btn')?.addEventListener('click',()=>openDM(uid));
+    box.querySelector('#fr-btn')?.addEventListener('click',()=>api('/users/@me/relationships/'+uid,{method:'PUT',body:'{}'}).then(()=>toast('Friend request sent')).catch(e=>toast(e.message)));
+    box.querySelector('#mod-btn')?.addEventListener('click',()=>{ closeModal(); moderate(uid,G.activeGuild); });
+  }catch(e){ box.innerHTML=`<div class="empty">Couldn't load profile: ${esc(e.message)} <span class="x" style="cursor:pointer"><i class="fa-solid fa-xmark"></i></span></div>`; box.querySelector('.x').onclick=closeModal; }
+}
+async function openDM(uid){
+  closeModal();
+  try{ const c=await api('/users/@me/channels',{method:'POST',body:JSON.stringify({recipients:[uid]})});
+    ingestChannel(c); selectGuild('@me'); selectChannel(c.id); }catch(e){ toast(e.message); }
+}
+
+/* search */
+$('#btn-search').onclick=()=>{
+  const box=modal(`<h2>Search <span class="x"><i class="fa-solid fa-xmark"></i></span></h2><input id="sq" placeholder="Search messages…" autofocus><div class="searchres" id="sres"></div>`);
+  box.querySelector('.x').onclick=closeModal;
+  const q=box.querySelector('#sq');
+  q.onkeydown=async e=>{ if(e.key!=='Enter')return; const term=q.value.trim(); if(!term)return;
+    const res=box.querySelector('#sres'); res.innerHTML='Searching…';
+    try{
+      const base=G.activeGuild==='@me'?`/channels/${G.activeChannel}/messages/search`:`/guilds/${G.activeGuild}/messages/search`;
+      const data=await api(base+`?content=${encodeURIComponent(term)}`);
+      const msgs=(data.messages||[]).map(a=>a[0]).filter(Boolean);
+      res.innerHTML=msgs.length?'':'No results.';
+      for(const m of msgs){ ingestMsgAuthor(m);
+        const sr=el('div','sr',`<div class="h">${esc(m.author.global_name||m.author.username)} · ${esc(fmtTime(m.timestamp))}</div><div>${renderMarkdown(m.content)}</div>`);
+        sr.onclick=()=>{ closeModal(); selectChannel(m.channel_id); }; res.appendChild(sr);
+      }
+    }catch(err){ res.innerHTML='Search failed: '+esc(err.message); }
+  };
+};
+/* pins */
+$('#btn-pins').onclick=async()=>{
+  const box=modal(`<h2>Pinned Messages <span class="x"><i class="fa-solid fa-xmark"></i></span></h2><div class="searchres" id="pres">Loading…</div>`);
+  box.querySelector('.x').onclick=closeModal;
+  try{ const pins=await api(`/channels/${G.activeChannel}/pins`); const res=box.querySelector('#pres');
+    res.innerHTML=pins.length?'':'No pins.';
+    for(const m of pins){ ingestMsgAuthor(m);
+      res.appendChild(el('div','sr',`<div class="h">${esc(m.author.global_name||m.author.username)} · ${esc(fmtTime(m.timestamp))}</div><div>${renderMarkdown(m.content)}</div>`)); }
+  }catch(e){ box.querySelector('#pres').innerHTML='Failed: '+esc(e.message); }
+};
+/* thread lists */
+$('#btn-threads').onclick=async()=>{
+  const box=modal(`<h2>Threads <span class="x"><i class="fa-solid fa-xmark"></i></span></h2><div class="searchres" id="tres">Loading…</div>`);
+  box.querySelector('.x').onclick=closeModal;
+  try{ const c=G.channels.get(G.activeChannel); const gid=c.guild_id;
+    const data=await api(`/channels/${G.activeChannel}/threads/archived/public`);
+    const active=await api(`/guilds/${gid}/threads/active`).catch(()=>({threads:[]}));
+    const all=[...(active.threads||[]).filter(t=>t.parent_id===G.activeChannel),...(data.threads||[])];
+    const res=box.querySelector('#tres'); res.innerHTML=all.length?'':'No threads.';
+    for(const t of all){ const sr=el('div','sr',`<i class="fa-solid fa-comments"></i> ${esc(t.name)}`); ingestChannel(t);
+      sr.onclick=()=>{ closeModal(); selectChannel(t.id); }; res.appendChild(sr); }
+  }catch(e){ box.querySelector('#tres').innerHTML='Failed: '+esc(e.message); }
+};
+/* status picker */
+$('#me-st').onclick=()=>{
+  const box=modal(`<h2>Set Status <span class="x"><i class="fa-solid fa-xmark"></i></span></h2>
+    ${['online','idle','dnd','invisible'].map(s=>`<div class="sr" data-s="${s}"><span class="dot ${s==='invisible'?'offline':s}" style="position:static;display:inline-block;margin-right:8px"></span>${s[0].toUpperCase()+s.slice(1)}</div>`).join('')}`);
+  box.querySelector('.x').onclick=closeModal;
+  box.querySelectorAll('[data-s]').forEach(d=>d.onclick=()=>{ setStatus(d.dataset.s); closeModal(); });
+};
+function setStatus(s){ G.status=s; renderMe();
+  gwSend(3,{status:s,since:0,activities:[],afk:false});
+  api('/users/@me/settings',{method:'PATCH',body:JSON.stringify({status:s})}).catch(()=>{});
+}
+/* settings */
+const THEMES=[{id:'default',name:'Default'},{id:'nebula',name:'Nebula'}];
+function applyTheme(id){ document.body.dataset.skin=id; localStorage.setItem('skin',id); }
+$('#settings-btn').onclick=()=>{
+  const cur=localStorage.getItem('skin')||'default';
+  const box=modal(`<h2>Settings <span class="x"><i class="fa-solid fa-xmark"></i></span></h2>
+    <div class="mrole">Theme</div>
+    <div style="display:flex;gap:8px;margin-bottom:16px">
+      ${THEMES.map(t=>`<button class="btn" data-theme="${t.id}" style="${t.id===cur?'':'background:var(--input)'}">${t.name}${t.id===cur?' <i class="fa-solid fa-check"></i>':''}</button>`).join('')}
+    </div>
+    <div class="mrole">Connection</div>
+    <p style="color:var(--muted);margin:6px 0 8px">Tunnel relay: ${esc(wispUrl||'—')}</p>
+    <button class="btn" id="switch-relay" style="background:var(--input)">Switch relay</button>
+    <button class="btn danger" id="logout" style="margin-left:8px">Log out</button>`);
+  box.querySelector('.x').onclick=closeModal;
+  box.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{ applyTheme(b.dataset.theme); renderMembers(); toast('Theme: '+b.dataset.theme); $('#settings-btn').onclick(); });
+  box.querySelector('#logout').onclick=()=>{ localStorage.removeItem('dtoken'); localStorage.removeItem('wisp'); location.reload(); };
+  box.querySelector('#switch-relay').onclick=()=>{ localStorage.removeItem('wisp'); toast('Relay cleared — reload to re-probe'); };
+};
+function joinServerModal(){
+  const box=modal(`<h2>Join a Server <span class="x"><i class="fa-solid fa-xmark"></i></span></h2><input id="inv" placeholder="Invite code or link"><button class="btn" id="joinbtn">Join</button>`);
+  box.querySelector('.x').onclick=closeModal;
+  box.querySelector('#joinbtn').onclick=async()=>{
+    const code=box.querySelector('#inv').value.trim().split('/').pop();
+    try{ await api(`/invites/${code}`,{method:'POST',body:'{}'}); toast('Joined!'); closeModal(); }catch(e){ toast(e.message); }
+  };
+}
+
+/* ============ friends / relationships ============ */
+function showFriends(){
+  G.activeChannel='__friends'; renderChannels();
+  $('#mh-title').innerHTML='<span style="color:var(--grey)"><i class="fa-solid fa-users"></i></span> Friends';
+  $('#mh-topic').textContent=''; $('#input').disabled=true; $('#input').placeholder='';
+  const box=$('#msgs'); box.style.display='block';
+  const rels=G.relationships||[];
+  const groups=[['Pending',3],['Requested',4],['Friends',1],['Blocked',2]];
+  let html='<div style="padding:16px;max-width:700px;margin:0 auto"><input id="add-friend" placeholder="Add friend by username, then Enter" style="width:100%;background:var(--input);border:0;border-radius:6px;padding:10px;color:var(--text);outline:none;margin-bottom:16px">';
+  for(const [label,type] of groups){
+    const list=rels.filter(r=>r.type===type); if(!list.length) continue;
+    html+=`<div class="mrole">${label} — ${list.length}</div>`;
+    for(const r of list){ const u=r.user||G.users.get(r.id)||{id:r.id,username:'user'};
+      const st=G.presences.get(u.id)||'offline';
+      html+=`<div class="member on" data-uid="${u.id}"><div class="avwrap">${imgTag(avatarUrl(u),'av',initials(u.username))}<span class="dot ${st}"></span></div>
+        <span class="nm" style="flex:1">${esc(u.global_name||u.username)}</span>
+        ${type===3?`<button class="iconbtn" data-fa="accept" data-id="${u.id}" title="Accept"><i class="fa-solid fa-check"></i></button><button class="iconbtn" data-fa="decline" data-id="${u.id}" title="Decline"><i class="fa-solid fa-xmark"></i></button>`:''}
+        ${type===1?`<button class="iconbtn" data-fa="dm" data-id="${u.id}" title="Message"><i class="fa-solid fa-comment"></i></button><button class="iconbtn" data-fa="remove" data-id="${u.id}" title="Remove"><i class="fa-solid fa-trash"></i></button>`:''}
+        ${type===4?`<button class="iconbtn" data-fa="remove" data-id="${u.id}" title="Cancel"><i class="fa-solid fa-xmark"></i></button>`:''}
+        ${type===2?`<button class="iconbtn" data-fa="unblock" data-id="${u.id}" title="Unblock"><i class="fa-solid fa-lock-open"></i></button>`:''}</div>`;
+    }
+  }
+  html+='</div>';
+  box.innerHTML=html;
+  box.querySelector('#add-friend').onkeydown=e=>{ if(e.key!=='Enter')return; const v=e.target.value.trim(); if(!v)return;
+    api('/users/@me/relationships',{method:'POST',body:JSON.stringify({username:v.split('#')[0],discriminator:v.split('#')[1]||null})}).then(()=>toast('Friend request sent')).catch(x=>toast(x.message)); e.target.value=''; };
+  box.querySelectorAll('[data-fa]').forEach(b=>b.onclick=()=>friendAction(b.dataset.fa,b.dataset.id));
+  box.querySelectorAll('.member .av,.member .nm').forEach(x=>x.onclick=()=>showProfile(x.closest('[data-uid]').dataset.uid));
+}
+function friendAction(act,id){
+  if(act==='accept') api(`/users/@me/relationships/${id}`,{method:'PUT',body:'{}'}).then(()=>{ updateRel(id,1); toast('Accepted'); }).catch(e=>toast(e.message));
+  else if(act==='decline'||act==='remove') api(`/users/@me/relationships/${id}`,{method:'DELETE'}).then(()=>{ G.relationships=G.relationships.filter(r=>r.id!==id); showFriends(); renderChannels(); }).catch(e=>toast(e.message));
+  else if(act==='unblock') api(`/users/@me/relationships/${id}`,{method:'DELETE'}).then(()=>{ G.relationships=G.relationships.filter(r=>r.id!==id); showFriends(); }).catch(e=>toast(e.message));
+  else if(act==='dm') openDM(id);
+}
+function updateRel(id,type){ const r=G.relationships.find(x=>x.id===id); if(r)r.type=type; showFriends(); renderChannels(); }
+
+/* ============ moderation (added to profile modal via showProfile hook) ============ */
+async function moderate(uid,guildId){
+  const g=G.guilds.get(guildId); const mem=G.members.get(guildId)?.get(uid);
+  const roles=(g?.roles||[]).filter(r=>r.id!==guildId);
+  const box=modal(`<h2>Manage ${esc(displayName(uid,guildId))} <span class="x"><i class="fa-solid fa-xmark"></i></span></h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn" data-m="kick">Kick</button>
+      <button class="btn danger" data-m="ban">Ban</button>
+      <button class="btn" data-m="timeout">Timeout 10m</button>
+      <button class="btn" data-m="untimeout">Clear timeout</button></div>
+    <div class="mrole">Roles</div>
+    ${roles.map(r=>`<label style="display:block;padding:4px"><input type="checkbox" data-role="${r.id}" ${mem&&mem.roles?.includes(r.id)?'checked':''}> <span style="color:#${(r.color||10329501).toString(16).padStart(6,'0')}">${esc(r.name)}</span></label>`).join('')}`);
+  box.querySelector('.x').onclick=closeModal;
+  box.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
+    const act=b.dataset.m;
+    if(act==='kick'&&confirm('Kick?')) api(`/guilds/${guildId}/members/${uid}`,{method:'DELETE'}).then(()=>{toast('Kicked');closeModal();}).catch(e=>toast(e.message));
+    else if(act==='ban'&&confirm('Ban?')) api(`/guilds/${guildId}/bans/${uid}`,{method:'PUT',body:JSON.stringify({delete_message_seconds:0})}).then(()=>{toast('Banned');closeModal();}).catch(e=>toast(e.message));
+    else if(act==='timeout'){ const until=new Date(Date.now()+600000).toISOString(); api(`/guilds/${guildId}/members/${uid}`,{method:'PATCH',body:JSON.stringify({communication_disabled_until:until})}).then(()=>toast('Timed out')).catch(e=>toast(e.message)); }
+    else if(act==='untimeout') api(`/guilds/${guildId}/members/${uid}`,{method:'PATCH',body:JSON.stringify({communication_disabled_until:null})}).then(()=>toast('Cleared')).catch(e=>toast(e.message));
+  });
+  box.querySelectorAll('[data-role]').forEach(cb=>cb.onchange=()=>{
+    const rid=cb.dataset.role, method=cb.checked?'PUT':'DELETE';
+    api(`/guilds/${guildId}/members/${uid}/roles/${rid}`,{method}).then(()=>{ const mm=G.members.get(guildId)?.get(uid); if(mm){ mm.roles=mm.roles||[]; if(cb.checked)mm.roles.push(rid); else mm.roles=mm.roles.filter(x=>x!==rid); } }).catch(e=>{toast(e.message);cb.checked=!cb.checked;});
+  });
+}
+
+/* ============ server management ============ */
+async function serverSettings(gid){
+  const g=G.guilds.get(gid); const owner=g.owner_id===G.user?.id;
+  const box=modal(`<h2>${esc(g.name)} <span class="x"><i class="fa-solid fa-xmark"></i></span></h2>
+    <div class="mrole">Server</div>
+    <input id="gname" value="${esc(g.name)}">
+    <button class="btn" id="save-guild">Rename</button>
+    <button class="btn" id="new-invite" style="margin-left:8px">Create invite</button>
+    <button class="btn danger" id="leave" style="margin-left:8px">${owner?'(owner)':'Leave server'}</button>
+    <div class="mrole">Channels</div>
+    <div id="ch-list"></div>
+    <div style="display:flex;gap:6px;margin-top:8px"><input id="new-ch" placeholder="new channel name" style="margin:0"><button class="btn" id="add-ch">Add</button></div>
+    <div class="mrole">Roles</div><div id="role-list"></div>
+    <div style="display:flex;gap:6px;margin-top:8px"><input id="new-role" placeholder="new role name" style="margin:0"><button class="btn" id="add-role">Add</button></div>
+    <div class="mrole">Scheduled Events</div><div id="ev-list">…</div>`);
+  box.querySelector('.x').onclick=closeModal;
+  const chl=box.querySelector('#ch-list');
+  chl.innerHTML=[...G.channels.values()].filter(c=>c.guild_id===gid&&c.type!==4).map(c=>
+    `<div class="sr" style="display:flex;justify-content:space-between"><span>${channelIcon(c)||'#'} ${esc(c.name)}</span><span><button class="iconbtn" data-edch="${c.id}"><i class="fa-solid fa-pen"></i></button><button class="iconbtn" data-delch="${c.id}"><i class="fa-solid fa-trash"></i></button></span></div>`).join('');
+  chl.querySelectorAll('[data-delch]').forEach(b=>b.onclick=()=>{ if(confirm('Delete channel?')) api(`/channels/${b.dataset.delch}`,{method:'DELETE'}).then(()=>{G.channels.delete(b.dataset.delch);serverSettings(gid);renderChannels();}).catch(e=>toast(e.message)); });
+  chl.querySelectorAll('[data-edch]').forEach(b=>b.onclick=()=>{ const c=G.channels.get(b.dataset.edch); const nn=prompt('Channel name:',c.name); if(nn) api(`/channels/${c.id}`,{method:'PATCH',body:JSON.stringify({name:nn})}).then(()=>{c.name=nn;serverSettings(gid);renderChannels();}).catch(e=>toast(e.message)); });
+  box.querySelector('#add-ch').onclick=()=>{ const n=box.querySelector('#new-ch').value.trim(); if(!n)return; api(`/guilds/${gid}/channels`,{method:'POST',body:JSON.stringify({name:n,type:0})}).then(c=>{ingestChannel(c);serverSettings(gid);renderChannels();}).catch(e=>toast(e.message)); };
+  box.querySelector('#save-guild').onclick=()=>{ const n=box.querySelector('#gname').value.trim(); api(`/guilds/${gid}`,{method:'PATCH',body:JSON.stringify({name:n})}).then(()=>{g.name=n;toast('Renamed');selectGuild(gid);}).catch(e=>toast(e.message)); };
+  box.querySelector('#leave').onclick=()=>{ if(owner){toast("Owners can't leave");return;} if(confirm('Leave server?')) api(`/users/@me/guilds/${gid}`,{method:'DELETE'}).then(()=>{G.guilds.delete(gid);closeModal();selectGuild('@me');renderRail();}).catch(e=>toast(e.message)); };
+  box.querySelector('#new-invite').onclick=async()=>{ const ch=[...G.channels.values()].find(c=>c.guild_id===gid&&c.type===0); try{ const inv=await api(`/channels/${ch.id}/invites`,{method:'POST',body:JSON.stringify({max_age:86400})}); navigator.clipboard?.writeText('https://discord.gg/'+inv.code); toast('Invite copied: '+inv.code); }catch(e){toast(e.message);} };
+  const rl=box.querySelector('#role-list');
+  rl.innerHTML=(g.roles||[]).filter(r=>r.id!==gid).sort((a,b)=>b.position-a.position).map(r=>
+    `<div class="sr" style="display:flex;justify-content:space-between"><span style="color:#${(r.color||10329501).toString(16).padStart(6,'0')}">${esc(r.name)}</span><button class="iconbtn" data-delrole="${r.id}"><i class="fa-solid fa-trash"></i></button></div>`).join('');
+  rl.querySelectorAll('[data-delrole]').forEach(b=>b.onclick=()=>{ if(confirm('Delete role?')) api(`/guilds/${gid}/roles/${b.dataset.delrole}`,{method:'DELETE'}).then(()=>{g.roles=g.roles.filter(r=>r.id!==b.dataset.delrole);serverSettings(gid);}).catch(e=>toast(e.message)); });
+  box.querySelector('#add-role').onclick=()=>{ const n=box.querySelector('#new-role').value.trim(); if(!n)return; api(`/guilds/${gid}/roles`,{method:'POST',body:JSON.stringify({name:n})}).then(r=>{(g.roles=g.roles||[]).push(r);serverSettings(gid);}).catch(e=>toast(e.message)); };
+  try{ const evs=await api(`/guilds/${gid}/scheduled-events`); box.querySelector('#ev-list').innerHTML=evs.length?evs.map(e=>`<div class="sr"><i class="fa-solid fa-calendar"></i> ${esc(e.name)} — ${esc(new Date(e.scheduled_start_time).toLocaleString())}</div>`).join(''):'No events.'; }
+  catch{ box.querySelector('#ev-list').textContent='—'; }
+}
+
+/* ============ slash commands (best-effort, user-account interactions) ============ */
+async function runSlash(){
+  const cid=G.activeChannel, c=G.channels.get(cid), gid=c?.guild_id;
+  const box=modal(`<h2>Slash Commands <span class="x"><i class="fa-solid fa-xmark"></i></span></h2><input id="scq" placeholder="Search commands…"><div class="searchres" id="scres">Loading…</div>`);
+  box.querySelector('.x').onclick=closeModal;
+  let cmds=[];
+  try{
+    const q=gid?`/guilds/${gid}/application-command-index`:`/channels/${cid}/application-command-index`;
+    const idx=await api(q); cmds=idx.application_commands||[];
+  }catch(e){ box.querySelector('#scres').innerHTML='Command index unavailable: '+esc(e.message); return; }
+  const render=f=>{ const res=box.querySelector('#scres');
+    res.innerHTML=cmds.filter(cm=>cm.name.includes(f)).slice(0,40).map(cm=>`<div class="sr" data-ci="${cm.id}">/${esc(cm.name)} <span style="color:var(--grey)">${esc(cm.description||'')}</span></div>`).join('')||'No commands.';
+    res.querySelectorAll('[data-ci]').forEach(d=>d.onclick=()=>{ const cm=cmds.find(x=>x.id===d.dataset.ci); invokeSlash(cm,gid,cid); }); };
+  box.querySelector('#scq').oninput=e=>render(e.target.value.toLowerCase()); render('');
+}
+async function invokeSlash(cm,gid,cid){
+  closeModal();
+  const nonce=String((BigInt(Date.now())-1420070400000n)<<22n);
+  try{
+    await api('/interactions',{method:'POST',body:JSON.stringify({
+      type:2, application_id:cm.application_id, guild_id:gid, channel_id:cid,
+      session_id:G.sessionId, nonce,
+      data:{version:cm.version, id:cm.id, name:cm.name, type:cm.type, options:[], application_command:cm, attachments:[]}
+    })});
+    toast('/'+cm.name+' sent');
+  }catch(e){ toast('Slash failed: '+e.message); }
+}
+
+/* ============ REST bootstrap (primary — gateway READY is too large for the tunnel) ============ */
+async function bootREST(){
+  const guilds=await api('/users/@me/guilds');         // basic info: id, name, icon (top-level here)
+  for(const g of guilds) G.guilds.set(g.id,g);
+  try{ const dms=await api('/users/@me/channels'); for(const c of dms) ingestChannel(c); }catch{}
+  try{ G.relationships=await api('/users/@me/relationships'); for(const r of G.relationships){ if(r.user)G.users.set(r.user.id,r.user);} }catch{ G.relationships=[]; }
+  renderMe(); renderRail(); selectGuild('@me');
+}
+const guildLoaded=gid=>[...G.channels.values()].some(c=>c.guild_id===gid);
+async function loadGuild(gid){
+  const [chans,detail]=await Promise.all([api(`/guilds/${gid}/channels`), api(`/guilds/${gid}`).catch(()=>null)]);
+  for(const c of chans){ c.guild_id=gid; ingestChannel(c); }
+  if(detail){ const g=G.guilds.get(gid); if(g){ g.roles=detail.roles; g.emojis=detail.emojis; g.owner_id=detail.owner_id; } }
+}
+
+/* ============ entry ============ */
+$('#go').onclick=async()=>{ const t=$('#tok').value.trim().replace(/^"|"$/g,''); if(t)token=t; if(!token){gstatus('Paste a token first.',true);return;} start(); };
+async function start(){
+  $('#go').disabled=true;
+  try{
+    await connect();
+    gstatus('Authenticating…');
+    G.user=await api('/users/@me');
+    if(!BAKED_TOKEN) localStorage.setItem('dtoken',token);
+    $('#gate').style.display='none'; $('#app').style.display='flex';
+    renderMe();
+    gstatus('Loading servers…');
+    await bootREST();                    // primary: initial state via REST (works through tunnel at any size)
+    openGateway().catch(e=>console.warn('gateway (realtime) unavailable:',e));  // enhancement: small realtime events
+  }catch(e){
+    gstatus(String(e.message||e),true); $('#go').disabled=false;
+    if(String(e).includes('401')){ $('#gate').style.display='flex'; $('#app').style.display='none'; }
+  }
+}
+document.body.dataset.skin=localStorage.getItem('skin')||'default';
+if(token){ $('#tok').value=token; start(); }
+</script>
+</body>
+</html>
