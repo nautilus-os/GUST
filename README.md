@@ -1,212 +1,249 @@
 <div align="center">
 
-# GUST, by [Nautilus Labs](https://github.com/nautilus-os)
+<img width="381" height="116" alt="image(1)" src="https://github.com/user-attachments/assets/2de50ea3-8caf-44da-b30e-a52f540ac30b" />
+
+by [Nautilus Labs](https://github.com/nautilus-os)
 
 ![version](https://img.shields.io/badge/version-1.0-blue?style=flat-square)
 ![license](https://img.shields.io/badge/license-AGPLv3-green?style=flat-square)
 ![no service workers](https://img.shields.io/badge/service%20workers-absolutely%20not-red?style=flat-square)
 ![totally working svg](https://img.shields.io/badge/svg%20functionality-gorgeous%20and%20beautiful-blue?style=flat-square)
 
+A fully featured web proxy that lives in a single HTML file, and the OG single-file proxy
+
 </div>
 
----
+## contents
 
-## Trailer
+- [trailer](#trailer)
+- [links](#links)
+- [what is this](#what-is-this)
+- [why schools cant block it](#why-schools-cant-block-it)
+- [how it works](#how-it-works)
+- [how the svg works](#how-the-svg-works)
+- [alternative formats](#alternative-formats)
+- [features](#features)
+- [getting started](#getting-started)
+- [tech stack](#tech-stack)
+- [credits](#credits)
+- [known bugs and limitations](#known-bugs-and-limitations)
+
+## trailer
 
 <div align="center">
 
 <video src="https://raw.githubusercontent.com/nautilus-os/GUST/main/gust_update_trailer.mp4" controls width="100%"></video>
 
-*[Watch / Download the GUST v4.0 Update Trailer (1080p, 128 BPM)](./gust_update_trailer.mp4)*
+[watch or download the GUST v4.0 update trailer](./gust_update_trailer.mp4) · 1080p · 128 BPM
 
 </div>
 
----
+## links
 
-## Links
+> **use the `index.html` in this repo instead of the links below.** the svg is many updates behind and much slower.
 
-*PLEASE USE THE INDEX.HTML FILE IN THIS REPO INSTEAD OF A LINK. THE SVG IS MANY UPDATED BEHIND AND MUCH SLOWER
+- [jsDelivr SVG](https://cdn.jsdelivr.net/gh/nautilus-os/GUST@latest/svg/site.svg)
+- [gust-browser.vercel.app](https://gust-browser.vercel.app)
 
-- https://cdn.jsdelivr.net/gh/nautilus-os/GUST@latest/svg/site.svg
-- https://gust-browser.vercel.app
+## what is this
 
----
-## What is this?
+GUST is a full-featured web proxy that lives entirely inside a single HTML file, which means no setup, no hosting, and no terminal access, just the ability to open an HTML file. It was built by the Nautilus Labs team as a replacement for every other proxy out there (which suffer from their links being able to be blocked) and to put an end to school blocking once and for all. It's also the original project that many proxies advertised as "single-file" or "HTML" are built off of, with Vertx, HORIZON, NEXUS, NLGEP, and more being forks of this repo right here. 
 
-GUST is a full-featured web proxy that lives entirely inside a single HTML file, allowing you to use it without any setup, hosting, or terminal access. It was built by the Nautilus Labs team to be a replacement for every single other proxy out there, and to put an end to school blocked proxies once and for all. 
+## why schools cant block it
 
----
+Most web proxies rely on a **service worker**, a background script that intercepts network requests before they reach the browser. Service workers always need a live server, so a traditional proxy only works at one specific URL. Blocking that URL and means hunting for another, which means Discord link bots, unblocked game sites, and the whole hassle. It's a cat-and-mouse game where someone posts a link, it works for a day or two, then gets blocked.
 
-## Why schools can't block it 
+School filters, admin-installed extensions (Securly, Lightspeed Systems, Linewize, Blocksi, Deledao, iBoss, ContentKeeper, AristotleK12, are notable examples, among others), and managed browser policies are very good at blocking links. Schools keep blocklists that grow every day, and many filtering extensions use AI to scan screens in real time and read link metadata to spot proxy patterns and add them automatically. Many of them also control what can run in the background, which is the big weak spot for current proxy sites.
 
-Every single web proxy out there relies on something called a **Service Worker**, a background script that intercepts network requests before they reach the browser. It's an integral part of any other web proxy you use, allowing the proxy to communicate with its server and proxy your requests, but Service Workers ALWAYS require a live server to function. That means traditional proxies only work when hosted at a specific URL. Block that URL, and the proxy is dead. You're probably already familiar with the cat-and-mouse game between you and your admin, where someone makes a link, it gets used for a day or two, then gets blocked.
+GUST doesn't use service workers at all, and most of these extensions can not scan local files. Here's what it does instead:
 
-School network filters, admin installed extensions (think Securly,  Lightspeed Systems, Securly, Linewize, Blocksi, etc.) and admin-controlled browsers (like Chromebook MDM policies) are very good at exactly this. Your school maintains blocklists, with specific sites added every day to this list of sites you can't access. Many filtering extensions also have more advanced features, where they read a links metadata to detect proxy patterns and automatically add them to the blocklist. An even higher number of these extensions control what can run in the background, which is a big achilles heel for every single current proxy site available. 
-GUST doesn't use Service Workers at all. Heres what we came up with instead:
+<img width="1440" height="1040" alt="GUST architecture diagram" src="https://github.com/user-attachments/assets/f5403020-c0b4-4d89-b795-cfa11b898c78" />
 
-<img width="1440" height="1040" alt="image" src="https://github.com/user-attachments/assets/f5403020-c0b4-4d89-b795-cfa11b898c78" /><br>
+It uses **libcurl.js**, a full HTTP library compiled to WebAssembly, to make requests through a WebSocket tunnel called the **WISP protocol**. Thanks to Mercury Workshop for these. The whole proxy engine runs as plain JavaScript inside a single HTML file, which means:
 
-Instead, it uses **libcurl.js**, a full HTTP library compiled to WebAssembly, to make requests directly through a WebSocket tunnel called the WISP protocol. (Thanks to Mercury Workshop for these) The entire proxy engine runs as plain JavaScript inside a single HTML file. This means:
+- **it runs as a local file.** `file://` works, with no server and no domain to block.
+- **it can be hosted anywhere static files work.** GitHub Pages, Vercel, Netlify, a USB drive, a Google Doc, a Google Site, and so on.
+- **it can be hosted on jsDelivr or other CDNs.** The site loads through one SVG file.
+- **there's no service worker to kill.** It never registered one.
+- **it can be renamed, embedded in an iframe, or wrapped in another HTML file.**
+- **it can be pasted into any WYSIWYG HTML editor.** It's just HTML with CSS and JS inlined.
+- **it can be compiled into a `blob:` or `data:` URL** and opened that way.
+- **it can be written to an `about:blank` page** and used from there.
 
-- ✅ **It can run as a local file** (`file://`), with no server and no domain to block
-- ✅ **It can be hosted anywhere static files work**: GitHub Pages, Vercel, Netlify, a USB drive, a Google Doc, a Google Site, etc.
-- ✅ **It can be hosted on JSDelivr or CDN sites**, because the site can be loaded through one SVG file
-- ✅ **It has no Service Worker to kill**, because it never registered one
-- ✅ **It can be renamed, embedded in an iframe, or wrapped in another HTML file**, giving the filter nothing to latch onto
-- ✅ **It can be copy-pasted into any WYSIWYG HTML editor on the web**, because again, it's just HTML with CSS and JS inlined
-- ✅ **It can be compiled into a blob: or data: url and opened that way**, again, HTML
-- ✅ **It can be written to an about:blank page and used from there**, need I repeat why?
+The short version: most blockers can only block URLs. GUST is a file. Blocking a file means breaking a big part of the normal browsing experience for students, and HTML can be hosted or opened pretty much anywhere. No more whack-a-mole.
 
-The short version: most blockers can only block URLs. GUST is a file. You can't block a file without obliterating a cruical part of the student user experience, and even if they take that drastic step, well, HTML can be hosted or opened in litrally anything. It's the frame of the world wide web. no more whack-a-mole, cat-and-mouse game of finding unblocked links and your school blocking them!
+## screenshots
 
----
+<details>
+<summary>show screenshots</summary>
 
-## Pics
-<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/93db1bf0-2e4e-431e-a273-79f9229df4f4" />
-<img width="1919" height="969" alt="image" src="https://github.com/user-attachments/assets/fcc15a77-dde1-4d22-bfc7-d809acfe2891" />
-<img width="1920" height="973" alt="image" src="https://github.com/user-attachments/assets/c1388250-65a4-4878-9481-a2539c33079e" />
-<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/3d332a9f-7713-419d-9350-bbe6c104a892" />
-<img width="1920" height="973" alt="image" src="https://github.com/user-attachments/assets/3254ba60-0636-4ae9-962c-7173c0b358de" />
-<img width="1920" height="973" alt="image" src="https://github.com/user-attachments/assets/0914ae53-eb7c-432a-9566-55c6923818ed" />
-<img width="1920" height="973" alt="image" src="https://github.com/user-attachments/assets/17fb9ac8-15c8-4881-b65f-a0dc92324256" />
+<br>
 
----
+<table>
+<tr>
+<td><img width="100%" alt="GUST screenshot 1" src="https://github.com/user-attachments/assets/93db1bf0-2e4e-431e-a273-79f9229df4f4" /></td>
+<td><img width="100%" alt="GUST screenshot 2" src="https://github.com/user-attachments/assets/fcc15a77-dde1-4d22-bfc7-d809acfe2891" /></td>
+</tr>
+<tr>
+<td><img width="100%" alt="GUST screenshot 3" src="https://github.com/user-attachments/assets/c1388250-65a4-4878-9481-a2539c33079e" /></td>
+<td><img width="100%" alt="GUST screenshot 4" src="https://github.com/user-attachments/assets/3d332a9f-7713-419d-9350-bbe6c104a892" /></td>
+</tr>
+<tr>
+<td><img width="100%" alt="GUST screenshot 5" src="https://github.com/user-attachments/assets/3254ba60-0636-4ae9-962c-7173c0b358de" /></td>
+<td><img width="100%" alt="GUST screenshot 6" src="https://github.com/user-attachments/assets/0914ae53-eb7c-432a-9566-55c6923818ed" /></td>
+</tr>
+<tr>
+<td colspan="2"><img width="100%" alt="GUST screenshot 7" src="https://github.com/user-attachments/assets/17fb9ac8-15c8-4881-b65f-a0dc92324256" /></td>
+</tr>
+</table>
 
-## How it works
+</details>
 
-When you type a URL, GUST fetches the entire page through a WebAssembly HTTP client, rewrites every resource URL, injects a proxy runtime script, and renders the result in a sandboxed iframe. It's important to note that the iframe is purely for sandboxing, and the sites you visit inside GUST have already been proxied. In other low-quality "proxies" that present themselves as able to work without a serviceworker, an iframe is often used to simply point to another URL (e.g., <iframe src="[https://blocked-site.com](https://blocked-site.com)">), with no additional rewriting or proxying at all. This fails immediately because filters can see the request to the blocked domain and kills it. Inside GUST, GUST fetches raw data through a Wisp tunnel and scrubs the code to redirect every link and resource back to itself, it injects that modified payload into the iframe as a sandboxed environment. This ensures the proxied site can run its own scripts and styles without breaking the GUST interface or leaking your real activity to the network filter, and ensures the only request filters can see is a request to the Wisp server. Here's what that looks like step by step:
+## how it works
 
-<img width="1440" height="1178" alt="image" src="https://github.com/user-attachments/assets/c2cbd934-4c5f-4341-95ae-190c9f66d828" /><br>
+When you type a URL, GUST fetches the full page through the WebAssembly HTTP client, rewrites every resource URL, injects a proxy runtime script, and renders the result in a sandboxed iframe. The iframe is there for sandboxing. The sites inside it have already been proxied.
 
+Other low-quality "proxies" that work without a service worker often just point an iframe at the target URL, with no rewriting at all. That fails right away, because filters can see the request to the blocked domain. GUST fetches raw data through a WISP tunnel and rewrites every link and resource to point back at itself, so the only request a filter can see is one to the WISP server. The proxied site can run its own scripts and styles without breaking the GUST interface.
 
-Every page GUST loads gets a small script injected before anything else runs. This script intercepts virtually every way a page can try to escape the proxy: `location.href`, `window.open`, form submissions, `XMLHttpRequest`, `fetch`, `WebSocket`, `Worker`, `EventSource`, history API pushes, anchor clicks, and even the Navigation API used by modern SPAs. It also spoofs `document.cookie`, `localStorage`, `sessionStorage`, and IndexedDB so pages behave as if they're on their real origin. All network traffic also flows through a WISP WebSocket server, so your real IP is never exposed to the sites you visit. The WISP server acts as a TCP/TLS relay, and the destination server only ever sees the relay's address, not yours. You can self-host a WISP server or use a public one, and GUST supports server switching in settings.
+Here's what that looks like step by step:
 
----
+<img width="1440" height="1178" alt="GUST request flow" src="https://github.com/user-attachments/assets/c2cbd934-4c5f-4341-95ae-190c9f66d828" />
 
-## How the SVG works
+Every page GUST loads gets a small script injected before anything else runs. It intercepts the ways a page can try to escape the proxy: `location.href`, `window.open`, form submissions, `XMLHttpRequest`, `fetch`, `WebSocket`, `Worker`, `EventSource`, history API pushes, anchor clicks, and the Navigation API used by modern SPAs. It also spoofs `document.cookie`, `localStorage`, `sessionStorage`, and IndexedDB so pages behave as if they're on their real origin.
 
-As you know, GUST was built to run in a single HTML file. With this logic, we can split the assets to fit in their own files, being CSS and JS respectively. Then, we use foreign objects in a .svg file to load the HTML inside the SVG, also utilizing the HTML schema used for SVGs. Finally, we make sure that all content is XML safe before being loaded, which prevents errors during JavaScript execution.
+All traffic flows through a WISP WebSocket server, so your real IP stays hidden from the sites you visit. The WISP server acts as a TCP/TLS relay, which means destination servers only ever see the relay's address. You can self-host a WISP server or use a public one, and GUST supports switching servers in settings.
 
----
+## how the svg works
 
-## Alternative formats (`alts/`)
+GUST was built to run in a single HTML file. For the SVG version, the assets are split into their own CSS and JS files. Then `<foreignObject>` in an `.svg` file loads the HTML inside it, using the HTML namespace that SVG already supports. Finally, all content is made XML-safe before it loads, which prevents JavaScript errors at runtime.
 
-Because GUST is completely self-contained with no Service Worker, it doesn't have to live in an `.html` file at all. The [`alts/`](./alts/) folder packs the latest `index.html` into 30+ alternative formats using a self-extracting gzipped payload (`DecompressionStream('gzip')`) — keeping every build byte-for-byte identical to `index.html` while shrinking most files from ~4.1 MB down to ~1.7 MB:
+## alternative formats
 
-- **Browser-native XML:** `.svg`, `.svgz`, `.xml`, `.xhtml`, `.xht`, `.mml` (MathML), `.rss`, `.atom`
-- **HTML launchers & cloakers:** `gust-compact.html`, `.htm`, `.shtml`, `gust-blob-launcher.html`, `gust-about-blank.html`, `.hta`
-- **Archives, packages & extensions:** `.webarchive` (Safari), `.epub` (EPUB 3), `.scorm.zip` (LMS), `.wgt` (W3C Widget), `.nw` (NW.js), `gust-extension/` (Chrome/Edge MV3), `.xpi` (Firefox), `.mhtml`
-- **URLs, shortcuts & notebooks:** `gust-data-url.txt`, `gust-bookmarklet.txt`, `.url`, `.webloc`, `.desktop`, `.ipynb` (Jupyter), `.md`
-- **Polyglots (valid as two formats at once):** `gust-polyglot.zip.html`, `gust-polyglot.gif.html`, `gust-polyglot.png.html`, `gust-polyglot.pdf.html`
+Because GUST has no service worker, it doesn't have to live in an `.html` file at all. The [`alts/`](./alts/) folder packs the latest `index.html` into 30+ formats using a self-extracting gzipped payload (`DecompressionStream('gzip')`). Every build is byte-for-byte identical to `index.html`, and most shrink from about 4.1 MB down to about 1.7 MB.
 
-See [`alts/README.md`](./alts/README.md) for usage details and platform notes. To regenerate all formats after editing `index.html`, run:
+| Category | Formats |
+|---|---|
+| Browser-native XML | `.svg`, `.svgz`, `.xml`, `.xhtml`, `.xht`, `.mml` (MathML), `.rss`, `.atom` |
+| HTML launchers and cloakers | `gust-compact.html`, `.htm`, `.shtml`, `gust-blob-launcher.html`, `gust-about-blank.html`, `.hta` |
+| Archives, packages, extensions | `.webarchive` (Safari), `.epub` (EPUB 3), `.scorm.zip` (LMS), `.wgt` (W3C Widget), `.nw` (NW.js), `gust-extension/` (Chrome/Edge MV3), `.xpi` (Firefox), `.mhtml` |
+| URLs, shortcuts, notebooks | `gust-data-url.txt`, `gust-bookmarklet.txt`, `.url`, `.webloc`, `.desktop`, `.ipynb` (Jupyter), `.md` |
+| Polyglots (valid as two formats) | `gust-polyglot.zip.html`, `gust-polyglot.gif.html`, `gust-polyglot.png.html`, `gust-polyglot.pdf.html` |
+
+See [`alts/README.md`](./alts/README.md) for usage details and platform notes. To regenerate every format after editing `index.html`, run:
 
 ```bash
 python3 alts/build_alts.py
 ```
 
----
-
-## Features
-
-GUST ships with more features than a proxy arguably needs, but we wanted your proxy browser experience to be as close to your normal one as possible.
-
-**Browser UX**
-- Multi-tab browsing with drag-to-reorder, mute, and tab caching
-- Bookmarks bar with favicon support
-- New tab page with favorites, clock, and customizable wallpaper
-- Recent browser history (stored locally)
-- Address bar with search engine integration (Brave, Bing)
-- All expected nav buttons
-- AI assistant
-
-**Privacy & blocking**
-- Built-in ad and tracker blocker with cosmetic filtering and customizable CSS filter rules
-- User-agent spoofing (request headers and `navigator.userAgent`)
-- WebRTC blocking to prevent IP leaks
-- Cookie jar isolation per origin
-
-**Developer tools**
-- Real-time request log with filtering, search, and type badges
-- DOM element inspector with styles, box model, element zapping, and attributes panels
-- Browser metrics panel (heap, cache, network, page performance)
-- Drag-to-resize side panels, left/right panel position toggle
-
-**File handling**
-- Built-in PDF viewer (PDF.js, paginated with zoom)
-- Built-in image viewer (zoom, pan, download)
-- Built-in video and audio players
-- Built-in text/code viewer with syntax highlighting
-- Range request support for video seeking
-- File downloading is proxied through GUST
-
-**Settings**
-- WISP server configuration with per-instance storage isolation
-- Concurrent request thread controls
-- Font size slider, panel width persistence
-- Bookmarks bar toggle, clock format (12/24h)
-- Keyboard shortcut editor
-- Full reset option (for when things go wrong, which they sometimes do)
-- A whole ton of options dude just look at it yourself 
-
-also tiktok works sometimes so thats pretty cool
-
----
-
-## Getting started
-
-**Option 1:  Just open the file**
-
-Download `index.html` and open it in any modern browser. That's it. That's the whole setup.
-
-**Option 2: Host it**
-
-Drop `index.html` on any static host. GitHub Pages, Vercel, Cloudflare Pages, Netlify, your university's free web hosting that's been running since 2003. They all work fine.
-
-**Option 3: Embed it**
-
-Put it inside another HTML file as an `<iframe>`. Works from a Blob URL. Works from a data URI (though large). Basically works from anywhere.
-
----
-
-## Tech stack
-
+## features
+ 
+### browser
+- multi-tab browsing with drag-to-reorder, mute, duplicate, reload, and reopen closed tab
+- tab caching keeps background tabs loaded (turn it off to save memory)
+- bookmarks bar you can show or hide, add and edit bookmarks, and favicons (optionally fetched through WISP)
+- new tab page with favorites, a clock (12 or 24 hour), and a wallpaper you can pick at random, upload, or set by URL
+- browsing history of up to 2,000 sites, stored locally
+- address bar with a search engine picker: Brave, DuckDuckGo, DDG HTML, Bing, or a custom engine 
+- find in page, a site info popup (protocol, cookies, cache), fullscreen toggle, and a download progress indicator
+- right-click menus for links, images, selected text, and tabs, including translate page and print
+- spellcheck, with native browser suggestions available via Shift + right-click
+- TikTok, Slither.io, Agar.io, and a whole other host of web games run flawlessly though GUST
+ 
+### ai assistant (experimental)
+- ask questions about the page you're on, or just chat
+- the assistant asks permission before it reads a page's content, URL, and title
+- attach images and it can read the text in them using browser OCR (Tesseract.js)
+- requests go through pollinations.ai and can be routed through WISP
+- the free tier has per-IP rate limits
+ 
+### privacy and blocking
+- ad and tracker blocker with a shield popup showing how many elements were blocked on the current page
+- pause blocking for a specific site, with an editable list of paused sites
+- custom CSS filter rules to hide elements by selector
+- user-agent spoofing for both the request header and `navigator.userAgent`
+- smart request headers that synthesize `Sec-Fetch-*` and `Referer` headers for CDNs and APIs that reject mismatched metadata
+- WebRTC blocking to stop direct peer connections that could expose your real IP (off by default, since it can break video calls)
+- console connection logging, off by default
+- encrypted password vault: entries are encrypted locally with PBKDF2-SHA256 and AES-256-GCM, and nothing leaves your device
+- optional Discord Anywhere redirect shim
+ 
+### skins
+- disguise GUST as Chrome, Opera GX, Firefox, or Zen: tabs, toolbar, menus, and extras are re-dressed to match
+- optionally match the User-Agent to the active skin, so sites see the masked browser's string
+- Opera GX extras: UI sound effects while the GX skin is on
+- GUST+ mode mixes tab styles, sidebars, and home screens from different skins, then lets you repaint everything with a color lab
+- GUST+ shape and type controls: corner radius, density, tab width, font size, and UI font
+- GUST+ toolbar modules, where every button is its own switch
+- copy and paste presets to share a setup
+ 
+### developer tools
+- real-time request log with filters (all, info, warn, error, stream), search, copy, and auto-scroll
+- element inspector with a DOM tree, breadcrumbs, and styles, box model, and attributes panels
+- element tools: copy selector, HTML, or text, scroll into view, hide, or zap an element
+- browser metrics panel (heap, cache, network, page performance)
+- drag-to-resize side panels, with a left or right position toggle
+ 
+### file handling
+- built-in PDF viewer (PDF.js, paginated, with zoom)
+- built-in image viewer with zoom and pan
+- built-in video and audio players
+- built-in text and code viewer for plain text, JSON, XML, CSV, and source files
+- range request support, so video seeking works on most sites
+- optional auto-download for file types GUST can't display (zip, exe, and so on)
+- file downloads are proxied through GUST
+ 
+### settings
+- WISP server: use a custom server, or enable a pool that rotates round-robin across benchmarked public servers
+- import WISP server lists from `.csv`, `.json`, `.md`, or `.txt` (handles 5,000+ servers)
+- fallback WISP server with its own retry policy, triggered by 5xx errors, timeouts, or DNS failures
+- concurrency controls for idle and active requests, parallel script processing, and image prefetching
+- font size slider, remembered panel widths, and auto fullscreen on launch
+- keyboard shortcut editor with a master on/off switch (Alt + key)
+- preferences backup: export or import settings, WISP servers, bookmarks, cookies, and saved sessions
+- language selection for the interface and spellcheck
+- automatic update checks against the GitHub repo, with a one-click update that replaces the browser in place and keeps your settings
+- an 18-step interactive tour
+- full reset (for when things go wrong, which they sometimes do)
+  
+## getting started
+ 
+1. **just open the file.** Download `index.html` and open it in any modern browser. That's the whole setup.
+2. **host it.** Drop `index.html` on any static host: GitHub Pages, Vercel, Cloudflare Pages, Netlify, or that university free-hosting page that's been running since 2003. They all work fine.
+3. **embed it.** Put it inside another HTML file as an `<iframe>`. It works from a Blob URL, from a data URI (though large), and basically from anywhere.
+ 
+## tech stack
+ 
 | Library | Version | Purpose |
 |---------|---------|---------|
 | libcurl.js | latest | HTTP client (WebAssembly) |
-| WISP protocol | — | WebSocket TCP tunneling |
+| WISP protocol | n/a | WebSocket TCP tunneling |
 | PDF.js | 4.2.67 | In-browser PDF rendering |
 | Font Awesome | 6.5.1 | Icons |
-| JetBrains Mono | — | Monospace font |
-| Space Grotesk | — | UI font |
+| JetBrains Mono | n/a | Monospace font |
+| Space Grotesk | n/a | UI font |
 | iso-639-1 | 2.1.11 | Language codes (for the language feature that is currently broken) |
-
----
-
-## Credits
-
-| Person | What they actually did |
-|--------|----------------------|
+ 
+## credits
+ 
+| Person | What they did |
+|--------|---------------|
 | **lanefiedler** | Built the original proxy framework and UI shell, which was built upon to become the proxy you see today |
-| **dinguschan** | Redesigned the browser interface, rewrote large portions of the proxy JS, added most of the current features |
-| **x8rr** | Ported GUST to SVG, Bug reports, feedback, light assistance, and the parts of this README |
+| **dinguschan** | Redesigned the browser interface, rewrote large portions of the proxy JS, and added most of the current features |
+| **x8rr** | Ported GUST to SVG, plus bug reports, feedback, light assistance, and parts of this README |
 | **Mercury Workshop** | Created the WISP protocol, the WebSocket tunneling layer that makes this all possible |
 | **ading2210** | Built libcurl.js, which is curl compiled to WebAssembly (absolute clutchup) |
-| **Mozilla Foundation** | PDF.js, honestly dude I can't write an entire PDF handler thats just too much and this already exists |
-
----
-
-## Known bugs and limitations
-
-- Some complex web features can't be fully proxied: native WebSockets from within a page, WebRTC (intentionally blockable via settings), and service workers inside proxied pages
-- Some links can't be followed inside GUST. For now just drag the link to the omnibox :/.
-- The language/spellcheck feature is listed in settings and labeled `[BROKEN]`. We know. It'l be fixed eventually
-- Very JavaScript-heavy SPAs may have edge cases in navigation interception.
-
----
-
+| **Mozilla Foundation** | PDF.js. honestly, writing a whole PDF handler is too much, and this already exists |
+ 
+## known bugs and limitations
+ 
+- some complex web features can't be fully proxied: native WebSockets from within a page, WebRTC (blockable in settings), and service workers inside proxied pages
+- some links can't be followed inside GUST. For now, drag the link to the omnibox
+- the language and spellcheck feature is listed in settings and labeled `[BROKEN]`. we know. it'll be fixed eventually
+- very JavaScript-heavy SPAs may have edge cases in navigation interception
+ 
 <div align="center">
-
+ 
 Made with ❤️ by Nautilus Labs
-
-</div>
+ 
+</div><img width="381" height="116" alt="image" src="https://github.com/user-attachments/assets/b60b6d2e-f10b-42de-a98c-606f5ca112ff" />
+<img width="381" height="116" alt="image" src="https://github.com/user-attachments/assets/e8e1c423-3a62-4347-bc17-5d0bd6f9a8f1" />
