@@ -245,5 +245,4 @@ python3 alts/build_alts.py
  
 Made with ❤️ by Nautilus Labs
  
-</div><img width="381" height="116" alt="image" src="https://github.com/user-attachments/assets/b60b6d2e-f10b-42de-a98c-606f5ca112ff" />
-<img width="381" height="116" alt="image" src="https://github.com/user-attachments/assets/e8e1c423-3a62-4347-bc17-5d0bd6f9a8f1" />
+</div>
