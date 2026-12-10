@@ -17,7 +17,7 @@
 
 <video src="https://raw.githubusercontent.com/nautilus-os/GUST/main/gust_update_trailer.mp4" controls width="100%"></video>
 
-*[Watch / Download the GUST v4.0 Update Trailer (1080p, 128 BPM)](./gust_update_trailer.mp4)*
+*[Watch / Download the GUST v4.0 Update Trailer (1080p, 128 BPM)](https://raw.githubusercontent.com/nautilus-os/GUST/main/gust_update_trailer.mp4)*
 
 </div>
 
