@@ -15,6 +15,7 @@ A fully featured web proxy that lives in a single HTML file, and the OG single-f
 
 ## contents
 
+- [release notes](#release-notes)
 - [trailer](#trailer)
 - [links](#links)
 - [what is this](#what-is-this)
@@ -27,6 +28,42 @@ A fully featured web proxy that lives in a single HTML file, and the OG single-f
 - [tech stack](#tech-stack)
 - [credits](#credits)
 - [known bugs and limitations](#known-bugs-and-limitations)
+
+## release notes
+
+### latest update (vs. previous `main`)
+
+**gust link — gust drop & watch party**
+- **gust drop:** share tabs and links with nearby GUST users via auto-discovery or a 4-letter Drop code (MQTT-over-WebSocket) with toast notifications
+- **watch party (co-browsing):** create or join rooms with a short code for synced URL navigation, live shared peer cursors, an on-screen drawing/annotation canvas, floating emoji reactions, and built-in party chat
+
+**transport overhaul — bare v3, hybrid mode & adaptive pool**
+- **bare server v3 (experimental):** plain HTTPS (`https://`) transport with zero WebSockets (`wss://`), supporting **hybrid mode** (WISP + Bare v3 simultaneously) and **bare-only mode** (locks strictly to Bare v3 with automatic failover)
+- **adaptive AIMD pool scheduler:** replaces blind round-robin with live EWMA throughput/latency tracking, dynamic concurrency limits, and self-learning rate-limit (`429`) cooldowns across both WISP and Bare v3 servers
+- **custom links & self-hosting guide:** added Custom WISP Links and Custom Bare v3 Links managers, unified WISP + Bare pool list importing, and an in-app **Make Your Own WISP Proxy (No-Coder Guide)** in Settings
+
+**multi-provider ai assistant**
+- expanded the AI sidebar beyond Pollinations to support **Pollinations (no key)**, **Groq**, **OpenRouter**, **Kilo AI Gateway**, and **custom OpenAI-compatible endpoints**, with live model catalog fetching and a quick model selector
+
+**spotify web player (`open.spotify.com`)**
+- added a dedicated `open.spotify.com` playback bridge that stubs `MediaSource` (avoiding encrypted CENC/Widevine `MEDIA_ERR_DECODE` errors in `file://` contexts), resolves tracks via YouTube InnerTube, and syncs audio playback and seeking with Spotify's UI
+- seeded Spotify in the default bookmarks
+
+**customization, skins & seasonal theme**
+- **custom skin studio:** new `Custom` skin with a live-applying CSS editor and a **Draw Scribble → CSS Snippet** canvas pad (custom brush color/size, CSS `mask` auto-tinting, undo/clear/insert)
+- **holiday theme (christmas):** opt-in festive theme with GPU-friendly batched snowfall (auto-paused when hidden), twinkling fairy lights, aurora skies, candy-cane accents, and interactive Easter eggs (clickable flying Santa sleigh, clickable gifts, jingle chimes/Jingle Bells, typing snowplow, secret codewords)
+- **opera gx corner:** added a **Games to play** quick-launch section (`snake.io`, `agar.io`, `paperio.site`) and lazy on-demand SFX synthesis
+
+**performance & engine upgrades**
+- **off-main-thread `libcurl.wasm` Web Worker:** moved the ~2 MB `libcurl.js`/WASM networking stack into a Web Worker (with automatic main-thread fallback) and replaced fixed-interval polling with an adaptive idle-backoff scheduler
+- **faster startup & JS rewriting:** deferred `acorn` parsing, loaded shell UI assets directly with automatic WISP fallback (keeping proxied page iframes strictly locked to `GUST_STRICT_FRAME_CSP`), added an LRU JS rewrite cache (128 entries / 16 MB), expanded the JS rewrite Worker pool, cached CSS `url()` data-URI rewrites, and lazy-initialized GUST+ UI
+- **iGPU & UI responsiveness:** removed heavy `backdrop-filter: blur(...)` layers across modals/overlays/cards, added CSS `contain` hints, batched layout updates in `requestAnimationFrame`, deferred log DOM rendering, chunked `MutationObserver` scans, and throttled background timers when hidden
+- **faster adblock & extension DNR matching:** added domain-indexed lookup and caching for extension `declarativeNetRequest` rules, plus compiled exact-host matching for built-in network filters
+
+**web platform, caching & reliability fixes**
+- **RFC 9111 HTTP caching:** added `stale-while-revalidate` background revalidation, `Last-Modified` heuristic freshness, `ETag`-only `304` revalidation, `Vary: Accept-Encoding` support for decoded payloads, unsafe-method (`POST`/`PUT`/`DELETE`/`PATCH`) cache invalidation, and batched IndexedDB writes
+- **service worker emulation:** routed controlled page `fetch`/XHR requests through emulated SW `fetch` handlers (`FetchEvent`), added `Cache`/`CacheStorage` shims, `waitUntil` lifecycle tracking, scope-based `getRegistration()`, and registration persistence
+- **iframe, redirect & beacon fixes:** queued early `postMessage` calls until proxied iframes finish loading, hardened `HTMLIFrameElement.prototype.contentWindow`, handled manual redirect chains (`redirect: 'manual'`) with per-hop `Set-Cookie` capture in streaming fetches, improved `navigator.sendBeacon` body/Content-Type handling, and fixed extension popup resize/close race conditions
 
 ## trailer
 
