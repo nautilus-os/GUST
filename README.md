@@ -9,8 +9,6 @@
 
 </div>
 
-***Follow [this guide](docs/wispguide.md) to make your own WISP protocol server to use!***
-
 ---
 
 ## Trailer
@@ -31,6 +29,8 @@
 
 - https://cdn.jsdelivr.net/gh/nautilus-os/GUST@latest/svg/site.svg
 - https://gust-browser.vercel.app
+
+***Follow [this guide](docs/wispguide.md) to make your own WISP protocol server to use!***
 
 ---
 ## What is this?
