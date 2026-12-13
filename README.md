@@ -233,6 +233,7 @@ python3 alts/build_alts.py
 | **Mercury Workshop** | Created the WISP protocol, the WebSocket tunneling layer that makes this all possible |
 | **ading2210** | Built libcurl.js, which is curl compiled to WebAssembly (absolute clutchup) |
 | **Mozilla Foundation** | PDF.js. honestly, writing a whole PDF handler is too much, and this already exists |
+| **CJTG999** | Wrote the contributing, forking/modifying, and WISP setup guides in `docs/` |
  
 ## known bugs and limitations
  
