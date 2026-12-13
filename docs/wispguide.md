@@ -4,10 +4,8 @@
 
 A practical, beginner-friendly guide to deploying a WISP server with **GitHub** and **Cloudflare Workers**, then connecting it to **GUST**.
 
-> \*\*GUST\*\* is a powerful single-file web proxy by \[Nautilus Labs](https://github.com/nautilus-os).  
-> Official repo: \[https://github.com/nautilus-os/GUST](https://github.com/nautilus-os/GUST)
-
-\---
+> **GUST** is a powerful single-file web proxy by [Nautilus Labs](https://github.com/nautilus-os).  
+> Official repo: [https://github.com/nautilus-os/GUST](https://github.com/nautilus-os/GUST)
 
 ## Why This Method?
 
@@ -23,7 +21,7 @@ With this setup you get:
 
 This is one of the simplest ways to run your own WISP server for personal use.
 
-\---
+---
 
 ## What You’ll Need
 
@@ -33,7 +31,7 @@ This is one of the simplest ways to run your own WISP server for personal use.
 
 That’s it.
 
-\---
+---
 
 ## Important Limitations
 
@@ -45,7 +43,7 @@ Cloudflare Workers are great for light/personal use, but they have constraints:
 
 For casual personal use with GUST it works well. For heavy usage you may eventually want a real VPS-based WISP server.
 
-\---
+---
 
 ## Option 1: Deploy Mercury Workshop’s Official Workers Server (Recommended Starting Point)
 
@@ -86,15 +84,15 @@ If you prefer the terminal, you can use [Wrangler](https://developers.cloudflare
 
 ```
      https://wisp-server-workers.YOUR\_SUBDOMAIN.workers.dev
-     ```
+```
 
    * The WISP WebSocket endpoint is usually:
 
 ```
      wss://wisp-server-workers.YOUR\_SUBDOMAIN.workers.dev/
-     ```
+```
 
-     (or sometimes with a path such as `/wisp/`)
+(or sometimes with a path such as `/wisp/`)
 
 4. **Test it**
 
@@ -103,7 +101,7 @@ If you prefer the terminal, you can use [Wrangler](https://developers.cloudflare
    * Paste the `wss://...` address
    * Try loading a simple site
 
-\---
+---
 
 ## Option 2: Use a More Modern Workers Implementation
 
@@ -120,7 +118,7 @@ These usually involve:
 
 This path is slightly more advanced but often better maintained. Check the package’s documentation for the exact Workers example.
 
-\---
+---
 
 ## Adding a Custom Domain (Optional but Recommended)
 
@@ -132,18 +130,18 @@ A clean address is much nicer than a long `workers.dev` URL.
 
 ```
    wisp.yourdomain.com
-   ```
+```
 
 4. Cloudflare will automatically issue an SSL certificate
 5. Your new address becomes:
 
 ```
    wss://wisp.yourdomain.com/
-   ```
+```
 
 You can now use this address in GUST.
 
-\---
+---
 
 ## Connecting the Server to GUST
 
@@ -154,13 +152,13 @@ You can now use this address in GUST.
 
 ```
    wss://wisp.yourdomain.com/
-   ```
+```
 
    or
 
 ```
    wss://your-worker.workers.dev/
-   ```
+```
 
 5. Optionally:
 
@@ -174,7 +172,7 @@ You can now use this address in GUST.
 * Many servers expect a trailing `/`
 * Only use servers you control or trust
 
-\---
+---
 
 ## Hosting GUST Itself on Cloudflare Pages (Bonus)
 
@@ -193,17 +191,17 @@ You now have:
 
 This combination is very resilient and hard for network filters to block cleanly.
 
-\---
+---
 
 ## Security Notes
 
 * Prefer `wss://` always
 * Do not publicly advertise an unrestricted open relay
-* Workers have request and CPU limits — monitor usage in the Cloudflare dashboard
+* Workers have request and CPU limits - monitor usage in the Cloudflare dashboard
 * Consider adding authentication if the WISP implementation supports it
 * Keep the Worker private if you only intend personal use
 
-\---
+---
 
 ## Quick Checklist
 
@@ -216,7 +214,7 @@ This combination is very resilient and hard for network filters to block cleanly
 * \[ ] Test browsing a few sites
 * \[ ] (Optional) Host GUST itself on Cloudflare Pages
 
-\---
+---
 
 ## Useful Links
 
@@ -229,7 +227,7 @@ This combination is very resilient and hard for network filters to block cleanly
 |Wrangler CLI|https://developers.cloudflare.com/workers/wrangler/|
 |Cloudflare Pages|https://developers.cloudflare.com/pages/|
 
-\---
+---
 
 Made for the GUST community  
 GUST by [Nautilus Labs](https://github.com/nautilus-os) · WISP by [Mercury Workshop](https://github.com/MercuryWorkshop)
