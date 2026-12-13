@@ -228,7 +228,7 @@ python3 alts/build_alts.py
 | Person | What they did |
 |--------|---------------|
 | **dinguschan** (`dinguschan-owo`) | Primary maintainer (160+ commits) — redesigned the browser UI, rewrote large portions of the proxy engine, and built most of the ongoing features, skins, stealth tweaks, and site compatibility fixes |
-| **lanefiedler** (`CompactAIOfficial`) | Built the original proxy framework and UI shell; added the in-place self-updater, 33 alternative distribution formats (`alts/`), MSE/`file://` playback, WISP failover, CSP/origin leak fixes, Google Sign-In/ESM/audio fixes, and the GUST v4.0 trailer |
+| **lanefiedler** (`CompactAIOfficial`) | Built the original proxy framework and UI shell, disappears for months, then randomly spawns in out of nowhere to drop an 8,500-line mega-update (self-updater, 33 `alts/` formats, Bare v3 mode, custom skin studio, a whole 1080p trailer, CSP/MSE/Google Sign-In fixes, and a Santa hat) and vanishes again |
 | **x8rr** | Ported GUST to SVG (`svg/`), expanded the README, plus bug reports and feedback |
 | **jaysyrk** | Fixed LRU cache eviction and `cacheSize` tracking, spellcheck/area-link/navigation-escape bugs, `eval` → `new Function`, and the `noscript` fallback for JS-disabled `file://` environments |
 | **CJTG999** | Wrote the contributing, forking/modifying, and WISP setup guides in `docs/` |
