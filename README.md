@@ -224,16 +224,18 @@ python3 alts/build_alts.py
 | iso-639-1 | 2.1.11 | Language codes (for the language feature that is currently broken) |
  
 ## credits
- 
+
 | Person | What they did |
 |--------|---------------|
-| **lanefiedler** | Built the original proxy framework and UI shell, which was built upon to become the proxy you see today |
-| **dinguschan** | Redesigned the browser interface, rewrote large portions of the proxy JS, and added most of the current features |
-| **x8rr** | Ported GUST to SVG, plus bug reports, feedback, light assistance, and parts of this README |
+| **dinguschan** (`dinguschan-owo`) | Primary maintainer (160+ commits) — redesigned the browser UI, rewrote large portions of the proxy engine, and built most of the ongoing features, skins, stealth tweaks, and site compatibility fixes |
+| **lanefiedler** (`CompactAIOfficial`) | Built the original proxy framework and UI shell; added the in-place self-updater, 33 alternative distribution formats (`alts/`), MSE/`file://` playback, WISP failover, CSP/origin leak fixes, Google Sign-In/ESM/audio fixes, and the GUST v4.0 trailer |
+| **x8rr** | Ported GUST to SVG (`svg/`), expanded the README, plus bug reports and feedback |
+| **jaysyrk** | Fixed LRU cache eviction and `cacheSize` tracking, spellcheck/area-link/navigation-escape bugs, `eval` → `new Function`, and the `noscript` fallback for JS-disabled `file://` environments |
+| **CJTG999** | Wrote the contributing, forking/modifying, and WISP setup guides in `docs/` |
+| **Jacob** | Updated the primary WISP server URL |
 | **Mercury Workshop** | Created the WISP protocol, the WebSocket tunneling layer that makes this all possible |
 | **ading2210** | Built libcurl.js, which is curl compiled to WebAssembly (absolute clutchup) |
 | **Mozilla Foundation** | PDF.js. honestly, writing a whole PDF handler is too much, and this already exists |
-| **CJTG999** | Wrote the contributing, forking/modifying, and WISP setup guides in `docs/` |
  
 ## known bugs and limitations
  
