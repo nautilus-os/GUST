@@ -9,6 +9,8 @@
 
 </div>
 
+***Follow [this guide](docs/wispguide.md) to make your own WISP protocol server to use!***
+
 ---
 
 ## Trailer
