@@ -16,7 +16,7 @@
 
 <div align="center">
 
-[![Watch the GUST v4.0 Update Trailer](https://img.shields.io/badge/▶-Watch%20the%20GUST%20Update%20Trailer-red?style=for-the-badge)](https://raw.githubusercontent.com/nautilus-os/GUST/main/gust_update_trailer.mp4)
+[![Watch the GUST v4.0 Update Trailer](./gust_update_trailer.mp4)](https://raw.githubusercontent.com/nautilus-os/GUST/main/gust_update_trailer.mp4)
 
 *[Watch / Download the GUST v4.0 Update Trailer (1080p, 128 BPM)](https://raw.githubusercontent.com/nautilus-os/GUST/main/gust_update_trailer.mp4)*
 
