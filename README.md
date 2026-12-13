@@ -31,8 +31,6 @@
 - [SVG Version](https://cdn.jsdelivr.net/gh/nautilus-os/GUST@latest/svg/site.svg)
 - [GUST Browser](https://gust-browser.vercel.app)
 
-**[Follow this guide](docs/wispguide.md) to make your own WISP protocol server to use!**
-
 **[Documentation / Table of Contents](docs/toc.md)** — usage guide, forking & modifying, contributing, and more.
 
 ---
