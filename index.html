@@ -25734,7 +25734,7 @@ function _gustRewriteModuleSpecifiers(code, resolverFn) {
     const rep = resolverFn(u);
     return rep ? pre + JSON.stringify(rep) : full;
   });
-  out = out.replace(/((?:^|[;{}\\n,])\\s*\\bimport\\s*)(["'])(https?:\\/\\/[^"']+)\\2/g, (full, pre, q, u) => {
+  out = out.replace(/((?:^|[;{}\\n,]|\\*\\/)\\s*\\bimport\\s*)(["'])(https?:\\/\\/[^"']+)\\2/g, (full, pre, q, u) => {
     const rep = resolverFn(u);
     return rep ? pre + JSON.stringify(rep) : full;
   });
@@ -25756,7 +25756,7 @@ function _gustRegisterRuntimeEsmGraph(keys, sources) {
   for (const [u, code] of srcByUrl) {
     const deps = [];
     const seen = new Set();
-    const scanRe = /(?:\\bfrom\\s*|(?:^|[;{}\\n,])\\s*\\bimport\\s*|\\bimport\\s*\\(\\s*)(["'])(https?:\\/\\/[^"']+)\\1/g;
+    const scanRe = /(?:\\bfrom\\s*|(?:^|[;{}\\n,]|\\*\\/)\\s*\\bimport\\s*|\\bimport\\s*\\(\\s*)(["'])(https?:\\/\\/[^"']+)\\1/g;
     let m;
     while ((m = scanRe.exec(code)) !== null) {
       const dep = m[2];
@@ -34009,10 +34009,6 @@ _VIEWER_DL_JS +
                     }
                     async function transformModuleSource(src, moduleUrl) {
                         const esmCk = src.length >= 512 ? _gustJsCacheKey('esm', moduleUrl, src) : null;
-                        if (esmCk) {
-                            const hit = _gustJsCacheGet(esmCk);
-                            if (hit !== undefined) return hit;
-                        }
                         const hasImportOrExport = src.indexOf('import') !== -1 || src.indexOf('export') !== -1;
                         let specifierNodes = hasImportOrExport ? null : [];
                         let metaUrlNodes = hasImportOrExport ? null : [];
