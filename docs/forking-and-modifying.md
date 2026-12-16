@@ -1,29 +1,29 @@
-# Forking and Modifying GUST
+# Forking and Modifying Wizsper
 
-This guide explains how to fork GUST, make changes, and create custom builds.
+This guide explains how to fork Wizsper, make changes, and create custom builds.
 
-> Upstream repository: [https://github.com/nautilus-os/GUST](https://github.com/nautilus-os/GUST)
+> Repository: [https://github.com/3124791/Wizsper](https://github.com/3124791/Wizsper)
 
-GUST is licensed under **AGPL-3.0**. If you modify and redistribute it (especially over a network), you must follow the license requirements.
+Wizsper is licensed under **AGPL-3.0**. If you modify and redistribute it (especially over a network), you must follow the license requirements.
 
 ---
 
 ## 1. Fork the Repository
 
-1. Go to the [GUST repository](https://github.com/nautilus-os/GUST).
+1. Go to the [Wizsper repository](https://github.com/3124791/Wizsper).
 2. Click the **Fork** button (top right).
 3. Choose your account / organization.
 4. Optionally rename the repository.
 
-You now have your own copy under `https://github.com/YOUR_USERNAME/GUST`.
+You now have your own copy under `https://github.com/YOUR_USERNAME/Wizsper`.
 
 ---
 
 ## 2. Clone Your Fork Locally
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/GUST.git
-cd GUST
+git clone https://github.com/YOUR_USERNAME/Wizsper.git
+cd Wizsper
 ```
 
 Create a branch for your changes:
@@ -38,8 +38,8 @@ git checkout -b my-custom-changes
 
 | Path | Purpose |
 |------|---------|
-| `index.html` | The main single-file GUST browser (everything is inlined) |
-| `GUST-Patcher.html` | Tool for creating customized / stripped builds without editing the huge HTML by hand |
+| `index.html` | The main single-file Wizsper browser (everything is inlined) |
+| `Wizsper-Patcher.html` | Tool for creating customized / stripped builds without editing the huge HTML by hand |
 | `svg/` | SVG distribution + related assets |
 | `alts/` | 30+ alternative distribution formats + build script |
 | `LICENSE` | AGPL-3.0 license text (must be kept) |
@@ -49,19 +49,19 @@ Almost all of the proxy logic and UI lives inside `index.html`.
 
 ---
 
-## 4. Easy Customization: Use the GUST Patcher
+## 4. Easy Customization: Use the Wizsper Patcher
 
-Editing the giant `index.html` by hand is painful. The included **GUST-Patcher.html** is designed for this.
+Editing the giant `index.html` by hand is painful. The included **Wizsper-Patcher.html** is designed for this.
 
 ### What the Patcher can do
 - Download the latest source automatically
-- Create a “GUST Lite” build
+- Create a “Wizsper Lite” build
 - Remove specific features (AI assistant, language picker, WISP input, etc.)
 - Inject custom configuration / pre-seeded settings
 - Produce a ready-to-use HTML file
 
 ### How to use it
-1. Open `GUST-Patcher.html` in a browser.
+1. Open `Wizsper-Patcher.html` in a browser.
 2. Let it fetch the source (or paste your own).
 3. Select the features you want to keep / remove.
 4. Generate and download the patched file.
@@ -102,12 +102,12 @@ Just make sure `index.html` (or your patched version) is served.
 
 ## 7. License Requirements (Important)
 
-Because GUST is under **AGPL-3.0**:
+Because Wizsper is under **AGPL-3.0**:
 
 - Keep the `LICENSE` file
 - Keep copyright / attribution notices
 - If you distribute a modified version **over a network**, you must offer the corresponding source to users
-- Adding a clear “Modified from GUST / Nautilus Labs” notice is good practice
+- Adding a clear “Modified from Wizsper / Nautilus Labs” notice is good practice
 
 Non-compliant public forks can be reported.
 
@@ -117,7 +117,7 @@ Non-compliant public forks can be reported.
 
 ```bash
 # Add the upstream remote (once)
-git remote add upstream https://github.com/nautilus-os/GUST.git
+git remote add upstream https://github.com/3124791/Wizsper.git
 
 # Fetch and merge updates
 git fetch upstream

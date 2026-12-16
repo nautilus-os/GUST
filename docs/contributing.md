@@ -1,8 +1,8 @@
-# Contributing to GUST
+# Contributing to Wizsper
 
-Thank you for wanting to contribute! This document explains how you can help improve GUST.
+Thank you for wanting to contribute! This document explains how you can help improve Wizsper.
 
-> Upstream repository: [https://github.com/nautilus-os/GUST](https://github.com/nautilus-os/GUST)
+> Repository: [https://github.com/3124791/Wizsper](https://github.com/3124791/Wizsper)
 
 ---
 
@@ -30,7 +30,7 @@ Before opening an issue:
 When you open an issue, include:
 
 - Browser and version
-- How you are running GUST (`file://`, hosted URL, SVG, etc.)
+- How you are running Wizsper (`file://`, hosted URL, SVG, etc.)
 - WISP server type (public pool / custom)
 - Clear steps to reproduce
 - What you expected vs what happened
@@ -57,8 +57,8 @@ Keep suggestions focused and realistic for a single-file proxy.
 ### 1. Fork & Branch
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/GUST.git
-cd GUST
+git clone https://github.com/YOUR_USERNAME/Wizsper.git
+cd Wizsper
 git checkout -b fix/short-description
 ```
 
@@ -101,7 +101,7 @@ Maintainers may request changes. Be patient and responsive.
 
 ## Code Style & Guidelines
 
-- GUST is mostly a single large HTML file with inlined CSS/JS. Keep changes consistent with the existing style.
+- Wizsper is mostly a single large HTML file with inlined CSS/JS. Keep changes consistent with the existing style.
 - Avoid introducing heavy external dependencies.
 - Prefer progressive enhancement and graceful degradation.
 - Privacy and resistance to network filtering are core goals — don’t weaken them.
@@ -134,4 +134,4 @@ By contributing, you agree that your contributions will be licensed under the sa
 
 ---
 
-Thanks for helping make GUST better!
+Thanks for helping make Wizsper better!

@@ -1,11 +1,11 @@
-# Hosting Your Own WISP Server for GUST
+# Hosting Your Own WISP Server for Wizsper
 
 ### Using GitHub + Cloudflare
 
-A practical, beginner-friendly guide to deploying a WISP server with **GitHub** and **Cloudflare Workers**, then connecting it to **GUST**.
+A practical, beginner-friendly guide to deploying a WISP server with **GitHub** and **Cloudflare Workers**, then connecting it to **Wizsper**.
 
-> **GUST** is a powerful single-file web proxy by [Nautilus Labs](https://github.com/nautilus-os).  
-> Official repo: [https://github.com/nautilus-os/GUST](https://github.com/nautilus-os/GUST)
+> **Wizsper** is a powerful single-file web proxy by [Nautilus Labs](https://github.com/nautilus-os).
+> Official repo: [https://github.com/3124791/Wizsper](https://github.com/3124791/Wizsper)
 
 ## Why This Method?
 
@@ -17,7 +17,7 @@ With this setup you get:
 * Automatic HTTPS (`wss://`)
 * Easy deployment from a GitHub repository
 * A custom domain if you want one
-* A WISP endpoint you can paste straight into GUST
+* A WISP endpoint you can paste straight into Wizsper
 
 This is one of the simplest ways to run your own WISP server for personal use.
 
@@ -41,7 +41,7 @@ Cloudflare Workers are great for light/personal use, but they have constraints:
 * Not ideal for heavy multi-tab browsing or many simultaneous users
 * Some implementations explicitly warn: *“meant for small API clients… Do not try to use this for any other purpose.”*
 
-For casual personal use with GUST it works well. For heavy usage you may eventually want a real VPS-based WISP server.
+For casual personal use with Wizsper it works well. For heavy usage you may eventually want a real VPS-based WISP server.
 
 ---
 
@@ -49,7 +49,7 @@ For casual personal use with GUST it works well. For heavy usage you may eventua
 
 Mercury Workshop maintains a Cloudflare Workers implementation:
 
-**Repository:**  
+**Repository:**
 [https://github.com/MercuryWorkshop/wisp-server-workers](https://github.com/MercuryWorkshop/wisp-server-workers)
 
 ### Step-by-step
@@ -67,7 +67,7 @@ Mercury Workshop maintains a Cloudflare Workers implementation:
    * Select your forked `wisp-server-workers` repository
    * Follow the prompts to deploy
 
-   *Alternative (command line):*  
+   *Alternative (command line):*
 If you prefer the terminal, you can use [Wrangler](https://developers.cloudflare.com/workers/wrangler/):
 
 ```bash
@@ -96,7 +96,7 @@ wss://wisp-server-workers.YOUR_SUBDOMAIN.workers.dev/
 
 4. **Test it**
 
-   * Open GUST
+   * Open Wizsper
    * Go to **Settings → WISP server**
    * Paste the `wss://...` address
    * Try loading a simple site
@@ -139,13 +139,13 @@ wisp.yourdomain.com
 wss://wisp.yourdomain.com/
 ```
 
-You can now use this address in GUST.
+You can now use this address in Wizsper.
 
 ---
 
-## Connecting the Server to GUST
+## Connecting the Server to Wizsper
 
-1. Open GUST (`index.html` or any hosted version)
+1. Open Wizsper (`index.html` or any hosted version)
 2. Open **Settings**
 3. Find the **WISP server** section
 4. Paste your address, for example:
@@ -174,11 +174,11 @@ wss://your-worker.workers.dev/
 
 ---
 
-## Hosting GUST Itself on Cloudflare Pages (Bonus)
+## Hosting Wizsper Itself on Cloudflare Pages (Bonus)
 
-You can also host the GUST frontend on Cloudflare for free:
+You can also host the Wizsper frontend on Cloudflare for free:
 
-1. Fork [https://github.com/nautilus-os/GUST](https://github.com/nautilus-os/GUST)
+1. Fork [https://github.com/3124791/Wizsper](https://github.com/3124791/Wizsper)
 2. In Cloudflare Dashboard → **Workers & Pages** → **Create** → **Pages**
 3. Connect the forked repository
 4. Build settings can usually stay empty (it’s a static `index.html`)
@@ -186,7 +186,7 @@ You can also host the GUST frontend on Cloudflare for free:
 
 You now have:
 
-* GUST running on your own Cloudflare Pages URL / custom domain
+* Wizsper running on your own Cloudflare Pages URL / custom domain
 * Your own WISP Worker
 
 This combination is very resilient and hard for network filters to block cleanly.
@@ -210,9 +210,9 @@ This combination is very resilient and hard for network filters to block cleanly
 - [ ] Deploy the Worker (via dashboard or Wrangler)
 - [ ] Copy the `wss://` URL
 - [ ] (Optional) Attach a custom domain
-- [ ] Open GUST → Settings → WISP server → paste the address
+- [ ] Open Wizsper → Settings → WISP server → paste the address
 - [ ] Test browsing a few sites
-- [ ] (Optional) Host GUST itself on Cloudflare Pages
+- [ ] (Optional) Host Wizsper itself on Cloudflare Pages
 
 ---
 
@@ -220,7 +220,7 @@ This combination is very resilient and hard for network filters to block cleanly
 
 |Resource|Link|
 |-|-|
-|GUST|https://github.com/nautilus-os/GUST|
+|Wizsper|https://github.com/3124791/Wizsper|
 |Official WISP Workers server|https://github.com/MercuryWorkshop/wisp-server-workers|
 |WISP Protocol|https://github.com/MercuryWorkshop/wisp-protocol|
 |Cloudflare Workers Docs|https://developers.cloudflare.com/workers/|
@@ -229,6 +229,6 @@ This combination is very resilient and hard for network filters to block cleanly
 
 ---
 
-Made for the GUST community  
-GUST by [Nautilus Labs](https://github.com/nautilus-os) · WISP by [Mercury Workshop](https://github.com/MercuryWorkshop)
+Made for the Wizsper community
+Wizsper by [Nautilus Labs](https://github.com/nautilus-os) · WISP by [Mercury Workshop](https://github.com/MercuryWorkshop)
 
