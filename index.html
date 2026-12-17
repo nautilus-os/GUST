@@ -8522,7 +8522,7 @@
                                                     <button class="settings-btn-icon" id="settingsWispClearImportBtn" title="Clear imported lists" style="display:none;"><i class="fas fa-trash"></i></button>
                                                 </div>
                                             </div>
-                                            <div class="settings-hint" style="margin:0;">Working WISP servers are refreshed from <a href="https://github.com/WhyAlllOfThemTaken/NLGEP-Wisp-servers" target="_blank" rel="noopener noreferrer">NLGEP-Wisp-servers</a> each time Wizsper opens and added to this pool.</div>
+                                            <div class="settings-hint" style="margin:0;">Working WISP servers are refreshed from <a href="https://github.com/WhyAlllOfThemTaken/NLGEP-Wisp-servers" target="_blank" rel="noopener noreferrer">NLGEP-Wisp-servers</a> each time Wizsper opens. When you have no saved custom WISP, the fastest listed relay is selected automatically.</div>
                                             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
                                                 <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--tx2); cursor:pointer;">
                                                     <input type="checkbox" id="settingsWispSkipDown" checked style="accent-color:var(--ac);" />
@@ -14974,11 +14974,33 @@ window._libcurlReady = true;
                     ls.setItem(WISP_REMOTE_KEY, serialized);
                     const persisted = ls.getItem(WISP_REMOTE_KEY) === serialized;
                     const added = urls.filter(url => !existingPool.has(url)).length;
+                    let autoSelected = false;
+                    let switchError = null;
+                    if (!isBareOnlyMode() && !ls.getItem('wizsper:wisp:v1')) {
+                        const fastest = urls[0];
+                        const previous = WISP;
+                        try {
+                            WISP = fastest;
+                            if (curl) _wizsperNewCurl(fastest, MAX_CONCURRENT);
+                            const input = $("settingsWispInput");
+                            if (input) input.value = fastest;
+                            autoSelected = true;
+                        } catch (error) {
+                            WISP = previous;
+                            switchError = error;
+                        }
+                    }
                     const persistenceNote = persisted ? '' : ' (available for this session only; could not save locally)';
+                    const selectionNote = autoSelected
+                        ? ` Using fastest listed relay: ${urls[0].replace(/^wss?:\/\//, '')}.`
+                        : switchError
+                            ? ` Could not switch to the fastest relay: ${switchError.message || switchError}.`
+                            : '';
                     setStatus(
-                        `Community list refreshed: ${urls.length} active servers, ${added} new to the pool${persistenceNote}.`,
-                        persisted ? 'var(--ok)' : 'var(--warn)'
+                        `Community list refreshed: ${urls.length} active servers, ${added} new to the pool.${selectionNote}${persistenceNote}`,
+                        persisted && !switchError ? 'var(--ok)' : 'var(--warn)'
                     );
+                    if (switchError) console.warn('Could not switch to the fastest community WISP:', switchError);
                     renderWispPoolList();
                 } catch (error) {
                     const cachedNote = wispRemoteUrls.length
