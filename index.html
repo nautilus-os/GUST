@@ -15022,7 +15022,7 @@ window._libcurlReady = true;
 
             loadImportedWisps();
             loadRemoteWisps();
-            refreshRemoteWisps();
+            Promise.resolve().then(refreshRemoteWisps);
 
             function getWispPool() {
                 const fallback = (function () { try { return ls.getItem('wizsper:fallback:wisp') || DEFAULT_FALLBACK_WISP; } catch { return DEFAULT_FALLBACK_WISP; } })();
