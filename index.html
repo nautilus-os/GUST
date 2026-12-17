@@ -8522,6 +8522,7 @@
                                                     <button class="settings-btn-icon" id="settingsWispClearImportBtn" title="Clear imported lists" style="display:none;"><i class="fas fa-trash"></i></button>
                                                 </div>
                                             </div>
+                                            <div class="settings-hint" style="margin:0;">Working WISP servers are refreshed from <a href="https://github.com/WhyAlllOfThemTaken/NLGEP-Wisp-servers" target="_blank" rel="noopener noreferrer">NLGEP-Wisp-servers</a> each time Wizsper opens and added to this pool.</div>
                                             <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
                                                 <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--tx2); cursor:pointer;">
                                                     <input type="checkbox" id="settingsWispSkipDown" checked style="accent-color:var(--ac);" />
@@ -8529,6 +8530,7 @@
                                                 </label>
                                                 <span class="settings-hint" id="settingsWispImportStatus" style="margin:0;"></span>
                                             </div>
+                                            <div class="settings-hint" id="settingsWispAutoStatus" role="status" aria-live="polite" style="margin:0;">Refreshing community WISP list…</div>
                                         </div>
                                         <div style="display:flex; align-items:center; gap:8px; margin-top:14px; flex-wrap:wrap;">
                                             <button class="settings-btn-icon" id="settingsPoolBenchmarkBtn" title="Benchmark top servers"><i class="fas fa-gauge-high"></i></button>
@@ -14625,7 +14627,9 @@ window._libcurlReady = true;
                 wispHostCooldown.set(url + '|' + host, Date.now() + cooldownMs);
             }
             const WISP_IMPORTED_KEY = 'wizsper:wisp:imported:v1';
+            const WISP_REMOTE_KEY = 'wizsper:wisp:community:v1';
             let wispImportedUrls = [];
+            let wispRemoteUrls = [];
             const wispMeta = new Map(); // url -> { dl: number (MB/s), ul: number (MB/s), proto: string, ver: string }
 
             function _parseSpeedToMbps(val) {
@@ -14936,6 +14940,57 @@ window._libcurlReady = true;
                 } catch (_) {}
             }
 
+            function loadRemoteWisps() {
+                wispRemoteUrls = [];
+                try {
+                    const parsed = JSON.parse(ls.getItem(WISP_REMOTE_KEY) || '[]');
+                    if (!Array.isArray(parsed)) return;
+                    wispRemoteUrls = [...new Set(parsed.map(_normalizeWispUrl).filter(Boolean))];
+                } catch (_) {}
+            }
+
+            async function refreshRemoteWisps() {
+                const status = $("settingsWispAutoStatus");
+                const setStatus = (message, color) => {
+                    if (!status) return;
+                    status.textContent = message;
+                    status.style.color = color;
+                };
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 12000);
+                try {
+                    const response = await fetch(
+                        'https://raw.githubusercontent.com/WhyAlllOfThemTaken/NLGEP-Wisp-servers/main/alive.txt',
+                        { cache: 'no-store', signal: controller.signal }
+                    );
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const parsed = parseWispListFile(await response.text(), 'alive.txt');
+                    const urls = [...new Set(parsed.entries.map(entry => entry.url))];
+                    if (!urls.length) throw new Error('The upstream list contained no valid WISP URLs');
+
+                    const existingPool = new Set(getWispPool());
+                    wispRemoteUrls = urls;
+                    const serialized = JSON.stringify(urls);
+                    ls.setItem(WISP_REMOTE_KEY, serialized);
+                    const persisted = ls.getItem(WISP_REMOTE_KEY) === serialized;
+                    const added = urls.filter(url => !existingPool.has(url)).length;
+                    const persistenceNote = persisted ? '' : ' (available for this session only; could not save locally)';
+                    setStatus(
+                        `Community list refreshed: ${urls.length} active servers, ${added} new to the pool${persistenceNote}.`,
+                        persisted ? 'var(--ok)' : 'var(--warn)'
+                    );
+                    renderWispPoolList();
+                } catch (error) {
+                    const cachedNote = wispRemoteUrls.length
+                        ? ` Using the ${wispRemoteUrls.length} saved community servers.`
+                        : '';
+                    setStatus(`Could not refresh community WISP servers: ${error.message || error}.${cachedNote}`, 'var(--err)');
+                    console.warn('Could not refresh the community WISP server list:', error);
+                } finally {
+                    clearTimeout(timeout);
+                }
+            }
+
             function saveImportedWisps(entries) {
                 wispImportedUrls = [];
                 wispMeta.clear();
@@ -14966,10 +15021,12 @@ window._libcurlReady = true;
             }
 
             loadImportedWisps();
+            loadRemoteWisps();
+            refreshRemoteWisps();
 
             function getWispPool() {
                 const fallback = (function () { try { return ls.getItem('wizsper:fallback:wisp') || DEFAULT_FALLBACK_WISP; } catch { return DEFAULT_FALLBACK_WISP; } })();
-                return [...new Set([...wispImportedUrls, WISP, ...WISP_POOL_DEFAULTS, fallback].filter(Boolean))];
+                return [...new Set([...wispImportedUrls, ...wispRemoteUrls, WISP, ...WISP_POOL_DEFAULTS, fallback].filter(Boolean))];
             }
             const MAX_BENCHMARK_SERVERS = 24;
             function getBenchmarkTargetPool() {

@@ -231,6 +231,7 @@ python3 alts/build_alts.py
 ### settings
 - WISP server: use a custom server, or enable a pool that rotates round-robin across benchmarked public servers
 - import WISP server lists from `.csv`, `.json`, `.md`, or `.txt` (handles 5,000+ servers)
+- refresh the pool with currently working community WISP servers from NLGEP-Wisp-servers each time Wizsper opens
 - fallback WISP server with its own retry policy, triggered by 5xx errors, timeouts, or DNS failures
 - concurrency controls for idle and active requests, parallel script processing, and image prefetching
 - font size slider, remembered panel widths, and auto fullscreen on launch
