@@ -219,6 +219,11 @@ python3 alts/build_alts.py
 - browser metrics panel (heap, cache, network, page performance)
 - drag-to-resize side panels, with a left or right position toggle
 
+### community chat and diagnostics
+- optional Cloudflare Worker + D1 chat with `#general`, `#help`, and `#ideas` channels, drawing on Vertx's channel-chat and moderation feature patterns
+- report chat messages; administrators can review reports, delete messages, and ban or unban guest identities
+- opt-in error reporting and a token-protected admin console for triaging browser errors
+
 ### file handling
 - built-in PDF viewer (PDF.js, paginated, with zoom)
 - built-in image viewer with zoom and pan
@@ -247,6 +252,20 @@ python3 alts/build_alts.py
 1. **just open the file.** Download `index.html` and open it in any modern browser. That's the whole setup.
 2. **host it.** Drop `index.html` on any static host: GitHub Pages, Vercel, Cloudflare Pages, Netlify, or that university free-hosting page that's been running since 2003. They all work fine.
 3. **embed it.** Put it inside another HTML file as an `<iframe>`. It works from a Blob URL, from a data URI (though large), and basically from anywhere.
+
+### community chat and Cloudflare backend
+
+The Community button adds persistent `#general`, `#help`, and `#ideas` chat, message reports, opt-in browser error reports, and a token-protected admin console. It is separate from the existing Watch Party chat and Wizsper Drop. The optional backend is a Cloudflare Worker + D1 service; it uses no paid third-party database or chat provider. Guest nicknames and a random guest ID are stored in the user's browser. Messages are public to anyone using that backend, so do not share personal information. Error details stay in memory and are sent only after the user chooses **Send latest error report**; page URLs are stripped before submission.
+
+To deploy your own backend, install Wrangler and run these commands from `workers/wizsper-api/`:
+
+1. Create a D1 database with `npx wrangler d1 create wizsper-community`, then copy its database ID into `wrangler.toml`.
+2. Apply the schema with `npx wrangler d1 migrations apply wizsper-community --remote`.
+3. Set a strong admin secret with `npx wrangler secret put ADMIN_TOKEN` (use a randomly generated value of at least 32 characters; never put it in `wrangler.toml` or the HTML).
+4. Set `APP_ORIGIN` in `wrangler.toml` to the exact origin hosting your Wizsper page, then deploy with `npx wrangler deploy`.
+5. In Wizsper, open **Community Chat & Admin Console**, enter the Worker URL, and click **Connect**. Administrators can open **Admin console** and enter the secret to review/resolve errors and reports, delete reported messages, or ban senders.
+
+Cloudflare's free Workers and D1 allocations are intended for light community use and have quotas; the free tier is not an unlimited service guarantee. Chat uses periodic polling to avoid requiring paid realtime infrastructure. This guest-based chat does not provide account recovery or strong identity verification, so a guest can reset local browser data and obtain a new identity. The admin token is shared by administrators and grants broad moderation access; rotate it in Cloudflare if exposed.
 
 ## tech stack
 
