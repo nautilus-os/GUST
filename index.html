@@ -74,31 +74,6 @@
                 linear-gradient(145deg, #160f14 0%, #24151d 55%, #321e28 100%);
         }
 
-        .app::before {
-            content: "";
-            position: fixed;
-            inset: 0;
-            z-index: 9997;
-            pointer-events: none;
-            opacity: .38;
-            background:
-                radial-gradient(ellipse at 8% 12%, #ffc0d6 0 3px, transparent 4px),
-                radial-gradient(ellipse at 18% 32%, #ffb3cf 0 2px, transparent 3px),
-                radial-gradient(ellipse at 31% 8%, #ffe0ea 0 3px, transparent 4px),
-                radial-gradient(ellipse at 43% 24%, #ffacc9 0 2px, transparent 3px),
-                radial-gradient(ellipse at 57% 14%, #ffd1df 0 3px, transparent 4px),
-                radial-gradient(ellipse at 69% 28%, #ffb3cf 0 2px, transparent 3px),
-                radial-gradient(ellipse at 84% 9%, #ffe0ea 0 3px, transparent 4px),
-                radial-gradient(ellipse at 94% 36%, #ffc0d6 0 2px, transparent 3px);
-            background-size: 260px 180px;
-            animation: wizsper-petals 18s linear infinite;
-        }
-
-        @keyframes wizsper-petals {
-            0% { background-position: 0 0, 80px 20px, 20px 100px, 140px 40px, 40px 180px, 180px 60px, 100px 220px, 220px 120px; }
-            100% { background-position: 30px 180px, 110px 200px, 50px 280px, 170px 220px, 70px 360px, 210px 240px, 130px 400px, 250px 300px; }
-        }
-
         * {
             box-sizing: border-box;
             margin: 0;
