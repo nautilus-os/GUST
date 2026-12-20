@@ -1909,6 +1909,248 @@
             white-space: nowrap;
         }
 
+        .dev-mode-bar {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            padding: 6px 8px 0;
+            background: var(--bg1);
+            border-bottom: 1px solid var(--bd);
+            flex-shrink: 0;
+        }
+        .dev-mode-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            font-size: 11.5px;
+            font-weight: 600;
+            font-family: var(--ui);
+            color: var(--tx3);
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            cursor: pointer;
+            transition: color .15s, border-color .15s;
+        }
+        .dev-mode-tab:hover { color: var(--tx); }
+        .dev-mode-tab.active { color: var(--ac); border-bottom-color: var(--ac); }
+        .dev-mode-badge {
+            display: none;
+            padding: 0 5px;
+            min-width: 16px;
+            height: 15px;
+            line-height: 15px;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 700;
+            text-align: center;
+            background: rgba(56, 189, 248, 0.18);
+            color: var(--ac);
+        }
+        .dev-mode-badge.has-items { display: inline-block; }
+
+        .cinj-pane {
+            display: none;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+            background: var(--bg0);
+            color: var(--tx);
+            font-family: var(--ui);
+        }
+        .cinj-pane.active { display: flex; }
+        .cinj-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--bd);
+            background: var(--bg1);
+            flex-shrink: 0;
+        }
+        .cinj-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            border-radius: 7px;
+            border: 1px solid var(--bd);
+            background: var(--bg2);
+            color: var(--tx);
+            font-size: 11.5px;
+            font-weight: 600;
+            font-family: var(--ui);
+            cursor: pointer;
+            transition: background .15s, border-color .15s;
+        }
+        .cinj-btn:hover { background: var(--bg3); border-color: var(--ac); }
+        .cinj-btn.primary {
+            background: var(--ac);
+            color: #0b1117;
+            border-color: transparent;
+        }
+        .cinj-btn.primary:hover { filter: brightness(1.08); }
+        .cinj-btn.danger:hover { border-color: var(--err); color: var(--err); }
+        .cinj-list {
+            max-height: 185px;
+            overflow-y: auto;
+            border-bottom: 1px solid var(--bd);
+            padding: 6px 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+        .cinj-empty {
+            padding: 14px 10px;
+            text-align: center;
+            font-size: 11.5px;
+            color: var(--tx3);
+            line-height: 1.5;
+        }
+        .cinj-item {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 8px;
+            border-radius: 7px;
+            border: 1px solid transparent;
+            background: var(--bg1);
+            cursor: pointer;
+            transition: background .12s, border-color .12s;
+        }
+        .cinj-item:hover { background: var(--bg2); }
+        .cinj-item.selected { border-color: var(--ac); background: var(--bg2); }
+        .cinj-item-name {
+            flex: 1;
+            min-width: 0;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--tx);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cinj-tag {
+            font-size: 9.5px;
+            font-weight: 700;
+            font-family: var(--mono);
+            padding: 1px 5px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            flex-shrink: 0;
+        }
+        .cinj-tag.js { background: rgba(250, 204, 21, 0.16); color: #facc15; }
+        .cinj-tag.css { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+        .cinj-tag.mode { background: rgba(148, 163, 184, 0.14); color: var(--tx2); font-family: var(--ui); text-transform: none; }
+        .cinj-switch {
+            position: relative;
+            width: 28px;
+            height: 16px;
+            border-radius: 999px;
+            background: var(--bg3);
+            border: 1px solid var(--bd);
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background .15s, border-color .15s;
+        }
+        .cinj-switch::after {
+            content: '';
+            position: absolute;
+            top: 1px;
+            left: 1px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--tx2);
+            transition: transform .15s, background .15s;
+        }
+        .cinj-switch.on { background: var(--ac); border-color: var(--ac); }
+        .cinj-switch.on::after { transform: translateX(12px); background: #0b1117; }
+        .cinj-icon-btn {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            border: none;
+            background: transparent;
+            color: var(--tx2);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .cinj-icon-btn:hover { background: var(--bg3); color: var(--tx); }
+        .cinj-icon-btn.run:hover { color: var(--ok, #4ade80); }
+        .cinj-icon-btn.del:hover { color: var(--err); }
+        .cinj-editor {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+            padding: 8px 10px;
+            gap: 7px;
+        }
+        .cinj-row {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        .cinj-input, .cinj-select {
+            background: var(--bg1);
+            border: 1px solid var(--bd);
+            border-radius: 6px;
+            color: var(--tx);
+            font-size: 11.5px;
+            padding: 5px 8px;
+            font-family: var(--ui);
+            outline: none;
+        }
+        .cinj-input:focus, .cinj-select:focus, .cinj-code:focus { border-color: var(--ac); }
+        .cinj-input { flex: 1; min-width: 0; }
+        .cinj-code {
+            flex: 1;
+            min-height: 120px;
+            resize: none;
+            background: var(--bg1);
+            border: 1px solid var(--bd);
+            border-radius: 7px;
+            color: var(--tx);
+            font-family: var(--mono);
+            font-size: 11.5px;
+            line-height: 1.5;
+            padding: 8px 10px;
+            outline: none;
+            tab-size: 2;
+        }
+        .cinj-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .cinj-hint { font-size: 10.5px; color: var(--tx3); }
+        .cinj-output {
+            max-height: 110px;
+            overflow-y: auto;
+            background: var(--bg1);
+            border: 1px solid var(--bd);
+            border-radius: 7px;
+            padding: 6px 8px;
+            font-family: var(--mono);
+            font-size: 11px;
+            line-height: 1.45;
+            color: var(--tx2);
+            white-space: pre-wrap;
+            word-break: break-word;
+            flex-shrink: 0;
+        }
+        .cinj-output.ok { border-color: rgba(74, 222, 128, 0.35); color: #86efac; }
+        .cinj-output.err { border-color: rgba(248, 113, 113, 0.45); color: #fca5a5; }
+
         .elements-search-wrap {
             position: relative;
             flex: 1;
@@ -4669,6 +4911,24 @@
             pointer-events: none;
             z-index: 1;
         }
+
+        /* Low-end / Chromebook Performance Mode */
+        html.gust-perf-mode *,
+        html.gust-perf-mode *::before,
+        html.gust-perf-mode *::after {
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        html.gust-perf-mode .modal,
+        html.gust-perf-mode .modal-box,
+        html.gust-perf-mode .settings-overlay,
+        html.gust-perf-mode .site-info-popup,
+        html.gust-perf-mode .tab,
+        html.gust-perf-mode .tool-btn,
+        html.gust-perf-mode .ntp-shortcut {
+            transition-duration: 0.05s !important;
+            animation: none !important;
+        }
     </style>
     <style id="skinStyles">
         /* ═══════════════ Browser skins (mask GUST as another browser) ═══════════════ */
@@ -6267,6 +6527,91 @@
             /* removed heavy blur for iGPU */
             animation: gust-update-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
+        body.panel-open .gust-update-toast {
+            right: auto;
+            left: 18px;
+        }
+        .gust-safemode-banner {
+            position: fixed;
+            bottom: 18px;
+            left: 18px;
+            z-index: 100002;
+            width: 410px;
+            max-width: calc(100vw - 32px);
+            background: var(--bg1, #181c21);
+            border: 1px solid rgba(250, 204, 21, 0.55);
+            border-radius: 12px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+            padding: 13px 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-family: var(--ui);
+            color: var(--tx, #f0f4f8);
+        }
+        .gust-safemode-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #facc15;
+        }
+        .gust-safemode-body {
+            font-size: 12px;
+            line-height: 1.5;
+            color: var(--tx2, #cbd5e1);
+        }
+        .gust-safemode-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 2px;
+        }
+        .gust-safemode-btn {
+            padding: 5px 11px;
+            border-radius: 7px;
+            border: 1px solid var(--bd, #4f5963);
+            background: var(--bg2, #22272e);
+            color: var(--tx, #f0f4f8);
+            font-size: 11.5px;
+            font-weight: 600;
+            font-family: var(--ui);
+            cursor: pointer;
+        }
+        .gust-safemode-btn.primary {
+            background: #facc15;
+            color: #0b1117;
+            border-color: transparent;
+        }
+        .gust-safemode-btn:hover { filter: brightness(1.08); }
+        .boot-bench-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 4px;
+        }
+        .boot-bench-btn {
+            padding: 7px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--tx, #f0f4f8);
+            font-size: 12px;
+            font-weight: 600;
+            font-family: var(--ui);
+            cursor: pointer;
+            transition: background .15s, border-color .15s;
+        }
+        .boot-bench-btn:hover {
+            background: rgba(255, 255, 255, 0.16);
+            border-color: var(--ac, #38bdf8);
+        }
+        .boot-bench-btn.safe {
+            border-color: rgba(250, 204, 21, 0.45);
+            color: #facc15;
+        }
         @keyframes gust-update-in {
             from { opacity: 0; transform: translateY(12px) scale(0.97); }
             to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -7712,7 +8057,7 @@
             <button class="tool-btn" id="devToggle" title="Toggle logs (Ctrl+Shift+I)">
                 <i class="fas fa-server"></i>
             </button>
-            <button class="tool-btn" id="codeBtn" title="Toggle elements inspector">
+            <button class="tool-btn" id="codeBtn" title="Toggle DevTools (Elements &amp; Code Injector)">
                 <i class="fas fa-code"></i>
             </button>
             <!-- Removed duplicate findBtn from toolbar -->
@@ -10034,6 +10379,15 @@
                                 <div class="settings-card">
                                     <div class="settings-card-head"><i class="fas fa-code"></i> Advanced Rendering</div>
                                     <div class="settings-card-body">
+                                        <div class="settings-switch-row" style="margin-bottom:12px;">
+                                            <div>
+                                                <div class="settings-switch-label">Performance mode (low-end Chromebooks)</div>
+                                                <div class="settings-hint">Reduces GPU blur/animations, trims memory caches, and lowers background concurrency to keep older Chromebooks responsive. Auto-enabled on devices with ≤4 GB RAM or ≤2 CPU cores.</div>
+                                            </div>
+                                            <div class="settings-switch" id="perfModeSwitch">
+                                                <div class="settings-switch-track"><div class="settings-switch-thumb"></div></div>
+                                            </div>
+                                        </div>
                                         <div class="settings-switch-row" style="align-items:center;">
                                             <div>
                                                 <div class="settings-switch-label">Parallel script and module processing</div>
@@ -11593,7 +11947,15 @@ if(token){ $('#tok').value=token; start(); }
 
             <div class="elements hidden" id="elements">
                 <div class="panel-resize-handle" id="elementsResizeHandle"></div>
-                <div class="elements-head">
+                <div class="dev-mode-bar" id="devModeBar">
+                    <button class="dev-mode-tab active" id="devTabElements" type="button" data-devtab="elements">
+                        <i class="fas fa-sitemap"></i> Elements
+                    </button>
+                    <button class="dev-mode-tab" id="devTabInject" type="button" data-devtab="inject">
+                        <i class="fas fa-syringe"></i> Inject <span class="dev-mode-badge" id="cinjEnabledBadge">0</span>
+                    </button>
+                </div>
+                <div class="elements-head" id="elementsHead">
                     <div class="elements-head-top">
                         <span class="elements-head-label">Elements</span>
                         <div class="elements-search-wrap">
@@ -11629,6 +11991,40 @@ if(token){ $('#tok').value=token; start(); }
                     </div>
                     <div id="elemDetailContent"
                         style="padding:8px;font-size:11px;font-family:var(--mono);color:var(--tx2);line-height:1.7;"></div>
+                </div>
+                <div class="cinj-pane" id="codeInjectorPane">
+                    <div class="cinj-toolbar">
+                        <button class="cinj-btn" id="cinjNewBtn" type="button" title="Create a new JS or CSS snippet">
+                            <i class="fas fa-plus"></i> New Snippet
+                        </button>
+                        <button class="cinj-btn primary" id="cinjInjectAllBtn" type="button" title="Manually inject all toggled-on snippets into the active page">
+                            <i class="fas fa-play"></i> Inject Enabled
+                        </button>
+                    </div>
+                    <div class="cinj-list" id="cinjList"></div>
+                    <div class="cinj-editor" id="cinjEditor">
+                        <div class="cinj-row">
+                            <input class="cinj-input" id="cinjName" type="text" placeholder="Snippet name (e.g. Dark Tweaks)" autocomplete="off" spellcheck="false">
+                            <select class="cinj-select" id="cinjType" title="Snippet language">
+                                <option value="js">JS</option>
+                                <option value="css">CSS</option>
+                            </select>
+                            <select class="cinj-select" id="cinjRunMode" title="When to run when enabled">
+                                <option value="manual">Manual</option>
+                                <option value="after">Auto (After load)</option>
+                                <option value="before">Auto (Before scripts)</option>
+                            </select>
+                        </div>
+                        <textarea class="cinj-code" id="cinjCode" spellcheck="false" placeholder="// Write JavaScript or CSS to inject into any website...&#10;// Press Ctrl+Enter or click Run on Page to inject."></textarea>
+                        <div class="cinj-actions">
+                            <span class="cinj-hint">Ctrl+Enter to inject · Global</span>
+                            <div style="display:flex;gap:6px;">
+                                <button class="cinj-btn" id="cinjSaveBtn" type="button"><i class="fas fa-floppy-disk"></i> Save</button>
+                                <button class="cinj-btn primary" id="cinjRunBtn" type="button"><i class="fas fa-bolt"></i> Run on Page</button>
+                            </div>
+                        </div>
+                        <div class="cinj-output" id="cinjOutput">Ready. Create or select a snippet and click Run on Page.</div>
+                    </div>
                 </div>
                 
                 <div id="elemCtxMenu"
@@ -14502,13 +14898,188 @@ window._libcurlReady = true;
                 } catch {}
                 return list.length;
             }
+            const BARE_INFLIGHT_KEY = 'gust:bare:inflight:v1';
+            const BOOT_INFLIGHT_KEY = 'gust:boot:inflight:v1';
+            const _bareBlockedHosts = new Set();
+            const _bareVerifiedUrls = new Set();
+            let _bareInflightCount = 0;
+            let _bareConsecutiveNetFails = 0;
+            let _bareCircuitTripping = false;
+            const _gustSafeModeInfo = (function () {
+                const reasons = [];
+                let hashTrigger = false;
+                try {
+                    const h = (location.hash || '').toLowerCase();
+                    if (h.includes('safemode') || h.includes('nobare') || h.includes('reset-net')) {
+                        hashTrigger = true;
+                        reasons.push('Safe Mode requested via URL (' + h + ')');
+                    }
+                } catch (_) {}
+                const now = Date.now();
+                let bareInterrupted = null;
+                try {
+                    const raw = ls.getItem(BARE_INFLIGHT_KEY);
+                    if (raw) {
+                        ls.removeItem(BARE_INFLIGHT_KEY);
+                        const parsed = JSON.parse(raw);
+                        if (parsed && parsed.ts && (now - parsed.ts) < 10 * 60 * 1000) {
+                            bareInterrupted = parsed;
+                            reasons.push('Previous Bare HTTP/HTTPS request was interrupted before completing (likely blocked by a network filter)');
+                        }
+                    }
+                } catch (_) {}
+                let bootInterrupted = null;
+                try {
+                    const rawB = ls.getItem(BOOT_INFLIGHT_KEY);
+                    if (rawB) {
+                        ls.removeItem(BOOT_INFLIGHT_KEY);
+                        const parsedB = JSON.parse(rawB);
+                        if (parsedB && parsedB.ts && (now - parsedB.ts) < 2 * 60 * 1000) {
+                            bootInterrupted = parsedB;
+                            reasons.push('Previous startup was interrupted during ' + (parsedB.stage || 'connection setup'));
+                        }
+                    }
+                } catch (_) {}
+                const active = hashTrigger || !!bareInterrupted || !!(bootInterrupted && (bootInterrupted.bareWasOn || bootInterrupted.poolWasOn));
+                if (active) {
+                    try { ls.setItem(BARE_ONLY_KEY, '0'); } catch (_) {}
+                    try { ls.setItem(BARE_MODE_KEY, '0'); } catch (_) {}
+                    if (hashTrigger || (bootInterrupted && bootInterrupted.poolWasOn)) {
+                        try { ls.setItem('gust:wisp:poolmode:v1', '0'); } catch (_) {}
+                    }
+                }
+                return { active, reasons, bareInterrupted, bootInterrupted, hashTrigger };
+            })();
+            window.__gustSafeMode = _gustSafeModeInfo;
+            try {
+                window.addEventListener('hashchange', () => {
+                    const h = (location.hash || '').toLowerCase();
+                    if (h.includes('safemode') || h.includes('nobare') || h.includes('reset-net')) {
+                        _gustSafeModeInfo.active = true;
+                        _gustSafeModeInfo.hashTrigger = true;
+                        try { ls.setItem('gust:wisp:poolmode:v1', '0'); } catch (_) {}
+                        _tripBareCircuitBreaker('', 'Safe Mode requested via URL (' + h + ')');
+                        if (!document.getElementById('gustSafeModeBanner')) {
+                            _showSafeModeBanner('Safe Mode Active', 'Bare mode & pool benchmarking disabled via URL (' + h + '). Running on WISP (wss://).');
+                        }
+                    }
+                });
+            } catch (_) {}
+
+            function _armBareInflight(url, stage = 'bare-fetch') {
+                const norm = normalizeBareUrl(url) || String(url || '');
+                _bareInflightCount++;
+                if (!_bareVerifiedUrls.has(norm)) {
+                    try {
+                        ls.setItem(BARE_INFLIGHT_KEY, JSON.stringify({ ts: Date.now(), url: norm, stage }));
+                    } catch (_) {}
+                }
+            }
+            function _disarmBareInflight(url, succeeded = false) {
+                const norm = normalizeBareUrl(url) || String(url || '');
+                _bareInflightCount = Math.max(0, _bareInflightCount - 1);
+                if (succeeded) {
+                    _bareVerifiedUrls.add(norm);
+                    _bareConsecutiveNetFails = 0;
+                }
+                if (_bareInflightCount === 0 || succeeded) {
+                    try { ls.removeItem(BARE_INFLIGHT_KEY); } catch (_) {}
+                }
+            }
+            function _showSafeModeBanner(title, detail) {
+                try {
+                    const existing = document.getElementById('gustSafeModeBanner');
+                    if (existing) existing.remove();
+                    const el = document.createElement('div');
+                    el.id = 'gustSafeModeBanner';
+                    el.className = 'gust-safemode-banner';
+                    el.setAttribute('role', 'alert');
+                    const head = document.createElement('div');
+                    head.className = 'gust-safemode-head';
+                    const tSpan = document.createElement('span');
+                    tSpan.innerHTML = '<i class="fas fa-shield-halved" style="margin-right:6px;"></i>';
+                    tSpan.appendChild(document.createTextNode(title || 'Safe Mode Active'));
+                    const xBtn = document.createElement('button');
+                    xBtn.type = 'button';
+                    xBtn.style.cssText = 'background:none;border:none;color:var(--tx3,#94a3b8);cursor:pointer;font-size:16px;line-height:1;padding:0 2px;';
+                    xBtn.textContent = '×';
+                    xBtn.setAttribute('aria-label', 'Dismiss notice');
+                    xBtn.onclick = () => el.remove();
+                    head.append(tSpan, xBtn);
+                    const body = document.createElement('div');
+                    body.className = 'gust-safemode-body';
+                    body.textContent = detail || 'Bare mode was automatically disabled to prevent lockout. GUST is running on WISP (wss://).';
+                    const actions = document.createElement('div');
+                    actions.className = 'gust-safemode-actions';
+                    const settingsBtn = document.createElement('button');
+                    settingsBtn.type = 'button';
+                    settingsBtn.className = 'gust-safemode-btn primary';
+                    settingsBtn.textContent = 'Connection Settings';
+                    settingsBtn.onclick = () => {
+                        el.remove();
+                        try {
+                            if (typeof showSettingsPage === 'function') showSettingsPage(true, 'connection');
+                            else if (typeof go === 'function') go('gust://settings/connection');
+                        } catch (_) {}
+                    };
+                    const okBtn = document.createElement('button');
+                    okBtn.type = 'button';
+                    okBtn.className = 'gust-safemode-btn';
+                    okBtn.textContent = 'Dismiss';
+                    okBtn.onclick = () => el.remove();
+                    actions.append(settingsBtn, okBtn);
+                    el.append(head, body, actions);
+                    document.body.appendChild(el);
+                } catch (_) {}
+            }
+            async function _tripBareCircuitBreaker(badUrl, reason) {
+                const norm = normalizeBareUrl(badUrl);
+                if (norm) _bareBlockedHosts.add(norm);
+                try { ls.removeItem(BARE_INFLIGHT_KEY); } catch (_) {}
+                // If pool mode has another unblocked Bare server, allow failover instead of disabling Bare completely
+                if (poolModeOn() && getAllBareCandidates('').length > 0 && norm !== BARE_URL) {
+                    try { log('Bare server ' + norm + ' appears blocked (' + reason + ') — failing over to another server', 'warn'); } catch (_) {}
+                    return;
+                }
+                if (_bareCircuitTripping || (!BARE_MODE && !BARE_ONLY)) return;
+                _bareCircuitTripping = true;
+                try {
+                    BARE_ONLY = false;
+                    BARE_MODE = false;
+                    window.__gustBareOnly = false;
+                    bareCurl = null;
+                    try { ls.setItem(BARE_ONLY_KEY, '0'); } catch (_) {}
+                    try { ls.setItem(BARE_MODE_KEY, '0'); } catch (_) {}
+                    const bsw = document.getElementById('settingsBareModeSwitch');
+                    if (bsw) { bsw.classList.remove('on'); bsw.setAttribute('aria-checked', 'false'); }
+                    const bosw = document.getElementById('settingsBareOnlySwitch');
+                    if (bosw) { bosw.classList.remove('on'); bosw.setAttribute('aria-checked', 'false'); }
+                    const bst = document.getElementById('settingsBareStatus');
+                    if (bst) { bst.textContent = 'Auto-disabled (' + reason + ') — switched back to WISP (wss://)'; bst.style.color = 'var(--err, #f87171)'; }
+                    try {
+                        if (typeof libcurl !== 'undefined' && libcurl.load_wasm) {
+                            await libcurl.load_wasm();
+                            _gustNewCurl(WISP, MAX_CONCURRENT);
+                        }
+                    } catch (_) {}
+                    try { if (typeof settingsPopulate === 'function') settingsPopulate(); } catch (_) {}
+                    try { log('Bare circuit breaker tripped (' + reason + ') — reverted to WISP (wss://) to prevent lockout', 'warn'); } catch (_) {}
+                    _showSafeModeBanner(
+                        'Bare Mode Auto-Disabled',
+                        reason + '. Switched back to WISP (wss://) automatically so GUST will not lock you out on reload.'
+                    );
+                } finally {
+                    _bareCircuitTripping = false;
+                }
+            }
+
             function getAllBareCandidates(excludeUrl = '') {
                 const excl = normalizeBareUrl(excludeUrl);
                 const seen = new Set();
                 const out = [];
                 const add = (u) => {
                     const n = normalizeBareUrl(u);
-                    if (n && n !== excl && !seen.has(n)) { seen.add(n); out.push(n); }
+                    if (n && n !== excl && !seen.has(n) && !_bareBlockedHosts.has(n)) { seen.add(n); out.push(n); }
                 };
                 for (const e of bareImportedEntries) add(e.url);
                 for (const p of BARE_PRESETS) add(p.url);
@@ -14992,6 +15563,20 @@ window._libcurlReady = true;
             let wispBenchmarking = false;
             const _wispProbedNow = new Set();
             let _wispBenchmarkPromise = null;
+            function _hasFreshPoolHealth(maxAgeMs = 15 * 60 * 1000) {
+                try {
+                    const pool = getBenchmarkTargetPool();
+                    const now = Date.now();
+                    let freshHealthy = 0;
+                    for (let i = 0; i < pool.length; i++) {
+                        const h = wispHealth[pool[i]];
+                        if (h && h.healthy && h.checkedAt && (now - h.checkedAt) < maxAgeMs) {
+                            if (++freshHealthy >= 2) return true;
+                        }
+                    }
+                } catch (_) {}
+                return false;
+            }
             // Returns the in-flight benchmark promise if one is already running, so the
             // boot gate can await full completion no matter who kicked it off.
             function benchmarkWispPool(onProgress) {
@@ -15660,13 +16245,29 @@ window._libcurlReady = true;
                         fetchInit.body = opts.body;
                     }
 
+                    if (_bareBlockedHosts.has(this.baseUrl)) {
+                        throw new Error('Bare server blocked by filter circuit breaker (' + this.baseUrl + ')');
+                    }
                     this.active_requests++;
                     const _perf = _getPoolPerf(this.baseUrl);
                     _perf.inFlight++;
                     const _t0 = performance.now();
+                    _armBareInflight(this.baseUrl, 'bare-fetch');
+                    let _bareSucceeded = false;
                     try {
                         const rawResp = await window.fetch(this.endpoint, fetchInit);
                         const bareStatusRaw = rawResp.headers.get('x-bare-status');
+                        const respCt = (rawResp.headers.get('content-type') || '').toLowerCase();
+                        const isFilterRedirect = rawResp.type === 'opaqueredirect' || rawResp.status === 0;
+                        const isFilterBlockPage = bareStatusRaw == null && (isFilterRedirect || rawResp.status === 403 || rawResp.status === 451 || respCt.includes('text/html'));
+                        if (isFilterBlockPage) {
+                            recordPoolError(this.baseUrl);
+                            const why = isFilterRedirect
+                                ? 'Bare server request was redirected by a network filter'
+                                : ('Bare server returned a block/HTML response (HTTP ' + rawResp.status + ')');
+                            _tripBareCircuitBreaker(this.baseUrl, why);
+                            throw new Error('Bare server blocked by filter (' + why + ')');
+                        }
                         if (bareStatusRaw == null) {
                             if (rawResp.status === 429 || rawResp.status === 503 || rawResp.status === 403) {
                                 const ra = Number(rawResp.headers.get('retry-after') || 0);
@@ -15686,6 +16287,7 @@ window._libcurlReady = true;
                             } catch {}
                             throw new Error('Bare server error (' + errDetail + ')');
                         }
+                        _bareSucceeded = true;
                         const status = parseInt(bareStatusRaw, 10) || 200;
                         const statusText = rawResp.headers.get('x-bare-status-text') || '';
                         const { headers, raw_headers } = _bareReadResponseHeaders(rawResp);
@@ -15711,9 +16313,17 @@ window._libcurlReady = true;
                             blob: () => rawResp.blob()
                         };
                     } catch (err) {
-                        if (err && err.name !== 'AbortError') recordPoolError(this.baseUrl);
+                        if (err && err.name !== 'AbortError') {
+                            recordPoolError(this.baseUrl);
+                            if (!/circuit breaker|blocked by filter/i.test(String(err.message || ''))) {
+                                if (++_bareConsecutiveNetFails >= 3) {
+                                    _tripBareCircuitBreaker(this.baseUrl, 'Bare server failed/blocked 3 times in a row (' + (err.message || 'network error') + ')');
+                                }
+                            }
+                        }
                         throw err;
                     } finally {
+                        _disarmBareInflight(this.baseUrl, _bareSucceeded);
                         this.active_requests = Math.max(0, this.active_requests - 1);
                         _perf.inFlight = Math.max(0, _perf.inFlight - 1);
                     }
@@ -15725,20 +16335,38 @@ window._libcurlReady = true;
                 const ctrl = new AbortController();
                 const timer = setTimeout(() => ctrl.abort(), timeoutMs);
                 const t0 = performance.now();
+                _armBareInflight(norm, 'bare-probe');
+                let probeOk = false;
                 try {
-                    const r = await window.fetch(norm, { cache: 'no-store', signal: ctrl.signal });
+                    const r = await window.fetch(norm, { cache: 'no-store', redirect: 'manual', signal: ctrl.signal });
                     const ms = Math.round(performance.now() - t0);
+                    if (r.type === 'opaqueredirect' || r.status === 0 || (r.status >= 300 && r.status < 400)) {
+                        _bareBlockedHosts.add(norm);
+                        return { ok: false, blocked: true, latency: ms, error: 'Redirected/intercepted by network filter' };
+                    }
+                    const ct = (r.headers.get('content-type') || '').toLowerCase();
+                    if (r.status === 403 || r.status === 451) {
+                        _bareBlockedHosts.add(norm);
+                        return { ok: false, blocked: true, latency: ms, error: 'Blocked by filter (HTTP ' + r.status + ')' };
+                    }
                     if (!r.ok) return { ok: false, latency: ms, error: 'HTTP ' + r.status };
+                    if (ct.includes('text/html')) {
+                        _bareBlockedHosts.add(norm);
+                        return { ok: false, blocked: true, latency: ms, error: 'Filter block page detected (HTML instead of Bare v3 JSON)' };
+                    }
                     const data = await r.json();
                     const versions = Array.isArray(data?.versions) ? data.versions : [];
                     if (!versions.includes('v3')) {
                         return { ok: false, latency: ms, versions, error: 'Server does not advertise Bare v3 (versions: ' + (versions.join(', ') || 'none') + ')' };
                     }
+                    probeOk = true;
+                    _bareBlockedHosts.delete(norm);
                     return { ok: true, latency: ms, versions, name: data?.project?.name || 'bare-server' };
                 } catch (e) {
-                    return { ok: false, error: e.name === 'AbortError' ? 'Timed out' : (e.message || 'Unreachable / CORS blocked') };
+                    return { ok: false, error: e.name === 'AbortError' ? 'Timed out' : (e.message || 'Unreachable / blocked') };
                 } finally {
                     clearTimeout(timer);
+                    _disarmBareInflight(norm, probeOk);
                 }
             }
 
@@ -17822,9 +18450,25 @@ window._libcurlReady = true;
                 image: 5,
                 other: 6
             };
+            function _isGustPerfMode() {
+                try {
+                    const saved = ls.getItem('gust:perf:mode:v1');
+                    if (saved !== null) return saved === '1';
+                } catch (_) {}
+                try {
+                    const mem = navigator.deviceMemory;
+                    const cores = navigator.hardwareConcurrency;
+                    return (typeof mem === 'number' && mem <= 4) || (typeof cores === 'number' && cores <= 2);
+                } catch (_) { return false; }
+            }
+            function _applyGustPerfMode(on) {
+                try { document.documentElement.classList.toggle('gust-perf-mode', !!on); } catch (_) {}
+                window.__gustPerfMode = !!on;
+            }
+            _applyGustPerfMode(_isGustPerfMode());
             const _gustJsRewriteCache = new Map();
-            const _GUST_JS_CACHE_MAX = 128;
-            const _GUST_JS_CACHE_MAX_BYTES = 16 * 1024 * 1024;
+            const _gustJsCacheMax = () => window.__gustPerfMode ? 64 : 128;
+            const _gustJsCacheMaxBytes = () => window.__gustPerfMode ? (6 * 1024 * 1024) : (16 * 1024 * 1024);
             let _gustJsCacheBytes = 0;
             function _gustJsCacheKey(tag, url, text) {
                 const len = text.length;
@@ -17853,7 +18497,7 @@ window._libcurlReady = true;
                     _gustJsCacheBytes = Math.max(0, _gustJsCacheBytes - (typeof prev === 'string' ? prev.length * 2 : 0));
                     _gustJsRewriteCache.delete(k);
                 }
-                while ((_gustJsRewriteCache.size >= _GUST_JS_CACHE_MAX || _gustJsCacheBytes + sz > _GUST_JS_CACHE_MAX_BYTES) && _gustJsRewriteCache.size) {
+                while ((_gustJsRewriteCache.size >= _gustJsCacheMax() || _gustJsCacheBytes + sz > _gustJsCacheMaxBytes()) && _gustJsRewriteCache.size) {
                     const oldest = _gustJsRewriteCache.keys().next().value;
                     if (oldest === undefined) break;
                     const ov = _gustJsRewriteCache.get(oldest);
@@ -17910,7 +18554,7 @@ window._libcurlReady = true;
                         const source = vendor + '\n' + extras + '\n' + body;
                         const workerUrl = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
                         const hardware = navigator.hardwareConcurrency || 2;
-                        const count = Math.max(1, Math.min(hardware >= 8 ? 4 : 2, hardware - 1));
+                        const count = window.__gustPerfMode && hardware <= 4 ? 1 : Math.max(1, Math.min(hardware >= 8 ? 4 : 2, hardware - 1));
                         workers = [];
                         for (let i = 0; i < count; i++) {
                             const worker = new Worker(workerUrl);
@@ -17973,6 +18617,12 @@ window._libcurlReady = true;
                 'lijit.com', 'sovrn.com', 'sharethrough.com', 'triplelift.com',
                 'appnexus.com', 'taboola.com', 'outbrain.com', 'revcontent.com',
                 'mgid.com', 'bidswitch.net', 'smartadserver.com', 'advertising.com',
+                'mediavine.com', 'playwire.com', 'intergi.com', 'prebid.org',
+                'id5-sync.com', 'adthrive.com', 'raptive.com', 'freestar.com',
+                'pub.network', 'snigelweb.com', 'ezoic.net', 'nitropay.com',
+                'venatusmedia.com', '33across.com', 'amazon-adsystem.com',
+                'confiant-integrations.net', 'doubleverify.com', 'moatads.com',
+                'iasds01.com', 'adsafeprotected.com',
                 'ads.yahoo.com', 'geo.yahoo.com', 'udcm.yahoo.com', 'log.fc.yahoo.com',
                 'gemini.yahoo.com', 'adtech.yahooinc.com',
                 // Ad network filters
@@ -18017,6 +18667,8 @@ window._libcurlReady = true;
                 'stats.wp.com', 'pixel.wp.com',
                 // Umami / self-hosted analytics (seen in test logs)
                 'umami.priorato.org',
+                // Game portal ad/interstitial & anti-adblock wall scripts
+                'getadmiral.com', 'admiral.com', 'd1jnah55gjr3f2.cloudfront.net', 'playgama.com/prebid-renderers/', 'ssp.playgama.com',
                 // Generic subpath patterns
                 'pagead', 'adsystem', 'ads.', 'adservice.',
             ];
@@ -19393,12 +20045,397 @@ window._libcurlReady = true;
                     elementsEl.style.width = '420px';
                 }
                 if (!elementsEl.classList.contains("hidden")) {
-                    inspectCurrentPage(true);
+                    if (window.GustCodeInjector && window.GustCodeInjector.activeTab === 'inject') {
+                        window.GustCodeInjector.render();
+                    } else {
+                        inspectCurrentPage(true);
+                    }
                 } else {
                     // Clear highlight overlay when inspector closes
                     const _ov = $('elemHighlightOverlay'); if (_ov) _ov.style.display = 'none';
                 }
             }
+
+            // ── Custom Code Injector DevTool (#107) ──────────────────────────
+            const GustCodeInjector = (() => {
+                const STORAGE_KEY = 'gust:devtools:snippets:v1';
+                let snippets = [];
+                let selectedId = null;
+                let activeTab = 'elements';
+                let execSeq = 1;
+                const execPending = new Map();
+
+                function load() {
+                    try {
+                        const raw = ls.getItem(STORAGE_KEY);
+                        const parsed = raw ? JSON.parse(raw) : [];
+                        snippets = Array.isArray(parsed) ? parsed.filter(s => s && typeof s.id === 'string') : [];
+                    } catch (_) { snippets = []; }
+                    if (snippets.length && !selectedId) selectedId = snippets[0].id;
+                }
+                function persist() {
+                    try { ls.setItem(STORAGE_KEY, JSON.stringify(snippets)); } catch (_) {}
+                    updateBadge();
+                }
+                function updateBadge() {
+                    const badge = $('cinjEnabledBadge');
+                    if (!badge) return;
+                    const count = snippets.filter(s => s.enabled).length;
+                    badge.textContent = String(count);
+                    badge.classList.toggle('has-items', count > 0);
+                }
+                function getActiveFrameWin() {
+                    const tf = (typeof tabFrames !== 'undefined' && tabFrames.get(activeTabId)) || null;
+                    const target = (tf && tf.contentWindow) ? tf.contentWindow : (frame && frame.contentWindow ? frame.contentWindow : null);
+                    const tab = typeof getActiveTab === 'function' ? getActiveTab() : null;
+                    if (!target || !tab || !tab.url || !/^https?:/i.test(tab.url)) return null;
+                    return target;
+                }
+                function setOutput(text, state) {
+                    const out = $('cinjOutput');
+                    if (!out) return;
+                    out.textContent = text;
+                    out.classList.remove('ok', 'err');
+                    if (state === 'ok') out.classList.add('ok');
+                    else if (state === 'err') out.classList.add('err');
+                }
+                function sendFrameOp(payload, timeoutMs = 5000) {
+                    const win = getActiveFrameWin();
+                    if (!win) return Promise.resolve({ ok: false, error: 'Open a website first (injection is disabled on internal GUST pages).' });
+                    const id = execSeq++;
+                    return new Promise(resolve => {
+                        const tm = setTimeout(() => {
+                            execPending.delete(id);
+                            resolve({ ok: false, error: 'Timed out waiting for page frame response.' });
+                        }, timeoutMs);
+                        execPending.set(id, (msg) => { clearTimeout(tm); resolve(msg); });
+                        try {
+                            _sendToFrame(win, Object.assign({}, payload, { i: id }), '*');
+                        } catch (e) {
+                            clearTimeout(tm);
+                            execPending.delete(id);
+                            resolve({ ok: false, error: String(e) });
+                        }
+                    });
+                }
+                window.addEventListener('message', (ev) => {
+                    const d = ev.data;
+                    if (!d || d.t !== 'gust:dev:execResult') return;
+                    const cb = execPending.get(d.i);
+                    if (!cb) return;
+                    execPending.delete(d.i);
+                    cb(d);
+                });
+
+                async function runSnippet(snippet) {
+                    if (!snippet) return { ok: false, error: 'No snippet selected.' };
+                    const code = String(snippet.code || '');
+                    if (!code.trim()) {
+                        setOutput('Snippet is empty.', 'err');
+                        return { ok: false, error: 'Snippet is empty.' };
+                    }
+                    let res;
+                    if (snippet.type === 'css') {
+                        res = await sendFrameOp({ t: 'gust:dev:css', snippetId: snippet.id, css: code });
+                    } else {
+                        res = await sendFrameOp({ t: 'gust:dev:exec', snippetId: snippet.id, code });
+                    }
+                    if (res && res.ok) {
+                        const parts = [];
+                        if (Array.isArray(res.logs) && res.logs.length) parts.push(res.logs.join('\n'));
+                        if (res.result !== undefined) parts.push('→ ' + String(res.result));
+                        else if (!parts.length) parts.push('Injected "' + (snippet.name || 'Snippet') + '" successfully.');
+                        setOutput(parts.join('\n'), 'ok');
+                    } else {
+                        const errParts = [];
+                        if (Array.isArray(res && res.logs) && res.logs.length) errParts.push(res.logs.join('\n'));
+                        errParts.push('Error: ' + ((res && res.error) || 'Injection failed'));
+                        setOutput(errParts.join('\n'), 'err');
+                    }
+                    return res;
+                }
+                async function removeCssSnippet(snippet) {
+                    if (!snippet || snippet.type !== 'css') return;
+                    if (!getActiveFrameWin()) return;
+                    await sendFrameOp({ t: 'gust:dev:removeCss', snippetId: snippet.id }, 2000);
+                }
+                async function injectAllEnabled() {
+                    const active = snippets.filter(s => s.enabled && String(s.code || '').trim());
+                    if (!active.length) {
+                        setOutput('No enabled snippets to inject. Toggle a snippet ON first.', 'err');
+                        return [];
+                    }
+                    if (!getActiveFrameWin()) {
+                        setOutput('Open a website first (injection is disabled on internal GUST pages).', 'err');
+                        return [];
+                    }
+                    const results = [];
+                    const lines = [];
+                    let hadErr = false;
+                    for (const sn of active) {
+                        const r = sn.type === 'css'
+                            ? await sendFrameOp({ t: 'gust:dev:css', snippetId: sn.id, css: sn.code })
+                            : await sendFrameOp({ t: 'gust:dev:exec', snippetId: sn.id, code: sn.code });
+                        results.push({ id: sn.id, name: sn.name, res: r });
+                        if (r && r.ok) {
+                            const detail = (Array.isArray(r.logs) && r.logs.length ? r.logs.join(' | ') : (r.result !== undefined ? String(r.result) : 'OK'));
+                            lines.push('✓ ' + sn.name + ': ' + detail);
+                        } else {
+                            hadErr = true;
+                            lines.push('✗ ' + sn.name + ': ' + ((r && r.error) || 'Failed'));
+                        }
+                    }
+                    setOutput(lines.join('\n'), hadErr ? 'err' : 'ok');
+                    return results;
+                }
+                function syncEditorFromSelected() {
+                    const nameEl = $('cinjName');
+                    const typeEl = $('cinjType');
+                    const modeEl = $('cinjRunMode');
+                    const codeEl = $('cinjCode');
+                    const sn = snippets.find(s => s.id === selectedId) || null;
+                    if (!nameEl || !typeEl || !modeEl || !codeEl) return;
+                    if (!sn) {
+                        nameEl.value = '';
+                        typeEl.value = 'js';
+                        modeEl.value = 'manual';
+                        codeEl.value = '';
+                        return;
+                    }
+                    nameEl.value = sn.name || '';
+                    typeEl.value = sn.type === 'css' ? 'css' : 'js';
+                    modeEl.value = (sn.runMode === 'before' || sn.runMode === 'after') ? sn.runMode : 'manual';
+                    codeEl.value = sn.code || '';
+                }
+                function saveEditor() {
+                    const nameEl = $('cinjName');
+                    const typeEl = $('cinjType');
+                    const modeEl = $('cinjRunMode');
+                    const codeEl = $('cinjCode');
+                    if (!nameEl || !typeEl || !modeEl || !codeEl) return null;
+                    let sn = snippets.find(s => s.id === selectedId);
+                    if (!sn) {
+                        sn = {
+                            id: 'sn_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+                            name: nameEl.value.trim() || ('Snippet ' + (snippets.length + 1)),
+                            type: typeEl.value === 'css' ? 'css' : 'js',
+                            runMode: (modeEl.value === 'before' || modeEl.value === 'after') ? modeEl.value : 'manual',
+                            code: codeEl.value,
+                            enabled: true,
+                            updatedAt: Date.now()
+                        };
+                        snippets.unshift(sn);
+                        selectedId = sn.id;
+                    } else {
+                        sn.name = nameEl.value.trim() || sn.name || 'Untitled Snippet';
+                        sn.type = typeEl.value === 'css' ? 'css' : 'js';
+                        sn.runMode = (modeEl.value === 'before' || modeEl.value === 'after') ? modeEl.value : 'manual';
+                        sn.code = codeEl.value;
+                        sn.updatedAt = Date.now();
+                    }
+                    persist();
+                    renderList();
+                    return sn;
+                }
+                function renderList() {
+                    const listEl = $('cinjList');
+                    if (!listEl) return;
+                    listEl.innerHTML = '';
+                    if (!snippets.length) {
+                        const empty = document.createElement('div');
+                        empty.className = 'cinj-empty';
+                        empty.textContent = 'No saved snippets yet. Type JS or CSS below and click Save or Run on Page.';
+                        listEl.appendChild(empty);
+                        updateBadge();
+                        return;
+                    }
+                    snippets.forEach(sn => {
+                        const row = document.createElement('div');
+                        row.className = 'cinj-item' + (sn.id === selectedId ? ' selected' : '');
+                        row.dataset.id = sn.id;
+
+                        const sw = document.createElement('button');
+                        sw.type = 'button';
+                        sw.className = 'cinj-switch' + (sn.enabled ? ' on' : '');
+                        sw.title = sn.enabled ? 'Enabled (click to toggle off)' : 'Disabled (click to toggle on)';
+                        sw.setAttribute('aria-label', 'Toggle snippet ' + sn.name);
+                        sw.addEventListener('click', (ev) => {
+                            ev.stopPropagation();
+                            sn.enabled = !sn.enabled;
+                            persist();
+                            renderList();
+                            if (!sn.enabled && sn.type === 'css') removeCssSnippet(sn);
+                        });
+
+                        const typeTag = document.createElement('span');
+                        typeTag.className = 'cinj-tag ' + (sn.type === 'css' ? 'css' : 'js');
+                        typeTag.textContent = sn.type === 'css' ? 'CSS' : 'JS';
+
+                        const nameSpan = document.createElement('span');
+                        nameSpan.className = 'cinj-item-name';
+                        nameSpan.textContent = sn.name || 'Untitled';
+
+                        const modeTag = document.createElement('span');
+                        modeTag.className = 'cinj-tag mode';
+                        modeTag.textContent = sn.runMode === 'before' ? 'Before' : (sn.runMode === 'after' ? 'After' : 'Manual');
+
+                        const runBtn = document.createElement('button');
+                        runBtn.type = 'button';
+                        runBtn.className = 'cinj-icon-btn run';
+                        runBtn.title = 'Inject this snippet into current page';
+                        runBtn.innerHTML = '<i class="fas fa-play" style="font-size:10px;"></i>';
+                        runBtn.addEventListener('click', (ev) => {
+                            ev.stopPropagation();
+                            selectedId = sn.id;
+                            renderList();
+                            syncEditorFromSelected();
+                            runSnippet(sn);
+                        });
+
+                        const delBtn = document.createElement('button');
+                        delBtn.type = 'button';
+                        delBtn.className = 'cinj-icon-btn del';
+                        delBtn.title = 'Delete snippet';
+                        delBtn.innerHTML = '<i class="fas fa-trash" style="font-size:10px;"></i>';
+                        delBtn.addEventListener('click', (ev) => {
+                            ev.stopPropagation();
+                            if (sn.type === 'css') removeCssSnippet(sn);
+                            snippets = snippets.filter(x => x.id !== sn.id);
+                            if (selectedId === sn.id) selectedId = snippets[0] ? snippets[0].id : null;
+                            persist();
+                            renderList();
+                            syncEditorFromSelected();
+                            setOutput('Deleted "' + sn.name + '".');
+                        });
+
+                        row.append(sw, typeTag, nameSpan, modeTag, runBtn, delBtn);
+                        row.addEventListener('click', () => {
+                            selectedId = sn.id;
+                            renderList();
+                            syncEditorFromSelected();
+                        });
+                        listEl.appendChild(row);
+                    });
+                    updateBadge();
+                }
+                function switchDevTab(tab) {
+                    activeTab = tab === 'inject' ? 'inject' : 'elements';
+                    const isInj = activeTab === 'inject';
+                    $('devTabElements')?.classList.toggle('active', !isInj);
+                    $('devTabInject')?.classList.toggle('active', isInj);
+                    const head = $('elementsHead');
+                    const body = $('elementsBody');
+                    const detail = $('elementsDetail');
+                    const pane = $('codeInjectorPane');
+                    if (head) head.style.display = isInj ? 'none' : '';
+                    if (body) body.style.display = isInj ? 'none' : '';
+                    if (detail) {
+                        if (isInj) detail.style.display = 'none';
+                        else if ($('elemDetailToggle')?.classList.contains('on')) {
+                            detail.style.display = 'flex';
+                            detail.style.flexDirection = 'column';
+                        }
+                    }
+                    if (pane) pane.classList.toggle('active', isInj);
+                    if (isInj) {
+                        cancelZapPicker();
+                        const _ov = $('elemHighlightOverlay'); if (_ov) _ov.style.display = 'none';
+                        renderList();
+                        syncEditorFromSelected();
+                    } else if (elementsEl && !elementsEl.classList.contains('hidden')) {
+                        inspectCurrentPage(true);
+                    }
+                }
+                function injectAutoSnippets(doc, pageUrl) {
+                    if (!doc || !pageUrl || !/^https?:/i.test(pageUrl)) return;
+                    const autoList = snippets.filter(s => s.enabled && (s.runMode === 'before' || s.runMode === 'after') && String(s.code || '').trim());
+                    for (const sn of autoList) {
+                        if (sn.type === 'css') {
+                            const st = doc.createElement('style');
+                            st.setAttribute('data-gust-injected', '1');
+                            st.setAttribute('data-gust-dev-css', sn.id);
+                            st.textContent = String(sn.code).replace(/<\/style/gi, '<\\/style');
+                            (doc.head || doc.documentElement).appendChild(st);
+                        } else {
+                            const sc = doc.createElement('script');
+                            sc.setAttribute('data-gust-injected', '1');
+                            sc.setAttribute('data-gust-dev-js', sn.id);
+                            const safeCode = String(sn.code).replace(/<\/script/gi, '<\\/script');
+                            const wrapped = '(function(){try{\n' + safeCode + '\n}catch(e){console.error("[gust-inject]",e);}})();';
+                            if (sn.runMode === 'before') {
+                                sc.textContent = wrapped;
+                                const h = doc.head || doc.documentElement;
+                                h.insertBefore(sc, h.firstChild);
+                            } else {
+                                sc.textContent = 'document.addEventListener("DOMContentLoaded",function(){' + wrapped + '});';
+                                (doc.body || doc.documentElement).appendChild(sc);
+                            }
+                        }
+                    }
+                }
+                function bindUI() {
+                    load();
+                    updateBadge();
+                    $('devTabElements')?.addEventListener('click', () => switchDevTab('elements'));
+                    $('devTabInject')?.addEventListener('click', () => switchDevTab('inject'));
+                    $('cinjNewBtn')?.addEventListener('click', () => {
+                        const sn = {
+                            id: 'sn_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+                            name: 'Snippet ' + (snippets.length + 1),
+                            type: 'js',
+                            runMode: 'manual',
+                            code: '',
+                            enabled: true,
+                            updatedAt: Date.now()
+                        };
+                        snippets.unshift(sn);
+                        selectedId = sn.id;
+                        persist();
+                        renderList();
+                        syncEditorFromSelected();
+                        $('cinjName')?.focus();
+                        setOutput('New snippet created. Write code and click Run on Page.');
+                    });
+                    $('cinjSaveBtn')?.addEventListener('click', () => {
+                        const sn = saveEditor();
+                        if (sn) setOutput('Saved "' + sn.name + '".', 'ok');
+                    });
+                    $('cinjRunBtn')?.addEventListener('click', () => {
+                        const sn = saveEditor();
+                        if (sn) runSnippet(sn);
+                    });
+                    $('cinjInjectAllBtn')?.addEventListener('click', () => {
+                        if (selectedId && $('cinjCode')) saveEditor();
+                        injectAllEnabled();
+                    });
+                    $('cinjCode')?.addEventListener('keydown', (ev) => {
+                        if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+                            ev.preventDefault();
+                            const sn = saveEditor();
+                            if (sn) runSnippet(sn);
+                        } else if (ev.key === 'Tab') {
+                            ev.preventDefault();
+                            const el = ev.target;
+                            const s = el.selectionStart, e = el.selectionEnd;
+                            el.value = el.value.slice(0, s) + '  ' + el.value.slice(e);
+                            el.selectionStart = el.selectionEnd = s + 2;
+                        }
+                    });
+                }
+                bindUI();
+                return {
+                    get activeTab() { return activeTab; },
+                    switchTab: switchDevTab,
+                    list: () => snippets.slice(),
+                    saveEditor,
+                    runSnippet,
+                    injectAllEnabled,
+                    injectAutoSnippets,
+                    render: () => { renderList(); syncEditorFromSelected(); },
+                    reload: () => { load(); renderList(); syncEditorFromSelected(); }
+                };
+            })();
+            window.GustCodeInjector = GustCodeInjector;
 
             const remoteInspectorRequests = new Map();
             const remoteInspectorNodes = new Map();
@@ -20684,16 +21721,37 @@ window._libcurlReady = true;
             // (pool mode). Just the GUST mark + spinner; blocks page loads until the
             // pool has real latency data so the first navigation round-robins well.
             let _bootSplashEl = null;
+            let _bootBenchSkipResolve = null;
             function showBootBenchmark() {
                 if (_bootSplashEl) return;
                 const el = document.createElement('div');
                 _bootSplashEl = el;
                 el.className = 'overlay splash boot-bench';
-                el.style.cssText = 'z-index:99995;gap:22px;';
+                el.style.cssText = 'z-index:99995;gap:18px;';
                 el.innerHTML =
                     '<div class="boot-bench-spin"><div class="spinner"></div></div>' +
-                    '<div class="boot-bench-txt" id="bootBenchTxt">Benchmarking relays…</div>';
+                    '<div class="boot-bench-txt" id="bootBenchTxt">Benchmarking relays…</div>' +
+                    '<div class="boot-bench-actions">' +
+                        '<button type="button" class="boot-bench-btn" id="bootBenchSkipBtn"><i class="fas fa-sliders" style="margin-right:6px;"></i>Skip &amp; Settings</button>' +
+                        '<button type="button" class="boot-bench-btn safe" id="bootBenchSafeBtn"><i class="fas fa-shield-halved" style="margin-right:6px;"></i>Safe Mode (WISP Only)</button>' +
+                    '</div>';
                 document.body.appendChild(el);
+                const skipBtn = el.querySelector('#bootBenchSkipBtn');
+                const safeBtn = el.querySelector('#bootBenchSafeBtn');
+                if (skipBtn) {
+                    skipBtn.onclick = () => {
+                        hideBootBenchmark();
+                        if (_bootBenchSkipResolve) { const r = _bootBenchSkipResolve; _bootBenchSkipResolve = null; r('settings'); }
+                    };
+                }
+                if (safeBtn) {
+                    safeBtn.onclick = () => {
+                        BARE_ONLY = false; BARE_MODE = false; window.__gustBareOnly = false; bareCurl = null;
+                        try { ls.setItem(BARE_ONLY_KEY, '0'); ls.setItem(BARE_MODE_KEY, '0'); ls.setItem('gust:wisp:poolmode:v1', '0'); } catch (_) {}
+                        hideBootBenchmark();
+                        if (_bootBenchSkipResolve) { const r = _bootBenchSkipResolve; _bootBenchSkipResolve = null; r('safemode'); }
+                    };
+                }
             }
             function setBootBenchmarkProgress(done, total) {
                 const t = document.getElementById('bootBenchTxt');
@@ -22801,7 +23859,7 @@ window._libcurlReady = true;
                 return candidates[0];
             }
 
-            function makeProxyScript(baseUrl, blockEnabled = true, webrtcBlock = false, pageUA = null, spellcheck = false, winCtx = null) {
+            function makeProxyScript(baseUrl, blockEnabled = true, webrtcBlock = false, pageUA = null, spellcheck = false, winCtx = null, referrerUrl = '') {
                 const proxySkipList = [
                     ...SITE_POLICIES.filter(policy => policy.action === 'block').map(policy => policy.match),
                     ...getCustomFilters().network
@@ -22823,6 +23881,7 @@ addEventListener('unhandledrejection', e => { try { window.__perr.push('REJECT: 
 const _gustTop = window.top;
 const _gustConsoleLog = ${!!window.__gustConsoleLogging};
 const _nativeWindowPostMessage = window.postMessage || Window.prototype.postMessage;
+try { Object.defineProperty(window, '__gustRawPM', { value: _nativeWindowPostMessage, configurable: true }); } catch (_) {}
 const _gustTopPostMessage = _gustTop.postMessage.bind(_gustTop);
 const parent = {
   postMessage(message, targetOrigin, transfer) {
@@ -22842,6 +23901,7 @@ const Base64=(()=>{const C='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
 
 const BASE = ${JSON.stringify(baseUrl)};
 const ORIGIN = new URL(BASE).origin;
+const INIT_REFERRER = ${JSON.stringify(typeof referrerUrl === 'string' ? referrerUrl : '')};
 const _nativeLocationHrefSetter = Object.getOwnPropertyDescriptor(Location.prototype, 'href')?.set;
 const _rawIframeCwGetter = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow')?.get;
 function _parsePmArgs(targetOriginOrOpts, transfer) {
@@ -22888,14 +23948,21 @@ function _bridgePostToChild(rawCw, targetFrame, message, targetOriginOrOpts, tra
     frameUrl: BASE,
     data: message
   };
+  let _pmFn = null;
+  try { _pmFn = rawCw.__gustRawPM || null; } catch (_) {}
   try {
-    return xfer !== undefined
-      ? _nativeWindowPostMessage.call(rawCw, envelope, '*', xfer)
-      : _nativeWindowPostMessage.call(rawCw, envelope, '*');
-  } catch (_) {
+    if (_pmFn) {
+      return xfer !== undefined
+        ? _pmFn.call(rawCw, envelope, '*', xfer)
+        : _pmFn.call(rawCw, envelope, '*');
+    }
     return xfer !== undefined
       ? rawCw.postMessage(envelope, '*', xfer)
       : rawCw.postMessage(envelope, '*');
+  } catch (_) {
+    return xfer !== undefined
+      ? _nativeWindowPostMessage.call(rawCw, envelope, '*', xfer)
+      : _nativeWindowPostMessage.call(rawCw, envelope, '*');
   }
 }
 function _bridgePostUp(message, targetOriginOrOpts, transfer) {
@@ -22912,6 +23979,60 @@ function _bridgePostUp(message, targetOriginOrOpts, transfer) {
   return xfer !== undefined
     ? _gustTopPostMessage(envelope, '*', xfer)
     : _gustTopPostMessage(envelope, '*');
+}
+function _bridgePostToTarget(rawTarget, direction, message, targetOriginOrOpts, transfer) {
+  if (!rawTarget) return;
+  const { to, xfer } = _parsePmArgs(targetOriginOrOpts, transfer);
+  const requestedOrigin = _normalizePmOrigin(to);
+  if (requestedOrigin === null) return;
+  const envelope = {
+    __gustFrameBridgeV1: true,
+    direction: direction || 'to-parent-direct',
+    origin: ORIGIN,
+    targetOrigin: requestedOrigin,
+    frameUrl: BASE,
+    data: message
+  };
+  let _pmFn = null;
+  try { _pmFn = rawTarget.__gustRawPM || null; } catch (_) {}
+  try {
+    if (_pmFn) {
+      return xfer !== undefined
+        ? _pmFn.call(rawTarget, envelope, '*', xfer)
+        : _pmFn.call(rawTarget, envelope, '*');
+    }
+    return xfer !== undefined
+      ? rawTarget.postMessage(envelope, '*', xfer)
+      : rawTarget.postMessage(envelope, '*');
+  } catch (_) {
+    return xfer !== undefined
+      ? _nativeWindowPostMessage.call(rawTarget, envelope, '*', xfer)
+      : _nativeWindowPostMessage.call(rawTarget, envelope, '*');
+  }
+}
+const _gustRemoteSourceMap = new WeakMap();
+function _makeRemoteSourceProxy(rawSource, remoteOrigin) {
+  if (!rawSource || rawSource === window) return rawSource;
+  const cached = _gustRemoteSourceMap.get(rawSource);
+  if (cached) return cached;
+  try {
+    const proxy = new Proxy(rawSource, {
+      get(target, prop) {
+        if (prop === 'postMessage') {
+          return function(msg, targetOriginOrOpts, transfer) {
+            return _bridgePostToTarget(rawSource, 'to-descendant', msg, targetOriginOrOpts, transfer);
+          };
+        }
+        if (prop === 'self' || prop === 'window') return proxy;
+        try {
+          const v = target[prop];
+          return typeof v === 'function' ? v.bind(target) : v;
+        } catch (_) { return undefined; }
+      }
+    });
+    _gustRemoteSourceMap.set(rawSource, proxy);
+    return proxy;
+  } catch (_) { return rawSource; }
 }
 // Opaque proxied frames cannot receive native messages targeted at their real site origin.
 try {
@@ -22948,8 +24069,16 @@ try {
       const rawCw = _rawIframeCwGetter ? _rawIframeCwGetter.call(targetFrame) : this;
       return _bridgePostToChild(rawCw, targetFrame, message, targetOriginOrOpts, transfer);
     }
-    if (window.parent !== window.top && (this === window.parent || this === window.top)) {
-      return _bridgePostUp(message, targetOriginOrOpts, transfer);
+    if (window.parent !== window.top) {
+      if (this === window.parent) {
+        return _bridgePostToTarget(window.parent, 'to-parent-direct', message, targetOriginOrOpts, transfer);
+      }
+      if (typeof _gustAncestors !== 'undefined' && _gustAncestors.includes(this)) {
+        return _bridgePostToTarget(this, 'to-ancestor-direct', message, targetOriginOrOpts, transfer);
+      }
+      if (this === window.top) {
+        return _bridgePostUp(message, targetOriginOrOpts, transfer);
+      }
     }
     return transfer !== undefined
       ? _nativeWindowPostMessage.call(this, message, targetOriginOrOpts, transfer)
@@ -23024,32 +24153,54 @@ try { Object.defineProperty(window, '__webpack_public_path__', { get: () => wind
 //    fail.  We expose the real page origin so framework resolvers work.
 try {
   Object.defineProperty(window, '__GUST_REAL_BASE__', { value: BASE, configurable: true });
-  // Prevent proxied pages from seeing GUST's file:// host window via window.top / window.parent
-  // A top-level proxied tab has window.parent === window.top; any nested proxied iframe has window.parent !== window.top.
-  const _isNestedProxied = !!(window.parent && window.parent !== window && window.parent !== window.top);
+  // Prevent proxied pages from seeing GUST's file:// host window via window.top / window.parent.
+  // Walk the ancestor chain stopping right below window.top (GUST host) so 2-, 3-, and 4-level
+  // nested game iframes (e.g. CrazyGames / Playgama / Poki) can postMessage any ancestor directly.
+  const _gustAncestors = [];
+  try {
+    let _cur = window;
+    for (let _d = 0; _d < 16; _d++) {
+      const _p = _cur.parent;
+      if (!_p || _p === _cur || _p === window.top) break;
+      _gustAncestors.push(_p);
+      _cur = _p;
+    }
+  } catch (_) {}
+  window._gustAncestors = _gustAncestors;
+  const _isNestedProxied = _gustAncestors.length > 0;
   let _gParent = window;
   let _gTop = window;
   if (_isNestedProxied) {
-    try {
-      const _rawParent = window.parent;
-      _gParent = new Proxy(_rawParent, {
-        get(target, prop) {
-          if (prop === 'postMessage') {
-            return function(msg, targetOriginOrOpts, transfer) {
-              return _bridgePostUp(msg, targetOriginOrOpts, transfer);
-            };
+    const _ancProxies = new Array(_gustAncestors.length);
+    for (let _ai = _gustAncestors.length - 1; _ai >= 0; _ai--) {
+      const _rawAnc = _gustAncestors[_ai];
+      const _hop = _ai;
+      const _dir = _hop === 0 ? 'to-parent-direct' : 'to-ancestor-direct';
+      try {
+        _ancProxies[_ai] = new Proxy(_rawAnc, {
+          get(target, prop) {
+            if (prop === 'postMessage') {
+              return function(msg, targetOriginOrOpts, transfer) {
+                return _bridgePostToTarget(_rawAnc, _dir, msg, targetOriginOrOpts, transfer);
+              };
+            }
+            if (prop === 'top' || prop === '__gustTopWin' || prop === '__gustTop$') return _ancProxies[_ancProxies.length - 1];
+            if (prop === 'parent' || prop === '__gustParentWin' || prop === '__gustParent$') {
+              return _hop + 1 < _ancProxies.length ? _ancProxies[_hop + 1] : _ancProxies[_ancProxies.length - 1];
+            }
+            if (prop === 'self' || prop === 'window' || prop === 'frames') return _ancProxies[_hop];
+            try {
+              const v = target[prop];
+              return typeof v === 'function' ? v.bind(target) : v;
+            } catch (_) { return undefined; }
           }
-          if (prop === 'top' || prop === '__gustTopWin') return _gTop;
-          if (prop === 'parent' || prop === '__gustParentWin') return _gParent;
-          try {
-            const v = target[prop];
-            return typeof v === 'function' ? v.bind(target) : v;
-          } catch (_) { return undefined; }
-        }
-      });
-    } catch (_) { _gParent = window.parent; }
-    _gTop = _gParent;
-    try { if (window.parent.__gustTopWin) _gTop = window.parent.__gustTopWin; } catch (_) {}
+        });
+      } catch (_) {
+        _ancProxies[_ai] = _rawAnc;
+      }
+    }
+    _gParent = _ancProxies[0] || window;
+    _gTop = _ancProxies[_ancProxies.length - 1] || _gParent;
   }
   Object.defineProperty(window, '__gustTopWin', { value: _gTop, configurable: true });
   Object.defineProperty(window, '__gustParentWin', { value: _gParent, configurable: true });
@@ -24057,6 +25208,55 @@ window.addEventListener('message', e => {
     } catch (_e) {}
     if (d.i) parent.postMessage({ t: 'ext:execResult', i: d.i, ok: true, result: true }, '*');
   }
+  if (d.t === 'gust:dev:exec') {
+    (async function() {
+      var _logs = [];
+      var _origLog = console.log, _origWarn = console.warn, _origErr = console.error;
+      var _fmt = function(a) {
+        if (typeof a === 'string') return a;
+        try { return JSON.stringify(a); } catch (_e) { return String(a); }
+      };
+      console.log = function() { _logs.push(Array.prototype.map.call(arguments, _fmt).join(' ')); try { _origLog.apply(console, arguments); } catch(_e){} };
+      console.warn = function() { _logs.push('[warn] ' + Array.prototype.map.call(arguments, _fmt).join(' ')); try { _origWarn.apply(console, arguments); } catch(_e){} };
+      console.error = function() { _logs.push('[err] ' + Array.prototype.map.call(arguments, _fmt).join(' ')); try { _origErr.apply(console, arguments); } catch(_e){} };
+      try {
+        var _dfn = null;
+        try { _dfn = new Function('return (' + d.code + ')'); } catch (_se) { _dfn = new Function(d.code); }
+        var _dval = await _dfn();
+        var _dsafe;
+        if (_dval === undefined) _dsafe = undefined;
+        else if (typeof _dval === 'string') _dsafe = _dval;
+        else { try { _dsafe = JSON.stringify(_dval); } catch (_je) { _dsafe = String(_dval); } }
+        parent.postMessage({ t: 'gust:dev:execResult', i: d.i, ok: true, result: _dsafe, logs: _logs }, '*');
+      } catch (_derr) {
+        parent.postMessage({ t: 'gust:dev:execResult', i: d.i, ok: false, error: String((_derr && (_derr.stack || _derr.message)) || _derr), logs: _logs }, '*');
+      } finally {
+        console.log = _origLog; console.warn = _origWarn; console.error = _origErr;
+      }
+    })();
+  }
+  if (d.t === 'gust:dev:css') {
+    try {
+      var _cid = String(d.snippetId || 'default');
+      var _existing = document.querySelector('style[data-gust-dev-css="' + _cid.replace(/"/g, '') + '"]');
+      var _dst = _existing || document.createElement('style');
+      _dst.setAttribute('data-gust-dev-css', _cid);
+      _dst.textContent = d.css || '';
+      if (!_existing) (document.head || document.documentElement).appendChild(_dst);
+      parent.postMessage({ t: 'gust:dev:execResult', i: d.i, ok: true, result: 'CSS applied' }, '*');
+    } catch (_ce) {
+      parent.postMessage({ t: 'gust:dev:execResult', i: d.i, ok: false, error: String(_ce) }, '*');
+    }
+  }
+  if (d.t === 'gust:dev:removeCss') {
+    try {
+      var _rcid = String(d.snippetId || 'default').replace(/"/g, '');
+      document.querySelectorAll('style[data-gust-dev-css="' + _rcid + '"]').forEach(function(n) { n.remove(); });
+      parent.postMessage({ t: 'gust:dev:execResult', i: d.i, ok: true, result: 'CSS removed' }, '*');
+    } catch (_ce2) {
+      parent.postMessage({ t: 'gust:dev:execResult', i: d.i, ok: false, error: String(_ce2) }, '*');
+    }
+  }
   if (d.t === 'sse') { const h = sseHandlers.get(d.i); if (h) { if (d.error) { h.onerror?.(new Event('error')); sseHandlers.delete(d.i); } else if (d.done) { sseHandlers.delete(d.i); } else if (d.chunk) { h.onchunk?.(d.chunk); } } }
   if (d.t === 'streamStart') { const h = streamHandlers.get(d.i); if (h) h.onstart?.(d.status, d.headers, d.url); }
   if (d.t === 'streamData') { const h = streamHandlers.get(d.i); if (h && (d.b || d.d)) { const arr = d.b instanceof ArrayBuffer ? new Uint8Array(d.b) : Base64.decode(d.d); h.ondata?.(arr); } }
@@ -24443,8 +25643,9 @@ window.addEventListener('message', e => {
     }));
     return;
   }
-  if (d.direction === 'to-child') {
-    if (e.source !== window.parent || d.targetOrigin !== ORIGIN) return;
+  if (d.direction === 'to-child' || d.direction === 'to-descendant') {
+    if (d.direction === 'to-child' && e.source !== window.parent) return;
+    if (d.targetOrigin !== '*' && d.targetOrigin !== ORIGIN && d.targetOrigin !== 'null') return;
     let senderOrigin;
     try {
       const senderUrl = new URL(d.frameUrl);
@@ -24458,7 +25659,40 @@ window.addEventListener('message', e => {
       origin: d.origin,
       ports: e.ports
     });
-    try { Object.defineProperty(ev, 'source', { value: window.__gustParentWin || e.source, configurable: true }); } catch (_) {}
+    const srcProxy = (e.source === window.parent && window.__gustParentWin)
+      ? window.__gustParentWin
+      : _makeRemoteSourceProxy(e.source, d.origin);
+    try { Object.defineProperty(ev, 'source', { value: srcProxy, configurable: true }); } catch (_) {}
+    window.dispatchEvent(ev);
+    return;
+  }
+  if (d.direction === 'to-parent-direct' || d.direction === 'to-ancestor-direct') {
+    if (e.source === window || e.source === window.top) return;
+    if (d.targetOrigin !== '*' && d.targetOrigin !== ORIGIN && d.targetOrigin !== 'null') return;
+    let senderOrigin;
+    try {
+      const senderUrl = new URL(d.frameUrl);
+      if (!/^https?:$/.test(senderUrl.protocol)) return;
+      senderOrigin = senderUrl.origin;
+    } catch { return; }
+    if (!senderOrigin || senderOrigin !== d.origin) return;
+    let srcWin = null;
+    if (d.direction === 'to-parent-direct') {
+      try {
+        const directChild = Array.from(document.querySelectorAll('iframe[data-gust-frame-src]')).find(iframe => {
+          try { return (_rawIframeCwGetter ? _rawIframeCwGetter.call(iframe) : iframe.contentWindow) === e.source; } catch { return false; }
+        });
+        if (directChild) srcWin = directChild.contentWindow;
+      } catch (_) {}
+    }
+    if (!srcWin) srcWin = _makeRemoteSourceProxy(e.source, d.origin);
+    e.stopImmediatePropagation();
+    const ev = new MessageEvent('message', {
+      data: d.data,
+      origin: d.origin,
+      ports: e.ports
+    });
+    try { Object.defineProperty(ev, 'source', { value: srcWin, configurable: true }); } catch (_) {}
     window.dispatchEvent(ev);
     return;
   }
@@ -25575,11 +26809,13 @@ function orderedScriptSwap(node, abs) {
   _dynScriptChain = (async () => {
     const dataUrl = await fetchP;
     await prev;
+    if (node.__gustClassicCancelled) return;
     await new Promise(done => {
       let fin = false; const end = () => { if (!fin) { fin = true; done(); } };
       node.addEventListener('load', end, { once: true });
       node.addEventListener('error', end, { once: true });
       setTimeout(end, node.isConnected ? 4000 : 500);
+      if (node.__gustClassicCancelled) { end(); return; }
       if (dataUrl) {
         try { node.removeAttribute('integrity'); } catch (e) {}
         try { _scriptSrcDesc.set.call(node, dataUrl); } catch (e) { end(); }
@@ -25593,6 +26829,7 @@ function orderedScriptSwap(node, abs) {
 }
 function unorderedScriptSwap(node, abs) {
   proxyDynamicScriptWithRetry(abs).then(dataUrl => {
+    if (node.__gustClassicCancelled) return;
     if (dataUrl) {
       try { node.removeAttribute('integrity'); } catch (e) {}
       try { _scriptSrcDesc.set.call(node, dataUrl); } catch (e) {}
@@ -25600,6 +26837,7 @@ function unorderedScriptSwap(node, abs) {
       try { node.dispatchEvent(new Event('error')); } catch (e) {}
     }
   }).catch(() => {
+    if (node.__gustClassicCancelled) return;
     try { node.dispatchEvent(new Event('error')); } catch (e) {}
   });
 }
@@ -25865,15 +27103,24 @@ window.__gustDynImp = function(s, base, opts) {
   });
 };
 let _gustScriptSrcSet = null;
+function _gustUpgradeScriptToModule(el) {
+  if (!el || el.__gustEsmPending || !el.__gustClassicPending) return;
+  const absM = el.__gustClassicPending;
+  el.__gustClassicCancelled = true;
+  el.__gustEsmPending = true;
+  try { _rawRemoveAttr.call(el, 'src'); } catch (e) {}
+  _gustLoadModule(el, absM);
+}
 if (_scriptSrcDesc && _scriptSrcDesc.set) {
   _gustScriptSrcSet = function(v) {
-      const type = (this.getAttribute('type') || '').toLowerCase();
+      const type = (this.getAttribute('type') || '').trim().toLowerCase();
       if (type === 'module' && v && !/^(data:|blob:|about:)/i.test(v) && !this.getAttribute('data-original-src')) {
         const absM = resolve(v);
         if (/^https?:/i.test(absM)) {
           if (shouldSkip(absM)) { queueMicrotask(() => { try { this.dispatchEvent(new Event('error')); } catch (e) {} }); return; }
           if (!this.hasAttribute('data-original-src-attr')) this.setAttribute('data-original-src-attr', String(v));
           this.setAttribute('data-original-src', absM);
+          this.__gustEsmPending = true;
           _gustLoadModule(this, absM);
           return;
         }
@@ -25891,6 +27138,7 @@ if (_scriptSrcDesc && _scriptSrcDesc.set) {
       if (shouldSkip(abs)) { queueMicrotask(() => { try { this.dispatchEvent(new Event('error')); } catch (e) {} }); return; }
       if (!this.hasAttribute('data-original-src-attr')) this.setAttribute('data-original-src-attr', String(v));
       this.setAttribute('data-original-src', abs);   // .src reads back the real URL from here on
+      this.__gustClassicPending = abs;
       if (this.hasAttribute('async')) unorderedScriptSwap(this, abs);
       else orderedScriptSwap(this, abs);
   };
@@ -25900,6 +27148,19 @@ if (_scriptSrcDesc && _scriptSrcDesc.set) {
     configurable: true
   });
 }
+try {
+  const _scriptTypeDesc = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'type');
+  if (_scriptTypeDesc && _scriptTypeDesc.set) {
+    Object.defineProperty(HTMLScriptElement.prototype, 'type', {
+      get: _scriptTypeDesc.get,
+      set(v) {
+        _scriptTypeDesc.set.call(this, v);
+        if (String(v || '').trim().toLowerCase() === 'module') _gustUpgradeScriptToModule(this);
+      },
+      configurable: true
+    });
+  }
+} catch (e) {}
 try {
   Object.defineProperty(HTMLScriptElement.prototype, 'integrity', {
     get() { return _rawGetAttr.call(this, 'data-gust-integrity') || ''; },
@@ -25957,7 +27218,7 @@ function proxyIframe(node, rawUrl, reqOpts) {
   else _rawRemoveAttr.call(node, 'data-gust-same-origin-frame');
   const i = ++rid;
   const key = requestSession + ':frame:' + i;
-  const tm = setTimeout(() => { pending.delete(i); cancelParentRequest(i, key); setSrc('about:blank'); }, 20000);
+  const tm = setTimeout(() => { pending.delete(i); cancelParentRequest(i, key); setSrc('about:blank'); }, 35000);
   pending.set(i, { rs: (r) => {
     if (r && r.d) {
       if (isSameOrigin) {
@@ -25983,7 +27244,7 @@ function proxyIframe(node, rawUrl, reqOpts) {
       setSrc('about:blank');
     } else setSrc('about:blank');
   }, rj: () => setSrc('about:blank'), tm, key });
-  const _pfMsg = { t: 'proxyframe', i, k: key, url: abs };
+  const _pfMsg = { t: 'proxyframe', i, k: key, url: abs, referrer: BASE };
   if (reqOpts && reqOpts.m) _pfMsg.m = reqOpts.m;
   if (reqOpts && reqOpts.b !== undefined) _pfMsg.b = reqOpts.b;
   if (reqOpts && reqOpts.b64) _pfMsg.b64 = 1;
@@ -26993,6 +28254,7 @@ Element.prototype.setAttribute = function(name, value) {
   if (tag === 'LINK' && lname === 'rel') { const r = origSetAttr.call(this, name, value); const ph = _rawGetAttr.call(this, 'data-gust-pending-href'); if (ph) _handleLinkWithRel(this, ph); return r; }
   if ((tag === 'SCRIPT' || tag === 'LINK') && lname === 'integrity') { origSetAttr.call(this, 'data-gust-integrity', String(value || '')); return; }
   if (tag === 'SCRIPT' && lname === 'src') { if (value && !/^(data:|blob:|about:)/i.test(value)) { _rawRemoveAttr.call(this, 'data-original-src'); if (_gustScriptSrcSet) _gustScriptSrcSet.call(this, value); return; } }
+  if (tag === 'SCRIPT' && lname === 'type') { const r = origSetAttr.call(this, name, value); if (String(value || '').trim().toLowerCase() === 'module') _gustUpgradeScriptToModule(this); return r; }
   if ((tag === 'IMG' || tag === 'SOURCE') && lname === 'srcset') { if (value && !/^(data:|blob:)/i.test(String(value).trim())) { _gustSrcsetSet.call(this, value); return; } }
   if ((tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'SOURCE' || tag === 'TRACK') && (lname === 'src' || lname === 'poster')) { if (!value || !/^(data:|blob:)/i.test(value)) { const _proto = Object.getPrototypeOf(this); const _ms = _gustMediaSetterMap.get(_proto); if (_ms && _ms[lname]) { _ms[lname].call(this, value || ''); return; } } }
   if (tag === 'IFRAME' && lname === 'src' && value && !/^(data:|blob:|about:|javascript:)/i.test(value)) { if (proxyIframe(this, value)) return; try { _iframeSrcDesc.set.call(this, 'about:blank'); } catch (e) {} return; }
@@ -27383,7 +28645,7 @@ function processEl(el) {
     rewriteCss(style, BASE).then(r => { try { origSetAttr.call(el, 'style', r); } catch (_) {} }).catch(() => {});
   }
 }
-const _GUST_PROCESS_SEL = 'img,video,audio,source,track,iframe,script,link,style,use,image,input[type="image"],[style],[data-gust-src],[data-gust-srcset],[data-gust-poster],[data-gust-style],[data-gust-init-frame-src],[data-gust-deferred-src],[data-gust-pending-href],[data-gust-use-href],[data-gust-svg-href],[data-src],[data-lazy],[data-original],[data-lazy-src],[data-srcset],[loading="lazy"]';
+const _GUST_PROCESS_SEL = 'img,video,audio,source,track,iframe,script,link,style,use,image,input[type="image"],[style*="url(" i],[data-gust-src],[data-gust-srcset],[data-gust-poster],[data-gust-style],[data-gust-init-frame-src],[data-gust-deferred-src],[data-gust-pending-href],[data-gust-use-href],[data-gust-svg-href],[data-src],[data-lazy],[data-original],[data-lazy-src],[data-srcset],[loading="lazy"]';
 function _scanSubtreeForGust(root) {
   if (!root || !root.querySelectorAll) return;
   const list = root.querySelectorAll(_GUST_PROCESS_SEL);
@@ -27401,6 +28663,36 @@ function _scanSubtreeForGust(root) {
   };
   setTimeout(pump, 0);
 }
+const _gustPendingScans = new Set();
+let _gustScanScheduled = false;
+function _flushGustPendingScans() {
+  _gustScanScheduled = false;
+  if (!_gustPendingScans.size) return;
+  const rootSet = new Set(_gustPendingScans);
+  _gustPendingScans.clear();
+  for (const node of rootSet) {
+    if (!node || !node.isConnected) continue;
+    let covered = false;
+    let p = node.parentNode;
+    while (p) {
+      if (rootSet.has(p)) { covered = true; break; }
+      p = p.parentNode;
+    }
+    if (!covered) _scanSubtreeForGust(node);
+  }
+}
+function _queueGustSubtreeScan(node) {
+  _gustPendingScans.add(node);
+  if (_gustScanScheduled) return;
+  _gustScanScheduled = true;
+  if (document.readyState === 'loading') {
+    queueMicrotask(_flushGustPendingScans);
+  } else if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(_flushGustPendingScans);
+  } else {
+    setTimeout(_flushGustPendingScans, 16);
+  }
+}
 const observer = new MutationObserver(muts => {
   const seen = muts.length > 4 ? new Set() : null;
   for (let mi = 0; mi < muts.length; mi++) {
@@ -27415,7 +28707,14 @@ const observer = new MutationObserver(muts => {
         seen.add(node);
       }
       processEl(node);
-      if (node.firstElementChild) _scanSubtreeForGust(node);
+      if (node.firstElementChild) {
+        const tg = node.tagName;
+        if (tg === 'HEAD' || tg === 'SCRIPT' || tg === 'IFRAME' || tg === 'STYLE' || tg === 'LINK') {
+          _scanSubtreeForGust(node);
+        } else {
+          _queueGustSubtreeScan(node);
+        }
+      }
     }
   }
 });
@@ -27464,7 +28763,7 @@ const _locNavigate = (u) => {
     parent.postMessage({ t: 'n', u: resolve(u) }, '*');
   }
 };
-const locProxy = new Proxy({}, { get(_, p) { if (p === 'href') return fakeLoc.href; if (p === 'origin') return fakeLoc.origin; if (p === 'protocol') return fakeLoc.protocol; if (p === 'host') return fakeLoc.host; if (p === 'hostname') return fakeLoc.hostname; if (p === 'port') return fakeLoc.port; if (p === 'pathname') return fakeLoc.pathname; if (p === 'search') return fakeLoc.search; if (p === 'hash') return fakeLoc.hash; if (p === 'assign' || p === 'replace') return u => _locNavigate(u); if (p === 'reload') return () => parent.postMessage({ t: 'rl' }, '*'); if (p === 'toString' || p === Symbol.toPrimitive) return () => fakeLoc.href; if (p === 'ancestorOrigins') return { length: 0 }; }, set(_, p, v) { if (p === 'href') { _locNavigate(v); return true; } if (p === 'hash') { fakeLoc.hash = v; window.dispatchEvent(new HashChangeEvent('hashchange')); return true; } if (p === 'search') { parent.postMessage({ t: 'n', u: fakeLoc.origin + fakeLoc.pathname + v + fakeLoc.hash }, '*'); return true; } return true; }, has(_, p) { return LOC_KEYS.includes(p) || p === Symbol.toPrimitive; }, ownKeys() { return LOC_KEYS.slice(); }, getOwnPropertyDescriptor(_, p) { if (typeof p === 'string' && LOC_KEYS.includes(p)) return { enumerable: true, configurable: true, value: locProxy[p] }; return undefined; } });
+const locProxy = new Proxy({}, { get(_, p) { if (p === 'href') return fakeLoc.href; if (p === 'origin') return fakeLoc.origin; if (p === 'protocol') return fakeLoc.protocol; if (p === 'host') return fakeLoc.host; if (p === 'hostname') return fakeLoc.hostname; if (p === 'port') return fakeLoc.port; if (p === 'pathname') return fakeLoc.pathname; if (p === 'search') return fakeLoc.search; if (p === 'hash') return fakeLoc.hash; if (p === 'assign' || p === 'replace') return u => _locNavigate(u); if (p === 'reload') return () => parent.postMessage({ t: 'rl' }, '*'); if (p === 'toString' || p === Symbol.toPrimitive) return () => fakeLoc.href; if (p === 'ancestorOrigins') { const _ao = []; try { if (INIT_REFERRER) _ao.push(new URL(INIT_REFERRER).origin); } catch {} _ao.item = i => _ao[i] ?? null; _ao.contains = s => _ao.includes(s); return _ao; } }, set(_, p, v) { if (p === 'href') { _locNavigate(v); return true; } if (p === 'hash') { fakeLoc.hash = v; window.dispatchEvent(new HashChangeEvent('hashchange')); return true; } if (p === 'search') { parent.postMessage({ t: 'n', u: fakeLoc.origin + fakeLoc.pathname + v + fakeLoc.hash }, '*'); return true; } return true; }, has(_, p) { return LOC_KEYS.includes(p) || p === Symbol.toPrimitive; }, ownKeys() { return LOC_KEYS.slice(); }, getOwnPropertyDescriptor(_, p) { if (typeof p === 'string' && LOC_KEYS.includes(p)) return { enumerable: true, configurable: true, value: locProxy[p] }; return undefined; } });
 try { Object.defineProperty(window, 'location', { value: locProxy }); } catch {}
 // __gustLoc: alias for locProxy that page JS is textually rewritten to use
 // (window.location itself is unforgeable, so GUST rewrites location references
@@ -27503,7 +28802,7 @@ try {
   Object.defineProperty(Object.prototype, '__gustParent$', {
     get() {
       if (this === window) return window.__gustParentWin || window;
-      if (this === window.__gustRealHostTop || this === window.__gustRealHostParent) return window.__gustTopWin || window;
+      if (this === window.__gustTopWin || this === window.__gustRealHostTop || this === window.__gustRealHostParent) return window.__gustTopWin || window;
       try {
         const p = this.parent;
         if (p === window.__gustRealHostTop || (p === window.__gustRealHostParent && window.__gustParentWin === window)) return window.__gustTopWin || window;
@@ -27517,7 +28816,7 @@ try {
   Object.defineProperty(Object.prototype, '__gustTop$', {
     get() {
       if (this === window) return window.__gustTopWin || window;
-      if (this === window.__gustRealHostTop || this === window.__gustRealHostParent) return window.__gustTopWin || window;
+      if (this === window.__gustTopWin || this === window.__gustRealHostTop || this === window.__gustRealHostParent) return window.__gustTopWin || window;
       try {
         const t = this.top;
         if (t === window.__gustRealHostTop || t === window.__gustRealHostParent) return window.__gustTopWin || window;
@@ -27608,8 +28907,51 @@ try { Object.defineProperty(document, 'documentURI', { get: () => fakeLoc.href, 
 // Spoof baseURI to the real page URL — but like a real browser, an author
 // <base href> (kept by the parent rewriter) wins; resolve() reads this.
 try { Object.defineProperty(document, 'baseURI', { get: () => { try { const b = document.querySelector('base'); const h = b && b.getAttribute('href'); if (h && /^https?:/i.test(h)) return h; } catch (e) {} return BASE; }, configurable: true }); } catch {}
+try {
+  const _origDocQS = Document.prototype.querySelector;
+  Document.prototype.querySelector = function(sel) {
+    const res = _origDocQS.call(this, sel);
+    if (res && res.tagName === 'BASE' && res.getAttribute('data-gust-synthetic-base') === '1') {
+      const s = String(sel || '').trim().toLowerCase();
+      if (s === 'base' || s === 'head base' || s === 'head > base' || s === 'base[href]') return null;
+    }
+    return res;
+  };
+} catch {}
 try { Object.defineProperty(document, 'domain', { value: fakeLoc.hostname, writable: true }); } catch {}
-try { Object.defineProperty(document, 'referrer', { get: () => '' }); } catch {}
+try { Object.defineProperty(document, 'referrer', { get: () => INIT_REFERRER, configurable: true }); } catch {}
+if (BLOCK_ENABLED) {
+  (function _gustAntiAdblockWall() {
+    const _wallRe = /(?:disable your adblocker|ads keep every game free|please disable your ad\s*blocker|turn off your ad\s*blocker)/i;
+    const _checkNode = (node) => {
+      if (!node || node.nodeType !== 1 || node.tagName === 'IFRAME') return;
+      try {
+        const cs = getComputedStyle(node);
+        if (cs.position !== 'fixed') return;
+        const zi = parseInt(cs.zIndex, 10);
+        if (!(zi >= 2147483600)) return;
+        const txt = (node.innerText || node.textContent || '');
+        if (_wallRe.test(txt)) {
+          node.remove();
+          if (document.body && document.body.style.overflow === 'hidden') document.body.style.overflow = '';
+          if (document.documentElement && document.documentElement.style.overflow === 'hidden') document.documentElement.style.overflow = '';
+        }
+      } catch (_) {}
+    };
+    const _start = () => {
+      if (!document.body) return;
+      Array.from(document.body.children).forEach(_checkNode);
+      const mo = new MutationObserver(muts => {
+        for (const m of muts) {
+          for (const n of m.addedNodes) _checkNode(n);
+        }
+      });
+      mo.observe(document.body, { childList: true });
+    };
+    if (document.body) _start();
+    else document.addEventListener('DOMContentLoaded', _start, { once: true });
+  })();
+}
 try { Object.defineProperty(window, 'origin', { get: () => ORIGIN }); } catch {}
 try { Object.defineProperty(Location.prototype, 'origin', { get: () => ORIGIN, configurable: true }); } catch {}
 
@@ -28217,10 +29559,19 @@ try {
       const _preInsertStyleCheck = function (parent, child) {
         try {
           if (parent && parent.tagName === 'STYLE' && child && child.nodeType === 3) {
-            const raw = (parent.textContent || '') + (child.nodeValue || '');
-            if (/@import\\s/i.test(raw) || _hasRawCssUrl(raw)) {
-              child.nodeValue = '';
-              _sanitizeAndRewriteStyleEl(parent, raw);
+            const rawChild = child.nodeValue || '';
+            const hasImp = /@import\\s/i.test(rawChild);
+            const hasUrl = _hasRawCssUrl(rawChild);
+            if (hasImp || hasUrl) {
+              let stripped = rawChild;
+              if (hasImp) stripped = stripped.replace(_cssImportRe, '');
+              if (hasUrl) stripped = _stripRawCssUrls(stripped);
+              child.nodeValue = stripped;
+              rewriteCss(rawChild, BASE).then(rewritten => {
+                if (rewritten && child.isConnected) {
+                  child.nodeValue = rewritten;
+                }
+              }).catch(() => {});
             }
           } else if (child && child.nodeType === 1 && child.tagName === 'STYLE') {
             const raw = child.textContent || '';
@@ -28441,7 +29792,9 @@ HTMLFormElement.prototype.submit = function() {
 
 function _syncFakeLoc(u) {
   try {
-    const nu = new URL(resolve(String(u)));
+    const _s = String(u);
+    if (/^(?:blob:|file:|data:|about:|javascript:)/i.test(_s) || _s.indexOf('file:///') !== -1) return;
+    const nu = new URL(resolve(_s));
     fakeLoc.href = nu.href;
     fakeLoc.origin = nu.origin;
     fakeLoc.protocol = nu.protocol;
@@ -30706,7 +32059,7 @@ parent.postMessage({ t: 'ready' }, '*');
                         const abs = new URL(s, resolvedIu).href;
                         if (shouldSkip(abs)) { scr.remove(); return; }
                         const isAsyncOrMod = scr.hasAttribute('async') || scr.hasAttribute('defer') || (scr.getAttribute('type') || '').toLowerCase() === 'module';
-                        if (!isAsyncOrMod && _iframeSyncScripts.length < 12) {
+                        if (!isAsyncOrMod && _iframeSyncScripts.length < 64) {
                             _iframeSyncScripts.push({ scr, abs, raw: s });
                         } else {
                             scr.setAttribute('data-gust-deferred-src', abs);
@@ -30719,7 +32072,7 @@ parent.postMessage({ t: 'ready' }, '*');
                 if (_iframeSyncScripts.length) {
                     await Promise.all(_iframeSyncScripts.map(async ({ scr, abs, raw }) => {
                         try {
-                            const sr = await queueFetchWithTimeout(abs, signal ? { signal } : {}, PRIORITY.js, 8000);
+                            const sr = await queueFetchWithTimeout(abs, signal ? { signal } : {}, PRIORITY.js, 15000);
                             if (sr && sr.buf && sr.buf.byteLength) {
                                 const code = _sharedTextDec.decode(new Uint8Array(sr.buf));
                                 const rewritten = (typeof window.__gustRewriteJsAsync === 'function')
@@ -30751,11 +32104,11 @@ parent.postMessage({ t: 'ready' }, '*');
                         }
                     } catch (_) {}
                 }));
-                const ibase = idoc.createElement('base'); ibase.href = resolvedIu; idoc.head.prepend(ibase);
+                let ibase = idoc.querySelector('base'); if (!ibase) { ibase = idoc.createElement('base'); ibase.setAttribute('data-gust-synthetic-base', '1'); ibase.href = resolvedIu; idoc.head.prepend(ibase); } else if (ibase.getAttribute('href')) { try { ibase.href = new URL(ibase.getAttribute('href'), resolvedIu).href; } catch (_) { ibase.href = resolvedIu; } }
                 const icsp = idoc.createElement('meta'); icsp.setAttribute('http-equiv', 'Content-Security-Policy'); icsp.setAttribute('content', GUST_STRICT_FRAME_CSP); idoc.head.insertBefore(icsp, idoc.head.firstChild);
                 const iBlock = blockEnabled && !((() => { try { const al = JSON.parse(ls.getItem('gust:adblock:allowlist:v1') || '[]'); return al.includes(new URL(resolvedIu).hostname); } catch (e) { return false; } })());
                 const ips = idoc.createElement('script');
-                ips.textContent = makeProxyScript(resolvedIu, iBlock, mediaPref('gust:webrtc:block:v1'), (() => { try { return ls.getItem('gust:ua:page:v1') || null; } catch { return null; } })(), (() => { try { return ls.getItem('gust:spellcheck:v1') === 'true'; } catch { return false; } })());
+                ips.textContent = makeProxyScript(resolvedIu, iBlock, mediaPref('gust:webrtc:block:v1'), (() => { try { return ls.getItem('gust:ua:page:v1') || null; } catch { return null; } })(), (() => { try { return ls.getItem('gust:spellcheck:v1') === 'true'; } catch { return false; } })(), null, typeof sourceURL === 'string' ? sourceURL : '');
                 idoc.head.insertBefore(ips, idoc.head.firstChild);
                 try { if (typeof GustExt !== 'undefined') await GustExt.injectContentScripts(idoc, resolvedIu); } catch (e) {}
                 neuterInitialDocumentUrls(idoc, resolvedIu);
@@ -31758,12 +33111,15 @@ parent.postMessage({ t: 'ready' }, '*');
                     else msgSignal?.addEventListener('abort', abortWithTab, { once: true });
                     if (requestKey) pendingFrameRequests.set(requestKey, pendingRequest);
                     try {
+                        const _pfRef = (typeof d.referrer === 'string' && /^https?:/i.test(d.referrer))
+                            ? d.referrer
+                            : ((tabs.find(t => t.id === msgTabId)?.url) || pageUrl || undefined);
                         const html = await buildProxiedIframeHtml(
                             url,
                             requestController.signal,
                             d.m || 'GET',
                             d.b !== undefined ? d.b : null,
-                            undefined,
+                            _pfRef,
                             false,
                             (d.ct || d.b64) ? { contentType: d.ct || null, bodyB64: !!d.b64 } : null
                         );
@@ -33271,6 +34627,7 @@ _VIEWER_DL_JS +
                     }
                     if (!base) {
                         base = doc.createElement('base');
+                        base.setAttribute('data-gust-synthetic-base', '1');
                         doc.head.prepend(base);
                     }
                     base.href = baseHref;
@@ -33351,6 +34708,8 @@ _VIEWER_DL_JS +
 
                     // Chrome-extension content scripts matching this page
                     try { if (typeof GustExt !== 'undefined') await GustExt.injectContentScripts(doc, url); } catch (e) { console.warn('[gustext] cs inject', e); }
+                    // Custom DevTools code injector auto-run snippets (only snippets enabled with runMode !== 'manual')
+                    try { if (typeof window.GustCodeInjector !== 'undefined' && window.GustCodeInjector.injectAutoSnippets) window.GustCodeInjector.injectAutoSnippets(doc, url); } catch (e) {}
 
                     // ── Standalone click router ───────────────────────────────────────
                     // A minimal fallback link router that preserves server-rendered attrs.
@@ -33645,9 +35004,10 @@ _VIEWER_DL_JS +
                     const _esmBlobCache = new Map();   // absUrl -> 'src' when proxied (null = resolving/cycle marker)
                     const _esmSrc = new Map();         // absUrl -> transformed module source
                     const _esmInflight = new Map();    // absUrl -> Promise<source>
+                    const _defaultScriptConc = window.__gustPerfMode ? 6 : 16;
                     const _scriptConcurrency = Math.min(32, Math.max(1, parseInt((() => {
                         try { return ls.getItem('gust:render:scriptconcurrency'); } catch(e) { return null; }
-                    })() || '16', 10) || 16));
+                    })() || String(_defaultScriptConc), 10) || _defaultScriptConc));
                     async function _mapLimited(items, limit, worker) {
                         let next = 0;
                         const count = Math.min(items.length, Math.max(1, limit));
@@ -33718,7 +35078,7 @@ _VIEWER_DL_JS +
                     // `location` reads in sibling scopes of the same bundle, and `{ location }` shorthand
                     // properties in object literals are rewritten to `{ location: __gustLoc }`.
                     function rewriteLocationRefs(src) {
-                        if (!src || (src.indexOf('location') === -1 && src.indexOf('.top') === -1 && src.indexOf('.parent') === -1)) return src;
+                        if (!src || !/\b(?:location|top|parent)\b/.test(src)) return src;
                         if (typeof acorn === 'undefined') { if (typeof _ensureAcorn === 'function') _ensureAcorn(); if (typeof acorn === 'undefined') return src; }
                         let ast;
                         try {
@@ -33795,6 +35155,28 @@ _VIEWER_DL_JS +
                         };
                         const edits = [];
                         acorn.walk.ancestor(ast, {
+                            ObjectPattern(n) {
+                                if (!n.properties || n.properties.some(pr => pr.type === 'RestElement')) return;
+                                for (const pr of n.properties) {
+                                    if (pr.type !== 'Property') continue;
+                                    let alias = null;
+                                    if (!pr.computed && pr.key && pr.key.type === 'Identifier') {
+                                        if (pr.key.name === 'location') alias = '__gustLoc$';
+                                        else if (pr.key.name === 'parent') alias = '__gustParent$';
+                                        else if (pr.key.name === 'top') alias = '__gustTop$';
+                                    } else if (pr.computed && pr.key && pr.key.type === 'Literal') {
+                                        if (pr.key.value === 'location') alias = '"__gustLoc$"';
+                                        else if (pr.key.value === 'parent') alias = '"__gustParent$"';
+                                        else if (pr.key.value === 'top') alias = '"__gustTop$"';
+                                    }
+                                    if (!alias) continue;
+                                    if (pr.shorthand) {
+                                        edits.push({ start: pr.key.start, end: pr.key.start, text: alias + ': ' });
+                                    } else {
+                                        edits.push({ start: pr.key.start, end: pr.key.end, text: alias });
+                                    }
+                                }
+                            },
                             MemberExpression(n, _st, anc) {
                                 if (!n.computed && n.object.type === 'Identifier' &&
                                     (n.object.name === 'window' || n.object.name === 'self' || n.object.name === 'globalThis') &&
@@ -33833,7 +35215,7 @@ _VIEWER_DL_JS +
                             },
                             Identifier(n, _st, anc) {
                                 const nm = n.name;
-                                if (nm !== 'location' || isShadowed(anc, nm)) return;
+                                if ((nm !== 'location' && nm !== 'top' && nm !== 'parent') || isShadowed(anc, nm)) return;
                                 const p = anc[anc.length - 2];
                                 if (!p) return;
                                 if (p.type === 'MemberExpression' && !p.computed && p.property === n) return;
@@ -34126,17 +35508,18 @@ _VIEWER_DL_JS +
                         if (_esmInflight.has(absUrl)) return _esmInflight.get(absUrl);
                         const promise = (async () => {
                             _esmBlobCache.set(absUrl, null);   // in-progress → cycle back-edges resolve to real URL
-                            let src;
+                            let src, finalModUrl = absUrl;
                             try {
                                 const r = await queueScriptFetchWithRetry(absUrl, { signal: tabCtrl.signal }, 12000);
                                 if (r.status < 200 || r.status >= 300) throw new Error('HTTP ' + r.status);
                                 if (!r.buf || !r.buf.byteLength) throw new Error('empty');
+                                if (r.finalUrl && /^https?:/i.test(r.finalUrl)) finalModUrl = r.finalUrl;
                                 src = _sharedTextDec.decode(new Uint8Array(r.buf));
                             } catch (e) {
                                 _esmBlobCache.delete(absUrl);   // fetch failed → let the browser try the real URL
                                 return absUrl;
                             }
-                            const out = await transformModuleSource(src, absUrl);
+                            const out = await transformModuleSource(src, finalModUrl);
                             _esmSrc.set(absUrl, out);
                             _esmBlobCache.set(absUrl, 'src');
                             return absUrl;
@@ -35715,8 +37098,8 @@ _VIEWER_DL_JS +
             if (zapElement) zapElement.onclick = zapSelectedElement;
             $("settingsBtn").onclick = () => go(SETTINGS_INTERNAL);
             wireSettingsEvents();
-            // Only benchmark the optional pool when round-robin is enabled.
-            if (poolModeOn()) {
+            // Only benchmark the optional pool when round-robin is enabled, not in Safe Mode, and health cache is stale (>15 min).
+            if (poolModeOn() && !_gustSafeModeInfo.active && !_hasFreshPoolHealth()) {
                 Promise.resolve(benchmarkWispPool()).then(rememberFastestRelay, () => {});
             }
 
@@ -36053,6 +37436,21 @@ _VIEWER_DL_JS +
                     await initCache();
                     log("Cache initialized", "info");
 
+                    // Arm boot dead-man's switch if Bare or Pool Mode is enabled so an abrupt
+                    // filter kill/redirect during startup automatically recovers on next reload.
+                    const _armedBootGuard = !_gustSafeModeInfo.active && (isBareMode() || poolModeOn());
+                    if (_armedBootGuard) {
+                        try {
+                            ls.setItem(BOOT_INFLIGHT_KEY, JSON.stringify({
+                                ts: Date.now(),
+                                bareWasOn: isBareMode(),
+                                bareOnlyWasOn: isBareOnlyMode(),
+                                poolWasOn: poolModeOn(),
+                                stage: isBareMode() ? 'bare-boot' : 'pool-benchmark'
+                            }));
+                        } catch (_) {}
+                    }
+
                     if (isBareOnlyMode()) {
                         _gustNewCurl(WISP, MAX_CONCURRENT);
                         log(`<i class="fas fa-bolt" style="color:#facc15"></i><span style="color:var(--ok)">Bare-only mode active (strict — all WISP/wss:// blocked)</span> <span style="color:var(--tx3);font-size:11px;font-family:var(--mono)">via ${BARE_URL.replace(/^https?:\/\//, '').split('/')[0]}</span>`, "ok");
@@ -36107,11 +37505,13 @@ _VIEWER_DL_JS +
                     hideOverlay();
                     updateNav();
 
-                    // Wait for one probe per relay so the first navigation has initial
-                    // latency data; the full benchmark continues in the background.
-                    if (typeof curl !== 'undefined' && curl && poolModeOn()) {
+                    // Wait for one probe per relay only if pool mode is on, not in Safe Mode,
+                    // and cached relay health is stale (>15 min). Always skippable via splash buttons.
+                    let _bootSkipAction = null;
+                    if (typeof curl !== 'undefined' && curl && poolModeOn() && !_gustSafeModeInfo.active && !_hasFreshPoolHealth()) {
                         try {
                             showBootBenchmark();
+                            const skipPromise = new Promise(r => { _bootBenchSkipResolve = r; });
                             const bench = benchmarkWispPool(setBootBenchmarkProgress).then(() => { try { rememberFastestRelay(); } catch (e) {} });
                             // live progress even when setup started the benchmark first
                             const tick = setInterval(() => {
@@ -36122,9 +37522,15 @@ _VIEWER_DL_JS +
                                 const check = () => getBenchmarkTargetPool().every(u => _wispProbedNow.has(u)) ? r() : setTimeout(check, 25);
                                 check();
                             });
-                            await Promise.race([bench, firstRound, new Promise(r => setTimeout(r, 25000))]);
+                            _bootSkipAction = await Promise.race([
+                                skipPromise,
+                                bench.then(() => null),
+                                firstRound.then(() => null),
+                                new Promise(r => setTimeout(() => r(null), 15000))
+                            ]);
                             clearInterval(tick);
                         } catch (e) {} finally {
+                            _bootBenchSkipResolve = null;
                             hideBootBenchmark();
                         }
                     }
@@ -36132,7 +37538,20 @@ _VIEWER_DL_JS +
             // Signal that libcurl init is complete so deferred UI (tutorial, etc.) can start
                     if (window._onLibcurlInitDone) window._onLibcurlInitDone();
 
-                    if (tabsLoaded) {
+                    if (_armedBootGuard) {
+                        setTimeout(() => { try { ls.removeItem(BOOT_INFLIGHT_KEY); } catch (_) {} }, 3500);
+                    }
+
+                    if (_bootSkipAction === 'settings') {
+                        showSettingsPage(false, 'connection');
+                    } else if (_bootSkipAction === 'safemode' || _gustSafeModeInfo.active) {
+                        showNewTab(false);
+                        const reasonMsg = _gustSafeModeInfo.active && _gustSafeModeInfo.reasons.length
+                            ? _gustSafeModeInfo.reasons.join('; ') + '. Bare mode & startup auto-benchmarking were disabled so GUST will not lock you out (using WISP wss://).'
+                            : 'Safe Mode enabled — Bare mode & pool benchmarking disabled (using WISP wss://).';
+                        _showSafeModeBanner('Safe Mode Recovery', reasonMsg);
+                        log('Safe Mode active: ' + reasonMsg, 'warn');
+                    } else if (tabsLoaded) {
                         const activeTab = getActiveTab();
                         if (activeTab && activeTab.url !== HOME_INTERNAL && !isSettingsPage(activeTab.url)) {
                             go(activeTab.url, false);
@@ -36650,8 +38069,30 @@ _VIEWER_DL_JS +
 
                 async function applyBareState(enabled, url, bareOnly = BARE_ONLY) {
                     const norm = normalizeBareUrl(url) || DEFAULT_BARE;
-                    BARE_ONLY = !!bareOnly;
-                    BARE_MODE = BARE_ONLY ? true : !!enabled;
+                    const wantOnly = !!bareOnly;
+                    const wantMode = wantOnly ? true : !!enabled;
+                    // Verify-before-persist: never save Bare ON to localStorage until a live probe
+                    // confirms the Bare server is reachable and not intercepted by a filter. If a
+                    // filter kills the tab mid-probe, BARE_MODE stays '0' + BARE_INFLIGHT triggers Safe Mode.
+                    if (wantMode && !_bareVerifiedUrls.has(norm)) {
+                        showStatusMsg(bareStatus, 'Verifying Bare server safely before enabling…', 'ok');
+                        const probe = await probeBareServer(norm, 5000);
+                        if (!probe.ok) {
+                            if (bareSwitch) {
+                                bareSwitch.classList.toggle('on', BARE_MODE);
+                                bareSwitch.setAttribute('aria-checked', BARE_MODE ? 'true' : 'false');
+                            }
+                            if (bareOnlySwitch) {
+                                bareOnlySwitch.classList.toggle('on', BARE_ONLY);
+                                bareOnlySwitch.setAttribute('aria-checked', BARE_ONLY ? 'true' : 'false');
+                            }
+                            showStatusMsg(bareStatus, 'Bare NOT enabled — ' + (probe.error || 'unreachable') + ' (staying on WISP to prevent lockout)', 'err');
+                            log('Bare verification failed for ' + norm + ' (' + (probe.error || 'blocked') + ') — stayed on WISP', 'warn');
+                            return false;
+                        }
+                    }
+                    BARE_ONLY = wantOnly;
+                    BARE_MODE = wantMode;
                     BARE_URL = norm;
                     window.__gustBareOnly = BARE_ONLY;
                     try { ls.setItem(BARE_ONLY_KEY, BARE_ONLY ? '1' : '0'); } catch {}
@@ -36689,6 +38130,7 @@ _VIEWER_DL_JS +
                         }
                     }
                     settingsPopulate();
+                    return true;
                 }
 
                 if (bareSwitch) {
@@ -36703,9 +38145,9 @@ _VIEWER_DL_JS +
                             showStatusMsg(bareStatus, 'Enter a valid https:// Bare server URL first', 'err');
                             return;
                         }
-                        showStatusMsg(bareStatus, next ? 'Enabling Bare v3 mode...' : 'Switching back to WISP...', 'ok');
-                        await applyBareState(next, targetUrl, false);
-                        showStatusMsg(bareStatus, next ? 'Bare v3 mode active (' + BARE_URL.replace(/^https?:\/\//, '').split('/')[0] + ')' : 'Bare mode disabled — using WISP', 'ok');
+                        showStatusMsg(bareStatus, next ? 'Verifying & enabling Bare v3 mode...' : 'Switching back to WISP...', 'ok');
+                        const ok = await applyBareState(next, targetUrl, false);
+                        if (ok) showStatusMsg(bareStatus, next ? 'Bare v3 mode active (' + BARE_URL.replace(/^https?:\/\//, '').split('/')[0] + ')' : 'Bare mode disabled — using WISP', 'ok');
                     };
                     bareSwitch.onclick = toggleBare;
                     bareSwitch.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleBare(); } };
@@ -36718,9 +38160,9 @@ _VIEWER_DL_JS +
                             showStatusMsg(bareStatus, 'Enter a valid https:// Bare server URL first', 'err');
                             return;
                         }
-                        showStatusMsg(bareStatus, nextOnly ? 'Enabling strict Bare-only mode...' : 'Disabling Bare-only mode...', 'ok');
-                        await applyBareState(nextOnly ? true : BARE_MODE, targetUrl, nextOnly);
-                        showStatusMsg(bareStatus, nextOnly ? 'Bare-only mode active (all WISP / wss:// blocked)' : 'Bare-only disabled (Bare mode still on — toggle above to return to WISP)', 'ok');
+                        showStatusMsg(bareStatus, nextOnly ? 'Verifying & enabling strict Bare-only mode...' : 'Disabling Bare-only mode...', 'ok');
+                        const ok = await applyBareState(nextOnly ? true : BARE_MODE, targetUrl, nextOnly);
+                        if (ok) showStatusMsg(bareStatus, nextOnly ? 'Bare-only mode active (all WISP / wss:// blocked)' : 'Bare-only disabled (Bare mode still on — toggle above to return to WISP)', 'ok');
                     };
                     bareOnlySwitch.onclick = toggleBareOnly;
                     bareOnlySwitch.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleBareOnly(); } };
@@ -36745,15 +38187,15 @@ _VIEWER_DL_JS +
                             return;
                         }
                         showStatusMsg(bareStatus, 'Saving...', 'ok');
-                        await applyBareState(BARE_MODE, norm);
-                        showStatusMsg(bareStatus, BARE_MODE ? 'Saved & active!' : 'Saved (enable toggle above to use)', 'ok');
+                        const ok = await applyBareState(BARE_MODE, norm);
+                        if (ok) showStatusMsg(bareStatus, BARE_MODE ? 'Saved & active!' : 'Saved (enable toggle above to use)', 'ok');
                     };
                 }
                 if (bareReset && bareInput) {
                     bareReset.onclick = async () => {
                         bareInput.value = DEFAULT_BARE;
-                        await applyBareState(BARE_MODE, DEFAULT_BARE);
-                        showStatusMsg(bareStatus, 'Reset to default (' + BARE_PRESETS[0].name + ')', 'ok');
+                        const ok = await applyBareState(BARE_MODE, DEFAULT_BARE);
+                        if (ok) showStatusMsg(bareStatus, 'Reset to default (' + BARE_PRESETS[0].name + ')', 'ok');
                     };
                 }
 
@@ -38304,6 +39746,7 @@ _VIEWER_DL_JS +
                     { id: 'faviconProxySwitch',  key: 'gust:favicon-proxy:v1',  defaultOn: false },
                     { id: 'settingsPoolModeSwitch', key: 'gust:wisp:poolmode:v1', defaultOn: false },
                     { id: 'consoleLoggingSwitch', key: 'gust:console:logging:v1', defaultOn: false },
+                    { id: 'perfModeSwitch', key: 'gust:perf:mode:v1', defaultOn: _isGustPerfMode() },
                 ];
                 _mediaSwitches.forEach(({ id, key, defaultOn }) => {
                     const sw = $(id);
@@ -38315,6 +39758,7 @@ _VIEWER_DL_JS +
                         const nowOn = sw.classList.toggle('on');
                         try { ls.setItem(key, nowOn ? '1' : '0'); } catch (_) { }
                         if (key === 'gust:console:logging:v1') window.__gustConsoleLogging = nowOn;
+                        if (key === 'gust:perf:mode:v1') _applyGustPerfMode(nowOn);
                         if (key === 'gust:favicon-proxy:v1') { _faviconCache.clear(); try { renderTabs(); renderBookmarks(); } catch (_) {} }
                     };
                 });
@@ -45868,7 +47312,9 @@ _VIEWER_DL_JS +
                         set: (items, cb) => { const p = stSet(id, area, items).then(() => { const ch = {}; Object.keys(items).forEach(k => ch[k] = { newValue: items[k] }); onChanged.fire(ch, area); }); if (cb) p.then(cb); return p; },
                         remove: (keys, cb) => { const p = stDel(id, area, keys); if (cb) p.then(cb); return p; },
                         clear: cb => { const p = stClear(id, area); if (cb) p.then(cb); return p; },
-                        getBytesInUse: (k, cb) => { const c = typeof k === 'function' ? k : cb; if (c) c(0); return Promise.resolve(0); }
+                        getBytesInUse: (k, cb) => { const c = typeof k === 'function' ? k : cb; if (c) c(0); return Promise.resolve(0); },
+                        getKeys: cb => { const p = stGet(id, area, null).then(o => Object.keys(o || {})); if (cb) p.then(cb); return p; },
+                        setAccessLevel: (o, cb) => { if (cb) cb(); return Promise.resolve(); }
                     };
                 }
 
@@ -45930,7 +47376,16 @@ _VIEWER_DL_JS +
                     if (opts.isBackground) ext.background && (ext.background.events = events);
                     else if (opts.tabId != null && !opts.skipTab) ext.tabEvents.set(opts.tabId, events);
                     const onChanged = Hub();
-                    const senderBase = () => ({ id, url: opts.senderUrl, tab: opts.tabId != null ? host.tabObject(opts.tabId) : undefined, frameId: opts.senderFrameId, origin: opts.senderUrl });
+                    const toRealm = (v) => {
+                        if (v == null || typeof v !== 'object') return v;
+                        try { return realm.JSON.parse(JSON.stringify(v)); } catch (e) { return v; }
+                    };
+                    const senderOrigin = (() => {
+                        const su = String(opts.senderUrl || '');
+                        if (su.startsWith('chrome-extension://' + id)) return 'chrome-extension://' + id;
+                        try { return new URL(su).origin; } catch (e) { return 'chrome-extension://' + id; }
+                    })();
+                    const senderBase = () => ({ id, url: opts.senderUrl, tab: opts.tabId != null ? host.tabObject(opts.tabId) : undefined, frameId: opts.senderFrameId, origin: senderOrigin });
                     const runtime = {
                         id, getManifest: () => ext.manifest, getURL: p => chromeExtUrl(id, p == null ? '' : String(p)),
                         onMessage: events.runtimeOnMessage.toApi(), onConnect: events.runtimeOnConnect.toApi(),
@@ -45939,20 +47394,33 @@ _VIEWER_DL_JS +
                         lastError: null, getPlatformInfo: cb => { const r = { os: 'linux', arch: 'x86-64', nacl_arch: 'x86-64' }; if (cb) cb(r); return Promise.resolve(r); },
                         sendMessage: (a, b, c) => {
                             let msg, cb; if (typeof a === 'string') { msg = b; cb = typeof c === 'function' ? c : undefined; } else { msg = a; cb = typeof b === 'function' ? b : undefined; }
-                            const hubs = [ext.background && ext.background.events.runtimeOnMessage, ext.popupEvents && ext.popupEvents.runtimeOnMessage].filter(Boolean);
-                            const p = dispatchMessage(hubs, msg, senderBase()); if (cb) { p.then(cb); return undefined; } return p;
+                            const allHubs = [ext.background && ext.background.events && ext.background.events.runtimeOnMessage, ext.popupEvents && ext.popupEvents.runtimeOnMessage].filter(Boolean);
+                            const hubs = allHubs.filter(h => h !== events.runtimeOnMessage);
+                            const p = dispatchMessage(hubs.length ? hubs : allHubs, msg, senderBase()).then(toRealm); if (cb) { p.then(cb); return undefined; } return p;
                         },
                         connect: () => { const h = Hub(); return { name: '', postMessage() { }, disconnect() { }, onMessage: h.toApi(), onDisconnect: Hub().toApi() }; },
                         openOptionsPage: cb => { const pg = ext.manifest.options_page || (ext.manifest.options_ui && ext.manifest.options_ui.page); if (pg) host.openExtTab(id, pg); if (cb) cb(); },
                         setUninstallURL: (u, cb) => { if (cb) cb(); return Promise.resolve(); }, reload: () => { }, getContexts: (f, cb) => { if (cb) cb([]); return Promise.resolve([]); }
                     };
-                    const storage = { local: storageArea(id, 'local', onChanged), sync: storageArea(id, 'sync', onChanged), session: storageArea(id, 'session', onChanged), managed: storageArea(id, 'managed', onChanged), onChanged: onChanged.toApi() };
+                    const wrapStorage = (area) => {
+                        const raw = storageArea(id, area, onChanged);
+                        return {
+                            get: (keys, cb) => { const c = typeof keys === 'function' ? keys : cb; const p = raw.get(typeof keys === 'function' ? null : keys).then(toRealm); if (c) p.then(c); return p; },
+                            set: raw.set,
+                            remove: raw.remove,
+                            clear: raw.clear,
+                            getBytesInUse: raw.getBytesInUse,
+                            getKeys: (cb) => { const p = raw.getKeys().then(toRealm); if (cb) p.then(cb); return p; },
+                            setAccessLevel: raw.setAccessLevel
+                        };
+                    };
+                    const storage = { local: wrapStorage('local'), sync: wrapStorage('sync'), session: wrapStorage('session'), managed: wrapStorage('managed'), onChanged: onChanged.toApi() };
                     const tabsApi = {
-                        query: (q, cb) => { q = q || {}; const act = host.activeId(); const r = host.allTabs().filter(t => { if (q.active !== undefined && q.active !== (t.id === act)) return false; if (q.url && typeof q.url === 'string' && !t.url.includes(q.url.replace(/\*/g, ''))) return false; return true; }).map(t => host.tabObject(t.id)); if (cb) cb(r); return Promise.resolve(r); },
-                        get: (tid, cb) => { const t = host.tabObject(tid); if (cb) cb(t); return Promise.resolve(t); },
-                        getCurrent: cb => { const t = host.tabObject(opts.tabId); if (cb) cb(t); return Promise.resolve(t); },
-                        create: (p, cb) => { p = p || {}; if (p.url) host.openUrl(resolveExtUrl(id, p.url)); const t = host.tabObject(host.activeId()); if (cb) cb(t); return Promise.resolve(t); },
-                        update: (a, b, c) => { const tid = typeof a === 'number' ? a : opts.tabId; const props = typeof a === 'number' ? b : a; const cb = typeof b === 'function' ? b : c; if (props && props.url) host.navigate(tid, resolveExtUrl(id, props.url)); const t = host.tabObject(tid); if (cb) cb(t); return Promise.resolve(t); },
+                        query: (q, cb) => { q = q || {}; const act = host.activeId(); const r = toRealm(host.allTabs().filter(t => { if (q.active !== undefined && q.active !== (t.id === act)) return false; if (q.url && typeof q.url === 'string' && !t.url.includes(q.url.replace(/\*/g, ''))) return false; return true; }).map(t => host.tabObject(t.id))); if (cb) cb(r); return Promise.resolve(r); },
+                        get: (tid, cb) => { const t = toRealm(host.tabObject(tid)); if (cb) cb(t); return Promise.resolve(t); },
+                        getCurrent: cb => { const t = toRealm(host.tabObject(opts.tabId)); if (cb) cb(t); return Promise.resolve(t); },
+                        create: (p, cb) => { p = p || {}; if (p.url) host.openUrl(resolveExtUrl(id, p.url)); const t = toRealm(host.tabObject(host.activeId())); if (cb) cb(t); return Promise.resolve(t); },
+                        update: (a, b, c) => { const tid = typeof a === 'number' ? a : opts.tabId; const props = typeof a === 'number' ? b : a; const cb = typeof b === 'function' ? b : c; if (props && props.url) host.navigate(tid, resolveExtUrl(id, props.url)); const t = toRealm(host.tabObject(tid)); if (cb) cb(t); return Promise.resolve(t); },
                         remove: (ids, cb) => { host.closeTabs(Array.isArray(ids) ? ids : [ids]); if (cb) cb(); return Promise.resolve(); },
                         reload: (a, b, c) => { const cb = typeof a === 'function' ? a : typeof b === 'function' ? b : c; host.reload(); if (cb) cb(); return Promise.resolve(); },
                         sendMessage: (tid, msg, o, cb2) => { const cb = typeof o === 'function' ? o : cb2; const ok = host.tabMessage(tid, id, msg); const p = Promise.resolve(undefined); if (cb) p.then(cb); return p; },
@@ -46224,35 +47692,418 @@ _VIEWER_DL_JS +
                     };
                     const wrapped = withFallback(chrome);
                     try { realm.chrome = wrapped; if (!realm.browser) realm.browser = wrapped; } catch (e) { }
+                    // Patch fetch & XMLHttpRequest inside extension realms so relative and
+                    // chrome-extension:// URLs load directly from the extension's IDB package.
+                    try {
+                        const basePage = normFile(opts.pagePath || '');
+                        const baseDir = basePage.includes('/') ? basePage.slice(0, basePage.lastIndexOf('/') + 1) : '';
+                        const resolvePkgPath = (rawUrl) => {
+                            if (rawUrl == null) return null;
+                            const u = String(rawUrl).trim();
+                            if (!u || /^(https?:|data:|blob:|javascript:|mailto:|about:blank|about:srcdoc$)/i.test(u)) return null;
+                            const extPrefix = 'chrome-extension://' + id + '/';
+                            if (u.startsWith(extPrefix)) return normFile(u.slice(extPrefix.length));
+                            if (/^chrome-extension:\/\//i.test(u)) return null;
+                            if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(u) || u.startsWith('//')) return null;
+                            try {
+                                return normFile(new URL(u, 'https://ext.local/' + baseDir).pathname);
+                            } catch (e) { return normFile(u); }
+                        };
+                        if (typeof realm.fetch === 'function' && !realm.__gustExtFetchPatched) {
+                            const origFetch = realm.fetch.bind(realm);
+                            realm.fetch = async function (input, init) {
+                                const rawUrl = typeof input === 'string' ? input : (input && typeof input.url === 'string' ? input.url : '');
+                                const pkgPath = resolvePkgPath(rawUrl);
+                                if (pkgPath) {
+                                    const bytes = await readFile(id, pkgPath);
+                                    if (bytes != null) {
+                                        return new realm.Response(bytes, { status: 200, statusText: 'OK', headers: { 'Content-Type': mimeOf(pkgPath) } });
+                                    }
+                                    return new realm.Response('', { status: 404, statusText: 'Not Found' });
+                                }
+                                return origFetch(input, init);
+                            };
+                            realm.__gustExtFetchPatched = true;
+                        }
+                        if (realm.XMLHttpRequest && !realm.__gustExtXhrPatched) {
+                            const OrigXHR = realm.XMLHttpRequest;
+                            const origOpen = OrigXHR.prototype.open;
+                            const origSend = OrigXHR.prototype.send;
+                            OrigXHR.prototype.open = function (method, url) {
+                                this.__gustExtPkgPath = resolvePkgPath(url);
+                                if (this.__gustExtPkgPath) return;
+                                return origOpen.apply(this, arguments);
+                            };
+                            OrigXHR.prototype.send = function () {
+                                const pkgPath = this.__gustExtPkgPath;
+                                if (!pkgPath) return origSend.apply(this, arguments);
+                                const xhr = this;
+                                readFile(id, pkgPath).then(bytes => {
+                                    const ok = bytes != null;
+                                    const text = ok ? new TextDecoder().decode(bytes) : '';
+                                    const define = (k, v) => { try { Object.defineProperty(xhr, k, { configurable: true, get: () => v }); } catch (e) {} };
+                                    define('readyState', 4);
+                                    define('status', ok ? 200 : 404);
+                                    define('statusText', ok ? 'OK' : 'Not Found');
+                                    define('responseText', text);
+                                    let respVal = text;
+                                    if (xhr.responseType === 'arraybuffer') respVal = ok ? bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) : new ArrayBuffer(0);
+                                    else if (xhr.responseType === 'blob') respVal = new realm.Blob(ok ? [bytes] : [], { type: mimeOf(pkgPath) });
+                                    else if (xhr.responseType === 'json') { try { respVal = JSON.parse(text); } catch (e) { respVal = null; } }
+                                    define('response', respVal);
+                                    try { if (typeof xhr.onreadystatechange === 'function') xhr.onreadystatechange(); } catch (e) {}
+                                    try { xhr.dispatchEvent(new realm.Event('readystatechange')); } catch (e) {}
+                                    try { if (typeof xhr.onload === 'function') xhr.onload(); } catch (e) {}
+                                    try { xhr.dispatchEvent(new realm.Event('load')); } catch (e) {}
+                                    try { if (typeof xhr.onloadend === 'function') xhr.onloadend(); } catch (e) {}
+                                    try { xhr.dispatchEvent(new realm.Event('loadend')); } catch (e) {}
+                                }).catch(() => {
+                                    try { if (typeof xhr.onerror === 'function') xhr.onerror(); } catch (e) {}
+                                    try { xhr.dispatchEvent(new realm.Event('error')); } catch (e) {}
+                                });
+                            };
+                            realm.__gustExtXhrPatched = true;
+                        }
+                    } catch (e) { }
                     return events;
                 }
 
                 // ── background / popup / options pages run in same-origin iframes ─
-                // (about:blank from a file:// parent stays file:// origin → parent can
-                //  install chrome.* directly and blob: resource URLs load fine.)
-                async function rewriteExtHtml(id, html, pagePath) {
-                    const dir = pagePath.includes('/') ? pagePath.slice(0, pagePath.lastIndexOf('/') + 1) : '';
+                // (srcdoc from a file:// parent inherits same-origin scripting so we
+                //  can install chrome.* directly, inline CSS with @import/url() data
+                //  URIs, and wire ES module graphs through an <script type="importmap">.)
+                function resolveExtRel(baseDir, ref) {
+                    const s = String(ref || '').trim();
+                    if (!s || /^(https?:|\/\/|data:|blob:|javascript:|mailto:|#)/i.test(s)) return null;
+                    const clean = s.replace(/^chrome-extension:\/\/[^/]+\//i, '/');
+                    try {
+                        return normFile(new URL(clean, 'https://ext.local/' + (baseDir || '')).pathname);
+                    } catch (e) { return normFile(clean); }
+                }
+                async function inlineExtCss(id, cssText, cssDir, seen) {
+                    seen = seen || new Set();
+                    if (!cssText) return '';
+                    // 1. Recursively inline @import rules
+                    const importRe = /@import\s+(?:url\(\s*(?:"([^"]+)"|'([^']+)'|([^)\s]+))\s*\)|"([^"]+)"|'([^']+)')\s*([^;]*);/gi;
+                    let out = '';
+                    let last = 0;
+                    let m;
+                    while ((m = importRe.exec(cssText)) !== null) {
+                        out += cssText.slice(last, m.index);
+                        last = importRe.lastIndex;
+                        const ref = m[1] || m[2] || m[3] || m[4] || m[5];
+                        const media = (m[6] || '').trim();
+                        const target = resolveExtRel(cssDir, ref);
+                        if (!target || seen.has(target)) {
+                            if (!target) out += m[0];
+                            continue;
+                        }
+                        seen.add(target);
+                        const imported = await readText(id, target);
+                        if (imported != null) {
+                            const subDir = target.includes('/') ? target.slice(0, target.lastIndexOf('/') + 1) : '';
+                            const inlined = await inlineExtCss(id, imported, subDir, seen);
+                            out += media ? ('@media ' + media + '{\n' + inlined + '\n}') : inlined;
+                        }
+                    }
+                    out += cssText.slice(last);
+                    // 2. Rewrite relative url(...) assets to data: URLs
+                    const urlRe = /url\(\s*(?:"([^"]+)"|'([^']+)'|([^)'"\s]+))\s*\)/gi;
+                    const parts = [];
+                    last = 0;
+                    while ((m = urlRe.exec(out)) !== null) {
+                        parts.push(out.slice(last, m.index));
+                        last = urlRe.lastIndex;
+                        const ref = m[1] || m[2] || m[3];
+                        const target = resolveExtRel(cssDir, ref);
+                        if (!target) {
+                            parts.push(m[0]);
+                            continue;
+                        }
+                        const dataUrl = await readDataURL(id, target);
+                        parts.push(dataUrl ? ('url("' + dataUrl + '")') : 'url("data:,")');
+                    }
+                    parts.push(out.slice(last));
+                    return parts.join('');
+                }
+                function rewriteExtEsmSource(code, modPath, extId, onDep) {
+                    const modDir = modPath.includes('/') ? modPath.slice(0, modPath.lastIndexOf('/') + 1) : '';
+                    const mapSpec = (spec) => {
+                        const target = resolveExtRel(modDir, spec);
+                        if (!target) return null;
+                        onDep(target);
+                        return 'gust-ext-mod/' + target;
+                    };
+                    // Comment/string-aware pass over ESM syntax so comments & literals are never corrupted
+                    const len = code.length;
+                    let i = 0;
+                    let out = '';
+                    let chunkStart = 0;
+                    const flush = (end) => { if (end > chunkStart) out += code.slice(chunkStart, end); chunkStart = end; };
+                    const isIdent = c => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 95 || c === 36;
+                    const skipWsAndComments = (pos) => {
+                        while (pos < len) {
+                            const ch = code.charCodeAt(pos);
+                            if (ch === 32 || ch === 9 || ch === 10 || ch === 13) { pos++; continue; }
+                            if (ch === 47 && code.charCodeAt(pos + 1) === 47) {
+                                pos += 2; while (pos < len && code.charCodeAt(pos) !== 10) pos++; continue;
+                            }
+                            if (ch === 47 && code.charCodeAt(pos + 1) === 42) {
+                                pos += 2; while (pos < len - 1 && !(code.charCodeAt(pos) === 42 && code.charCodeAt(pos + 1) === 47)) pos++;
+                                pos = Math.min(len, pos + 2); continue;
+                            }
+                            break;
+                        }
+                        return pos;
+                    };
+                    const readString = (pos) => {
+                        const q = code[pos];
+                        if (q !== '"' && q !== "'") return null;
+                        let p = pos + 1;
+                        while (p < len) {
+                            const c = code[p];
+                            if (c === '\\') { p += 2; continue; }
+                            if (c === q) return { end: p + 1, value: code.slice(pos + 1, p), quote: q };
+                            if (c === '\n' || c === '\r') return null;
+                            p++;
+                        }
+                        return null;
+                    };
+                    while (i < len) {
+                        const c = code[i];
+                        // Skip comments
+                        if (c === '/' && code[i + 1] === '/') {
+                            i += 2; while (i < len && code[i] !== '\n') i++; continue;
+                        }
+                        if (c === '/' && code[i + 1] === '*') {
+                            i += 2; while (i < len - 1 && !(code[i] === '*' && code[i + 1] === '/')) i++;
+                            i = Math.min(len, i + 2); continue;
+                        }
+                        // Skip strings & template literals
+                        if (c === '"' || c === "'" || c === '`') {
+                            const q = c; i++;
+                            while (i < len) {
+                                if (code[i] === '\\') { i += 2; continue; }
+                                if (code[i] === q) { i++; break; }
+                                i++;
+                            }
+                            continue;
+                        }
+                        // Match keywords: import, export, from
+                        const prevOk = i === 0 || !isIdent(code.charCodeAt(i - 1));
+                        if (prevOk && c === 'i' && code.startsWith('import', i) && !isIdent(code.charCodeAt(i + 6))) {
+                            const afterKw = skipWsAndComments(i + 6);
+                            // import.meta.url -> canonical chrome-extension:// URL
+                            if (code[afterKw] === '.' && code.startsWith('meta', skipWsAndComments(afterKw + 1))) {
+                                const afterMeta = skipWsAndComments(skipWsAndComments(afterKw + 1) + 4);
+                                if (code[afterMeta] === '.') {
+                                    const urlStart = skipWsAndComments(afterMeta + 1);
+                                    if (code.startsWith('url', urlStart) && !isIdent(code.charCodeAt(urlStart + 3))) {
+                                        flush(i);
+                                        out += JSON.stringify(chromeExtUrl(extId, modPath));
+                                        chunkStart = urlStart + 3;
+                                        i = chunkStart;
+                                        continue;
+                                    }
+                                }
+                            }
+                            // Side-effect import "spec"
+                            if (code[afterKw] === '"' || code[afterKw] === "'") {
+                                const str = readString(afterKw);
+                                if (str) {
+                                    const mapped = mapSpec(str.value);
+                                    if (mapped) {
+                                        flush(afterKw);
+                                        out += JSON.stringify(mapped);
+                                        chunkStart = str.end;
+                                    }
+                                    i = str.end;
+                                    continue;
+                                }
+                            }
+                            // Dynamic import("spec")
+                            if (code[afterKw] === '(') {
+                                const argStart = skipWsAndComments(afterKw + 1);
+                                const str = readString(argStart);
+                                if (str) {
+                                    const mapped = mapSpec(str.value);
+                                    if (mapped) {
+                                        flush(argStart);
+                                        out += JSON.stringify(mapped);
+                                        chunkStart = str.end;
+                                    }
+                                    i = str.end;
+                                    continue;
+                                }
+                            }
+                            i += 6;
+                            continue;
+                        }
+                        if (prevOk && c === 'f' && code.startsWith('from', i) && !isIdent(code.charCodeAt(i + 4))) {
+                            const afterFrom = skipWsAndComments(i + 4);
+                            if (code[afterFrom] === '"' || code[afterFrom] === "'") {
+                                const str = readString(afterFrom);
+                                if (str) {
+                                    const mapped = mapSpec(str.value);
+                                    if (mapped) {
+                                        flush(afterFrom);
+                                        out += JSON.stringify(mapped);
+                                        chunkStart = str.end;
+                                    }
+                                    i = str.end;
+                                    continue;
+                                }
+                            }
+                            i += 4;
+                            continue;
+                        }
+                        i++;
+                    }
+                    flush(len);
+                    return out;
+                }
+                async function buildExtModuleGraph(id, entryPaths, win, inlineScripts) {
+                    const urlApi = (win && win.URL) ? win.URL : URL;
+                    const BlobCtor = (win && win.Blob) ? win.Blob : Blob;
+                    const importMap = {};
+                    const visited = new Set();
+                    const queue = [];
+                    const enqueue = (p) => {
+                        const np = normFile(p);
+                        if (np && !visited.has(np)) { visited.add(np); queue.push(np); }
+                    };
+                    for (const ep of entryPaths) enqueue(ep);
+                    const rewrittenInlines = (inlineScripts || []).map(item =>
+                        rewriteExtEsmSource(item.code || '', item.pagePath || '', id, enqueue)
+                    );
+                    while (queue.length) {
+                        const modPath = queue.shift();
+                        const raw = await readText(id, modPath);
+                        if (raw == null) continue;
+                        const rewritten = rewriteExtEsmSource(raw, modPath, id, enqueue);
+                        const blobUrl = urlApi.createObjectURL(new BlobCtor([rewritten], { type: 'application/javascript' }));
+                        importMap['gust-ext-mod/' + modPath] = blobUrl;
+                        importMap[chromeExtUrl(id, modPath)] = blobUrl;
+                    }
+                    return { importMap, rewrittenInlines };
+                }
+                async function rewriteExtHtml(id, html, pagePath, win) {
+                    const normPage = normFile(pagePath || '');
+                    const dir = normPage.includes('/') ? normPage.slice(0, normPage.lastIndexOf('/') + 1) : '';
                     const doc = new DOMParser().parseFromString(html, 'text/html');
-                    // Inline every same-package <script src>; blob URLs for module scripts.
-                    for (const s of [...doc.querySelectorAll('script[src]')]) {
-                        const src = s.getAttribute('src'); if (/^(https?:|\/\/|data:|blob:)/i.test(src)) continue;
-                        const path = norm(new URL(src, 'x:/' + dir).pathname); const code = await readText(id, path);
+                    if (!doc.head) {
+                        const hd = doc.createElement('head');
+                        doc.documentElement.insertBefore(hd, doc.documentElement.firstChild);
+                    }
+                    // 1. Inline stylesheets (with recursive @import + url() data: rewriting)
+                    for (const l of [...doc.querySelectorAll('link[href]')]) {
+                        const h = l.getAttribute('href');
+                        if (/^(https?:|\/\/|data:|blob:)/i.test(h)) continue;
+                        const target = resolveExtRel(dir, h);
+                        if (!target) continue;
+                        const rel = (l.getAttribute('rel') || '').toLowerCase();
+                        if (rel.split(/\s+/).includes('stylesheet')) {
+                            const css = await readText(id, target);
+                            if (css != null) {
+                                const cssDir = target.includes('/') ? target.slice(0, target.lastIndexOf('/') + 1) : '';
+                                const inlined = await inlineExtCss(id, css, cssDir, new Set([target]));
+                                const st = doc.createElement('style');
+                                st.setAttribute('data-gust-ext-href', target);
+                                if (l.media) st.media = l.media;
+                                st.textContent = inlined.replace(/<\/style/gi, '<\\/style');
+                                l.replaceWith(st);
+                                continue;
+                            }
+                        }
+                        const u = await readDataURL(id, target);
+                        if (u) l.setAttribute('href', u);
+                    }
+                    for (const st of [...doc.querySelectorAll('style')]) {
+                        if (st.hasAttribute('data-gust-ext-href')) continue;
+                        const txt = st.textContent || '';
+                        if (txt.includes('@import') || txt.includes('url(')) {
+                            st.textContent = (await inlineExtCss(id, txt, dir)).replace(/<\/style/gi, '<\\/style');
+                        }
+                    }
+                    for (const el of [...doc.querySelectorAll('[style]')]) {
+                        const s = el.getAttribute('style') || '';
+                        if (s.includes('url(')) el.setAttribute('style', await inlineExtCss(id, s, dir));
+                    }
+                    // 2. Rewrite images, media, and nested extension iframes
+                    for (const im of [...doc.querySelectorAll('img[src], source[src], video[src], audio[src]')]) {
+                        const h = im.getAttribute('src');
+                        const target = resolveExtRel(dir, h);
+                        if (!target) continue;
+                        const u = await readDataURL(id, target);
+                        if (u) im.setAttribute('src', u);
+                    }
+                    for (const ifr of [...doc.querySelectorAll('iframe[src]')]) {
+                        const h = ifr.getAttribute('src');
+                        const target = resolveExtRel(dir, h);
+                        if (!target) continue;
+                        ifr.setAttribute('data-gust-ext-iframe', target);
+                        ifr.removeAttribute('src');
+                    }
+                    // 3. Collect module scripts & build importmap graph; inline classic scripts
+                    const modSrcNodes = [];
+                    const modInlineNodes = [];
+                    for (const s of [...doc.querySelectorAll('script')]) {
+                        const isMod = (s.getAttribute('type') || '').trim().toLowerCase() === 'module';
+                        const src = s.getAttribute('src');
+                        if (isMod) {
+                            if (src) {
+                                const target = resolveExtRel(dir, src);
+                                if (target) modSrcNodes.push({ el: s, target });
+                            } else if (s.textContent) {
+                                modInlineNodes.push({ el: s, code: s.textContent, pagePath: normPage });
+                            }
+                            continue;
+                        }
+                        if (!src || /^(https?:|\/\/|data:|blob:)/i.test(src)) continue;
+                        const target = resolveExtRel(dir, src);
+                        if (!target) continue;
+                        const code = await readText(id, target);
                         const ns = doc.createElement('script');
-                        if (s.type === 'module') { const u = await readBlobURL(id, path); ns.type = 'module'; ns.src = u; }
-                        // this doc gets serialized + re-parsed via document.write, so a
-                        // literal "</script" inside the bundle would end the tag early and
-                        // dump the rest of the JS as page text; "<\/script" is identical
-                        // inside JS strings/regex, so the rewrite is behavior-preserving
-                        else ns.textContent = (code || '').replace(/<\/script/gi, '<\\/script');
+                        const safeCode = (code || '').replace(/<\/script/gi, '<\\/script');
+                        if (s.hasAttribute('defer') && s.closest('head')) {
+                            ns.textContent = 'document.addEventListener("DOMContentLoaded",function(){\n' + safeCode + '\n});';
+                        } else {
+                            ns.textContent = safeCode;
+                        }
                         s.replaceWith(ns);
                     }
-                    for (const l of [...doc.querySelectorAll('link[href]')]) { const h = l.getAttribute('href'); if (/^(https?:|\/\/|data:|blob:)/i.test(h)) continue; const u = await readBlobURL(id, norm(new URL(h, 'x:/' + dir).pathname)); if (u) l.setAttribute('href', u); }
-                    for (const im of [...doc.querySelectorAll('img[src]')]) { const h = im.getAttribute('src'); if (/^(https?:|\/\/|data:|blob:)/i.test(h)) continue; const u = await readBlobURL(id, norm(new URL(h, 'x:/' + dir).pathname)); if (u) im.setAttribute('src', u); }
+                    if (modSrcNodes.length || modInlineNodes.length) {
+                        const { importMap, rewrittenInlines } = await buildExtModuleGraph(
+                            id,
+                            modSrcNodes.map(x => x.target),
+                            win,
+                            modInlineNodes
+                        );
+                        if (Object.keys(importMap).length) {
+                            const mapEl = doc.createElement('script');
+                            mapEl.type = 'importmap';
+                            mapEl.textContent = JSON.stringify({ imports: importMap }).replace(/<\/script/gi, '<\\/script');
+                            doc.head.insertBefore(mapEl, doc.head.firstChild);
+                        }
+                        for (const item of modSrcNodes) {
+                            const blobUrl = importMap['gust-ext-mod/' + item.target];
+                            const ns = doc.createElement('script');
+                            ns.type = 'module';
+                            if (blobUrl) ns.src = blobUrl;
+                            item.el.replaceWith(ns);
+                        }
+                        for (let idx = 0; idx < modInlineNodes.length; idx++) {
+                            const ns = doc.createElement('script');
+                            ns.type = 'module';
+                            ns.textContent = (rewrittenInlines[idx] || '').replace(/<\/script/gi, '<\\/script');
+                            modInlineNodes[idx].el.replaceWith(ns);
+                        }
+                    }
                     return '<!DOCTYPE html>' + doc.documentElement.outerHTML;
                 }
                 function mountFrame(root, w, h) {
                     const f = document.createElement('iframe');
-                    f.style.cssText = 'width:' + w + ';height:' + h + ';border:none;background:#fff;';
+                    f.style.cssText = 'width:' + w + ';height:' + h + ';border:none;background:Canvas;';
                     // srcdoc (NOT about:blank): from GUST's file:// opaque origin an
                     // about:blank child gets its own null origin and blocks parent
                     // scripting; srcdoc inherits file:// so we can install chrome.*.
@@ -46262,18 +48113,26 @@ _VIEWER_DL_JS +
                     const info = backgroundInfo(ext.manifest); if (!info) return;
                     const holder = document.getElementById('gustExtBg') || (() => { const d = document.createElement('div'); d.id = 'gustExtBg'; d.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;left:-9999px;'; document.body.appendChild(d); return d; })();
                     const f = await mountFrame(holder, '0', '0'); const win = f.contentWindow;
+                    const bgPath = info.type === 'page' ? info.page : info.type === 'worker' ? info.script : info.scripts[0];
                     ext.background = { frame: f, events: null };
-                    const events = installChrome(win, ext.id, { isBackground: true, senderUrl: chromeExtUrl(ext.id, info.type === 'page' ? info.page : info.type === 'worker' ? info.script : info.scripts[0]) });
+                    const events = installChrome(win, ext.id, { isBackground: true, pagePath: bgPath, senderUrl: chromeExtUrl(ext.id, bgPath) });
                     ext.background.events = events;
-                    if (info.type === 'page') { const raw = await readText(ext.id, info.page); win.document.open(); win.document.write(raw ? await rewriteExtHtml(ext.id, raw, info.page) : '<!DOCTYPE html><body>'); win.document.close(); }
+                    if (info.type === 'page') { const raw = await readText(ext.id, info.page); win.document.open(); win.document.write(raw ? await rewriteExtHtml(ext.id, raw, info.page, win) : '<!DOCTYPE html><body>'); win.document.close(); }
+                    else if (info.type === 'worker' && info.isModule) {
+                        const entry = normFile(info.script);
+                        const { importMap } = await buildExtModuleGraph(ext.id, [entry], win, []);
+                        const entryUrl = importMap['gust-ext-mod/' + entry];
+                        const mapTag = Object.keys(importMap).length ? ('<script type="importmap">' + JSON.stringify({ imports: importMap }).replace(/<\/script/gi, '<\\/script') + '<' + '/script>') : '';
+                        const modTag = entryUrl ? ('<script type="module" src="' + entryUrl + '"><' + '/script>') : '';
+                        win.document.open(); win.document.write('<!DOCTYPE html><html><head>' + mapTag + '</head><body>' + modTag + '</body></html>'); win.document.close();
+                    }
                     else {
                         win.document.open(); win.document.write('<!DOCTYPE html><body>'); win.document.close();
                         const scripts = info.type === 'worker' ? [info.script] : info.scripts;
                         for (const sp of scripts) {
                             const code = await readText(ext.id, sp); if (code == null) continue;
                             const s = win.document.createElement('script');
-                            if (info.type === 'worker' && info.isModule) { s.type = 'module'; s.src = await readBlobURL(ext.id, sp); }
-                            else s.textContent = code;
+                            s.textContent = code;
                             (win.document.body || win.document.documentElement).appendChild(s);
                         }
                     }
@@ -46427,16 +48286,61 @@ _VIEWER_DL_JS +
                     const ext = registry.get(id); if (!ext) return false;
                     const f = await mountFrame(container, (opts && opts.w) || '360px', (opts && opts.h) || '480px');
                     const win = f.contentWindow;
-                    const events = installChrome(win, id, { skipTab: true, senderUrl: chromeExtUrl(id, path), tabId: activeTabId });
-                    ext.popupEvents = events;
+                    const normPage = normFile(path);
+                    const pageDir = normPage.includes('/') ? normPage.slice(0, normPage.lastIndexOf('/') + 1) : '';
+                    const events = installChrome(win, id, { skipTab: true, pagePath: normPage, senderUrl: chromeExtUrl(id, path), tabId: activeTabId });
+                    if (!(opts && opts.nested)) ext.popupEvents = events;
                     const raw = await readText(id, path); if (raw == null) { container.removeChild(f); return false; }
-                    win.document.open(); win.document.write(await rewriteExtHtml(id, raw, path)); win.document.close();
+                    win.document.open(); win.document.write(await rewriteExtHtml(id, raw, path, win)); win.document.close();
                     // Neutral thin scrollbars for when content exceeds the popup max —
                     // appended after the page's own styles, so its rules still win ties.
                     try {
                         const sb = win.document.createElement('style');
                         sb.textContent = 'html{scrollbar-width:thin}::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:rgba(128,128,128,.45);border-radius:4px}::-webkit-scrollbar-track{background:transparent}';
                         (win.document.head || win.document.documentElement).appendChild(sb);
+                    } catch (e) { }
+                    // Mount nested extension iframes & route internal <a href> clicks
+                    try {
+                        const mountNestedIframe = async (ifr, targetPath) => {
+                            if (!ifr || !targetPath || ifr.__gustMountedPath === targetPath) return;
+                            ifr.__gustMountedPath = targetPath;
+                            const subRaw = await readText(id, targetPath);
+                            if (subRaw == null) return;
+                            const loadSub = async () => {
+                                try {
+                                    const sw = ifr.contentWindow;
+                                    if (!sw) return;
+                                    installChrome(sw, id, { skipTab: true, pagePath: targetPath, senderUrl: chromeExtUrl(id, targetPath), tabId: activeTabId });
+                                    sw.document.open();
+                                    sw.document.write(await rewriteExtHtml(id, subRaw, targetPath, sw));
+                                    sw.document.close();
+                                } catch (e) { }
+                            };
+                            ifr.addEventListener('load', loadSub, { once: true });
+                            ifr.srcdoc = '<!DOCTYPE html><body>';
+                        };
+                        for (const ifr of [...win.document.querySelectorAll('iframe[data-gust-ext-iframe]')]) {
+                            mountNestedIframe(ifr, ifr.getAttribute('data-gust-ext-iframe'));
+                        }
+                        const mo = new win.MutationObserver(muts => {
+                            for (const m of muts) {
+                                if (m.type === 'attributes' && m.target.tagName === 'IFRAME' && m.attributeName === 'src') {
+                                    const srcVal = m.target.getAttribute('src');
+                                    const tgt = resolveExtRel(pageDir, srcVal);
+                                    if (tgt) { m.target.removeAttribute('src'); mountNestedIframe(m.target, tgt); }
+                                }
+                            }
+                        });
+                        mo.observe(win.document.documentElement, { subtree: true, attributes: true, attributeFilter: ['src'] });
+                        win.document.addEventListener('click', ev => {
+                            const a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+                            if (!a) return;
+                            const href = a.getAttribute('href') || '';
+                            if (!href || href.startsWith('#') || /^(javascript:|mailto:)/i.test(href)) return;
+                            if (/^https?:/i.test(href)) { ev.preventDefault(); host.openUrl(href); return; }
+                            const tgt = resolveExtRel(pageDir, href);
+                            if (tgt) { ev.preventDefault(); API.openPage(id, tgt); }
+                        }, true);
                     } catch (e) { }
                     return f;
                 }
