@@ -25,8 +25,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="description" content="GUST: A service worker -less web proxy" />
-    <title>Khan Academy</title>
-    <link rel="icon" type="image/png" href="" />
+    <title>GUST Browser</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill='%239de5ff' d='M288 32c0 17.7 14.3 32 32 32h32c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32 14.3-32 32s14.3 32 32 32H352c53 0 96-43 96-96s-43-96-96-96H320c-17.7 0-32 14.3-32 32zm64 352c0 17.7 14.3 32 32 32h32c53 0 96-43 96-96s-43-96-96-96H32c-17.7 0-32 14.3-32 32s14.3 32 32 32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H384c-17.7 0-32 14.3-32 32zM128 512h32c53 0 96-43 96-96s-43-96-96-96H32c-17.7 0-32 14.3-32 32s14.3 32 32 32H160c17.7 0 32 14.3 32 32s-14.3 32-32 32H128c-17.7 0-32 14.3-32 32s14.3 32 32 32z'/%3E%3C/svg%3E" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; connect-src ws: wss: blob: data: https: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'unsafe-inline' blob: data: https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src blob: data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src blob: data: https://www.google.com https://*.gstatic.com; media-src blob: data:; frame-src blob: data: about:; child-src blob: data: about:; worker-src blob: data:; object-src blob: data:; manifest-src 'none';" />
     <!-- Shell UI icons, fonts, and helper assets load directly through the browser for instant startup & zero WISP/base64 overhead (with automatic WISP fallback if blocked; proxied page iframes remain strictly locked to GUST_STRICT_FRAME_CSP) -->
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
@@ -10726,8 +10726,8 @@ const UNI_JUMBO=/^(\s*(\p{Emoji_Presentation}|\p{Extended_Pictographic}|<a?:\w+:
 function renderMarkdown(text, big){
   if(!text) return '';
   const codes=[]; // protect code blocks
-  text=text.replace(/```(?:(\w+)\n)?([\s\S]*?)```/g,(m,l,c)=>{codes.push(`<pre class="block">${esc(c)}</pre>`);return ` ${codes.length-1} `;});
-  text=text.replace(/`([^`\n]+)`/g,(m,c)=>{codes.push(`<code class="inline">${esc(c)}</code>`);return ` ${codes.length-1} `;});
+  text=text.replace(/```(?:(\w+)\n)?([\s\S]*?)```/g,(m,l,c)=>{codes.push(`<pre class="block">${esc(c)}</pre>`);return `${codes.length-1}`;});
+  text=text.replace(/`([^`\n]+)`/g,(m,c)=>{codes.push(`<code class="inline">${esc(c)}</code>`);return `${codes.length-1}`;});
   let h=esc(text);
   // custom emoji
   h=h.replace(/&lt;(a?):(\w+):(\d+)&gt;/g,(m,a,n,id)=>imgTag(`${CDN}/emojis/${id}.${a?'gif':'png'}?size=48`,'emoji'+(big?' jumbo':''),':'+n+':'));
@@ -10754,7 +10754,7 @@ function renderMarkdown(text, big){
   h=h.replace(/\*([^*]+)\*/g,'<i>$1</i>').replace(/(?<!\w)_([^_]+)_(?!\w)/g,'<i>$1</i>');
   h=h.replace(/~~([^~]+)~~/g,'<s>$1</s>');
   // restore code
-  h=h.replace(/ (\d+) /g,(m,i)=>codes[+i]);
+  h=h.replace(/(\d+)/g,(m,i)=>codes[+i]);
   return h;
 }
 
