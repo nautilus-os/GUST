@@ -29472,7 +29472,7 @@ _VIEWER_DL_JS +
                     '</div></div>' +
                     '<div id="zenHot"></div>' +
                     '<div id="zenUrlWrap"><div id="zenUrlCard">' +
-                    '<div class="zu-row">' + miSpan('search') + '<input id="zenUrlInput" placeholder="Search..." autocomplete="off" spellcheck="false"></div>' +
+                    '<div class="zu-row">' + miSpan('search') + '<input id="zenUrlInput" placeholder="Search..." autocomplete="off" spellcheck="false" /></div>' +
                     '<div id="zenUrlSug"></div></div></div>' +
                     '<div id="zenThemePanel"></div><div id="zenWsPop"></div>');
                 const zbBar = $('zenBar'), zbTabsEl = $('zbTabs'), zbEssEl = $('zbEss'),
