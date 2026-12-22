@@ -41,6 +41,59 @@
     return originalCreateElementNS(namespaceURI, qualifiedName, options);
   };
 
+  // XML/XHTML compatibility: fall back to HTML5 parser when innerHTML or
+  // insertAdjacentHTML receives markup that is valid HTML but not strict XML.
+  const _htmlParser = new DOMParser();
+  function _parseHtmlFragment(html) {
+    const doc = _htmlParser.parseFromString("<template>" + String(html) + "</template>", "text/html");
+    const tpl = doc.head.querySelector("template") || doc.body.querySelector("template");
+    const frag = document.createDocumentFragment();
+    const nodes = tpl && tpl.content ? tpl.content.childNodes : doc.body.childNodes;
+    for (let i = 0; i < nodes.length; i++) {
+      frag.appendChild(document.importNode(nodes[i], true));
+    }
+    return frag;
+  }
+  const _innerHtmlDesc = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  if (_innerHtmlDesc && _innerHtmlDesc.set) {
+    Object.defineProperty(Element.prototype, "innerHTML", {
+      get: _innerHtmlDesc.get,
+      set(val) {
+        try {
+          _innerHtmlDesc.set.call(this, val);
+        } catch (err) {
+          if (err && err.name === "SyntaxError" && this.namespaceURI === XHTML_NS) {
+            while (this.firstChild) this.removeChild(this.firstChild);
+            this.appendChild(_parseHtmlFragment(val));
+          } else {
+            throw err;
+          }
+        }
+      },
+      configurable: true,
+    });
+  }
+  const _origInsertAdjacentHTML = Element.prototype.insertAdjacentHTML;
+  if (_origInsertAdjacentHTML) {
+    Element.prototype.insertAdjacentHTML = function (position, html) {
+      try {
+        return _origInsertAdjacentHTML.call(this, position, html);
+      } catch (err) {
+        if (err && err.name === "SyntaxError" && this.namespaceURI === XHTML_NS) {
+          const frag = _parseHtmlFragment(html);
+          const pos = String(position).toLowerCase();
+          if (pos === "beforebegin" && this.parentNode) this.parentNode.insertBefore(frag, this);
+          else if (pos === "afterbegin") this.insertBefore(frag, this.firstChild);
+          else if (pos === "beforeend") this.appendChild(frag);
+          else if (pos === "afterend" && this.parentNode) this.parentNode.insertBefore(frag, this.nextSibling);
+          else throw err;
+        } else {
+          throw err;
+        }
+      }
+    };
+  }
+
   function escapeXml(str) {
     if (!str) return "";
     return str.replace(/[<>&]/g, function (m) {
